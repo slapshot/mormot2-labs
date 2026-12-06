@@ -1,0 +1,12 @@
+/build/
+*.ppu
+*.o
+*.log
+__pycache__/
+.env
+.env.*
+*.pem
+*.key
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

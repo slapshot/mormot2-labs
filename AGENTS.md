@@ -1,0 +1,3 @@
+# Laboratory development rules
+
+English is primary; Italian is maintained in the same repository. No GitHub Actions. Use local FPC 3.2.5 and the pinned mORMot2 revision. Preserve lab numbers; new topics start at 41. Each experiment has a small independent composition root, explicit ownership, documented invariants, reproducible tests and measured benchmarks where useful. Prefer existing framework primitives before implementing alternatives. Never claim PASS without actual execution. Keep private product code, secrets, infrastructure details, raw evidence and unlicensed third-party code out of the public tree. Never import another repository's full history. Do not mix experimental code with production code.
