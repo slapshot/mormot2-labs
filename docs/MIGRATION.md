@@ -4,7 +4,7 @@ Candidate snapshot: all 57 historical programs and their source/assets are prese
 
 - 51 registered native suites.
 - 9 external-integration programs: 06-http-routing, 14-multiclient, 17-http-streaming, 29b3-log-crash, 33-tls, 34-websocket-async, 36-openapi, 39-postgresql, mvc-native-http.
-- External oracles: Labs 30 and 31 qualified (9 methods); 58 candidate methods added for Labs 06, 12–14, 17, 23–23F, 38 and 40. Total 67 registered methods, to be run on the new snapshot. Node >=22.6 required for Lab 14; no automatic installation. Remaining network, process, TLS, generation, benchmark harnesses and parity review are pending.
+- External oracles: 67/67 PASS at [Gate 02](evidence/2026-12-06-gate02.md). Another 41 candidate methods added for Labs 25–28, 29B3, 33–37 (108 total). Require execution; Node >=22.6, OpenSSL and FPC for OpenAPI generation. Other historical harnesses, benchmarks and parity review remain pending.
 - Concise bilingual documentation; full historical lessons and evidence are not published. No raw logs or private Git history imported.
 - Historical qualification: 60 builds, 51 suites, 18,926 assertions and 9 external tests PASS at the revision recorded in the [evidence](evidence/2026-12-06-standalone.md). Later additions are candidates.
 - Repository-wide license still to be selected before granting reuse rights.

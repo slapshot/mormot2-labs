@@ -26,3 +26,5 @@ Experimental code, not production-ready software. Use synthetic data, loopback l
 ## Evidence and book
 
 [First qualification](docs/evidence/2026-12-06-standalone.md) · [Book project and sample chapter](docs/book/README.md). Historical candidate/NOT RUN labels in individual lab sheets describe import status; revision-specific evidence takes precedence.
+
+[Gate 02: 67 external tests passed](docs/evidence/2026-12-06-gate02.md). The 41 newly added external checks remain candidates.

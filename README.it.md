@@ -15,3 +15,5 @@ Codice sperimentale, fixture sintetiche, loopback e DB temporanei. Non pubblicar
 ## Evidenze e libro
 
 [Prima qualificazione](docs/evidence/2026-12-06-standalone.it.md) · [Progetto editoriale e capitolo campione](docs/book/README.it.md). Le etichette candidate/NOT RUN delle schede storiche descrivono lo stato di importazione; prevalgono le evidenze riferite al commit verificato.
+
+[Gate 02: 67 test esterni superati](docs/evidence/2026-12-06-gate02.it.md). Le 41 nuove verifiche esterne sono ancora candidate.

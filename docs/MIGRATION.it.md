@@ -4,7 +4,7 @@ Snapshot candidato: tutti i 57 eseguibili storici e relativi sorgenti/asset sono
 
 - 51 suite native registrate.
 - 9 programmi di integrazione esterna: 06-http-routing, 14-multiclient, 17-http-streaming, 29b3-log-crash, 33-tls, 34-websocket-async, 36-openapi, 39-postgresql, mvc-native-http.
-- Oracoli esterni: Lab 30 e 31 qualificati (9 metodi); ulteriori 58 metodi candidati per Lab 06, 12–14, 17, 23–23F, 38 e 40. Totale 67 metodi registrati, da eseguire sul nuovo snapshot. Node >=22.6 richiesto per Lab 14; nessuna installazione automatica. Restano gli altri harness di rete, processo, TLS, generazione, benchmark e verifica di parità.
+- Oracoli esterni: 67/67 PASS al [Gate 02](evidence/2026-12-06-gate02.it.md). Aggiunti altri 41 metodi candidati per Lab 25–28, 29B3, 33–37 (totale 108). Richiedono esecuzione; Node >=22.6, OpenSSL e compilatore FPC disponibile per la generazione OpenAPI. Restano altri harness storici, benchmark e verifica di parità.
 - Documentazione bilingue sintetica; le lezioni e le evidenze storiche complete non sono pubblicate. Nessun log grezzo o storia Git privata importati.
 - Qualifica storica: 60 build, 51 suite, 18.926 asserzioni e 9 test esterni PASS alla revisione indicata nell'[evidenza](evidence/2026-12-06-standalone.it.md). Le aggiunte successive sono candidate.
 - Licenza generale da formalizzare prima di concedere diritti di riuso.
