@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 export LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
-for lab in 30-data-collections 31-compression; do
+for lab in 30-data-collections 31-compression 23-sqlite-orm 23b-sqlite-read 23c-single-writer 23c2-timed-batch 23d-populated-db 23e-relational-queries 23f-backup-recovery 38-resident-bom 40-hardening; do
   if [[ "${LAB_SKIP_BUILD:-0}" != 1 ]]; then
     bash "$ROOT/scripts/build-labs.sh" "$lab"
   fi
