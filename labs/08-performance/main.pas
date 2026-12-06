@@ -4,7 +4,7 @@ program Lab08Performance;
 
 uses
   cthreads,
-  SysUtils,
+  SysUtils, mormot.core.test, lab.native.runner,
   mormot.core.base,
   mormot.core.os,
   mormot.core.text,
@@ -200,10 +200,47 @@ begin
     FormatFloat('0.00', OpsPerSecond), ',', FirstChecksum);
 end;
 
+type
+  TPerformanceTests=class(TSynTestCase)
+  published
+    procedure DispatchParity;
+    procedure JsonFixture;
+  end;
+  TLabSuite=class(TSynTests)
+  published
+    procedure Performance;
+  end;
+procedure TPerformanceTests.DispatchParity;
+var V:TBenchEvaluatorBase; E:IBenchEvaluator; I:Integer;
+begin
+  V:=TBenchVirtualEvaluator.Create;
+  try
+    E:=TBenchInterfaceEvaluator.Create;
+    for I:=0 to 1023 do begin
+      Check(V.Evaluate(I)=ComputeValue(I),'Virtual parity');
+      Check(E.Evaluate(I)=ComputeValue(I),'Interface parity');
+    end;
+    E:=nil;
+  finally V.Free end;
+end;
+procedure TPerformanceTests.JsonFixture;
+var D:TBenchDto; J:RawUtf8;
+begin
+  D:=TBenchDto.Create;
+  try
+    D.Value:=42; J:=ObjectToJson(D);
+    Check(IsValidJson(J,True),'Valid JSON');
+    Check(Pos('"Value":42',J)>0,'Value serialized');
+  finally D.Free end;
+end;
+procedure TLabSuite.Performance;
+begin AddCase(TPerformanceTests) end;
+
 var
   Iterations: Int64;
   K: TBenchKind;
 begin
+  if ParamCount=0 then begin RunNativeSuite(TLabSuite,'Lab 08 - performance'); Exit end;
   DefaultFormatSettings.DecimalSeparator := '.';
   if (ParamCount <> 1) or
      (not TryStrToInt64(ParamStr(1), Iterations)) or
