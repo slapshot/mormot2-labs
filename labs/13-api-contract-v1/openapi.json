@@ -1,0 +1,216 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Heartbeat Lab 13 Read-only API",
+    "version": "1.0.0-lab",
+    "description": "Experimental versioned read-only API. Static fake data, NO authentication or persistence. NOT production."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:18099",
+      "description": "Example loopback only; test runner uses an ephemeral local port."
+    }
+  ],
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "operationId": "getServiceHealth",
+        "summary": "HTTP demo service liveness, not asset health",
+        "responses": {
+          "200": {
+            "description": "Demo service responds",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceHealth"
+                }
+              }
+            }
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    },
+    "/api/v1/assets/{id}/health": {
+      "get": {
+        "operationId": "getAssetHealth",
+        "summary": "Read one asset health snapshot (fake lab read model)",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z0-9_-]+$"
+            },
+            "description": "Case-sensitive public asset id; demo fixture: edge-01 or edge-02"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssetHealth"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidAssetId"
+          },
+          "404": {
+            "$ref": "#/components/responses/AssetNotFound"
+          },
+          "405": {
+            "$ref": "#/components/responses/MethodNotAllowed"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ServiceHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "service",
+          "apiVersion"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          },
+          "service": {
+            "const": "lab-service"
+          },
+          "apiVersion": {
+            "const": "1"
+          }
+        }
+      },
+      "AssetHealth": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "assetId",
+          "liveness",
+          "functionalHealth",
+          "adminMode",
+          "lastObservedAtMs"
+        ],
+        "properties": {
+          "assetId": {
+            "type": "string",
+            "pattern": "^[a-z0-9_-]+$"
+          },
+          "liveness": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "alive",
+              "late",
+              "offline"
+            ]
+          },
+          "functionalHealth": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "healthy",
+              "degraded",
+              "failed"
+            ]
+          },
+          "adminMode": {
+            "type": "string",
+            "enum": [
+              "enabled",
+              "maintenance",
+              "paused"
+            ]
+          },
+          "lastObservedAtMs": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0,
+            "description": "Fake deterministic Unix epoch milliseconds; not a live database timestamp."
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "InvalidAssetId": {
+        "description": "Invalid public asset id",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "AssetNotFound": {
+        "description": "Unknown public asset id",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "Only GET is supported",
+        "headers": {
+          "Allow": {
+            "schema": {
+              "type": "string",
+              "const": "GET"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        }
+      }
+    }
+  }
+}
