@@ -2,7 +2,7 @@
 
 [Italiano](README.it.md)
 
-Candidate sources, not yet built or executed in the standalone repository.
+See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone.md). Newly added or modified tests require requalification.
 
 | Lab | Validation mode |
 |---|---|

@@ -89,6 +89,7 @@ function TSqliteItemRepository.LoadRange(First,Count:Integer):TItemDataArray;
 var O:TOrmPersistentItem; I:Integer;
 begin
   Require((First>0) and (Count>0) and (First<=High(Integer)-Count+1),'Invalid range');
+  Result:=nil;
   SetLength(Result,Count);
   O:=TOrmPersistentItem.Create;
   try

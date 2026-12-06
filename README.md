@@ -6,7 +6,7 @@ Practical Object Pascal and mORMot2 experiments: OOP, algorithms, data structure
 
 ## Status
 
-Candidate standalone snapshot: 60 Pascal programs, 51 registered native suites, 9 external-integration programs and three benchmark-only descriptions. Historical source and assets have been migrated; complete historical external test and benchmark parity remains pending. No standalone compile or runtime PASS is claimed.
+Candidate standalone snapshot: 60 Pascal programs, 51 registered native suites, 9 external-integration programs and three benchmark-only descriptions. Historical source and assets have been migrated; complete historical external test and benchmark parity remains pending. The first standalone qualification passed at a specific revision; later changes require a new gate.
 
 ## Development environment
 
@@ -22,3 +22,7 @@ English is the primary language for documentation; Italian is maintained in the 
 ## Publication and licensing
 
 Experimental code, not production-ready software. Use synthetic data, loopback listeners and owned temporary databases. Do not publish private infrastructure details, credentials, raw diagnostic logs or unrelated product source code. External libraries retain their own licenses and are referenced rather than redistributed. A repository-wide license must be explicitly selected before granting third-party reuse rights.
+
+## Evidence and book
+
+[First qualification](docs/evidence/2026-12-06-standalone.md) · [Book project and sample chapter](docs/book/README.md). Historical candidate/NOT RUN labels in individual lab sheets describe import status; revision-specific evidence takes precedence.

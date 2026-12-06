@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-Sorgenti candidati, non ancora compilati o eseguiti nel repository autonomo.
+Vedi la [qualifica riferita alla revisione](../docs/evidence/2026-12-06-standalone.it.md). Test nuovi o modificati da riqualificare.
 
 | Lab | Modalità di verifica |
 |---|---|
