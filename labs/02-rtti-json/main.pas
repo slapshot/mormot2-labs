@@ -3,7 +3,9 @@ program Lab02RttiJson;
 {$mode delphi}{$H+}
 
 uses
+  cthreads,
   SysUtils,
+  mormot.core.test,
   mormot.core.base,
   // ObjectToJson() e' dichiarata qui, non in mormot.core.json.
   mormot.core.text,
@@ -22,6 +24,17 @@ type
     property IntervalSeconds: Integer read FIntervalSeconds write FIntervalSeconds;
   end;
 
+type
+  TLabCase = class(TSynTestCase)
+  published
+    procedure RoundTrip;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Behaviors;
+  end;
+
+procedure TLabCase.RoundTrip;
 var
   Original, Restored: TProbeDto;
   Json: RawUtf8;
@@ -36,8 +49,7 @@ begin
 
     // IsValidJson con Strict=True rifiuta le estensioni JSON tollerate
     // dal parser di mORMot2, quindi verifichiamo il formato interoperabile.
-    if not IsValidJson(Json, True) then
-      raise Exception.Create('Generated JSON is not strict JSON');
+    Check(IsValidJson(Json, True), 'Strict JSON');
     // Copy() genera un secondo buffer: assegnare RawUtf8 direttamente
     // condividerebbe la stessa memoria per reference counting.
     OriginalJson := Copy(Json, 1, Length(Json));
@@ -48,20 +60,27 @@ begin
       // ObjectLoadJson crea una copia privata: il payload di origine
       // deve restare immutato dopo la deserializzazione.
       Valid := ObjectLoadJson(Restored, Json);
-      if not Valid then
-        raise Exception.Create('mORMot2 failed to parse its JSON');
-      if (Json <> OriginalJson) or (not IsValidJson(Json, True)) then
-        raise Exception.Create('JSON input was modified by parsing');
-      if (Restored.Name <> Original.Name) or
-         (Restored.IntervalSeconds <> Original.IntervalSeconds) then
-        raise Exception.Create('RTTI/JSON round-trip changed the DTO');
+      Check(Valid, 'JSON parsed');
+      Check(Json = OriginalJson, 'Input unchanged');
+      Check(IsValidJson(Json, True), 'Input remains strict JSON');
+      Check(Restored.Name = Original.Name, 'Name preserved');
+      Check(Restored.IntervalSeconds = Original.IntervalSeconds, 'Interval preserved');
 
       WriteLn('JSON: ', Json);
-      WriteLn('PASS Lab 02: TSynPersistent RTTI and JSON round-trip');
+
     finally
       Restored.Free;
     end;
   finally
     Original.Free;
   end;
+end;
+
+procedure TLabSuite.Behaviors;
+begin
+  AddCase(TLabCase);
+end;
+
+begin
+  TLabSuite.RunAsConsole('Lab 02 - native regression');
 end.

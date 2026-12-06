@@ -3,7 +3,9 @@ program Lab03OrmSqlite;
 {$mode delphi}{$H+}
 
 uses
+  cthreads,
   SysUtils,
+  mormot.core.test,
   mormot.core.base,
   mormot.orm.core,
   // Registra automaticamente il motore SQLite statico all'avvio.
@@ -20,6 +22,17 @@ type
     property LabelText: RawUtf8 read FLabel write FLabel;
   end;
 
+type
+  TLabCase = class(TSynTestCase)
+  published
+    procedure AddAndRetrieve;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Behaviors;
+  end;
+
+procedure TLabCase.AddAndRetrieve;
 var
   Server: TRestServerDB;
   Asset, Loaded: TOrmLabAsset;
@@ -33,24 +46,31 @@ begin
     try
       Asset.LabelText := 'sample-linux-host';
       InsertedID := Server.Orm.Add(Asset, True);
-      if InsertedID <= 0 then
-        raise Exception.Create('ORM Add failed');
+      Check(InsertedID > 0, 'ORM Add');
+      if InsertedID <= 0 then Exit;
     finally
       Asset.Free;
     end;
 
     Loaded := TOrmLabAsset.Create;
     try
-      if not Server.Orm.Retrieve(InsertedID, Loaded) then
-        raise Exception.Create('ORM Retrieve failed');
-      if Loaded.LabelText <> 'sample-linux-host' then
-        raise Exception.Create('Persisted field differs');
+      Check(Server.Orm.Retrieve(InsertedID, Loaded), 'ORM Retrieve');
+      Check(Loaded.LabelText = 'sample-linux-host', 'Persisted field');
       WriteLn('ORM ID: ', InsertedID);
-      WriteLn('PASS Lab 03: SQLite in-memory ORM Add/Retrieve');
+
     finally
       Loaded.Free;
     end;
   finally
     Server.Free;
   end;
+end;
+
+procedure TLabSuite.Behaviors;
+begin
+  AddCase(TLabCase);
+end;
+
+begin
+  TLabSuite.RunAsConsole('Lab 03 - native regression');
 end.

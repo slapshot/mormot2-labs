@@ -3,7 +3,9 @@ program Lab05Transactions;
 {$mode delphi}{$H+}
 
 uses
+  cthreads,
   SysUtils,
+  mormot.core.test,
   mormot.core.base,
   mormot.orm.core,
   // Include il driver SQLite linkato staticamente, necessario prima di
@@ -27,7 +29,20 @@ type
     property MessageText: RawUtf8 read FMessage write FMessage;
   end;
 
-procedure CheckAbsent(Server: TRestServerDB; AccountId, AuditId: TID);
+type
+  TLabCase = class(TSynTestCase)
+  private
+    procedure CheckAbsent(Server: TRestServerDB; AccountId, AuditId: TID);
+    procedure CheckPresent(Server: TRestServerDB; AccountId, AuditId: TID);
+  published
+    procedure CommitAndRollback;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Behaviors;
+  end;
+
+procedure TLabCase.CheckAbsent(Server: TRestServerDB; AccountId, AuditId: TID);
 var
   A: TOrmLabAccount;
   B: TOrmLabAudit;
@@ -35,42 +50,40 @@ begin
   // Retrieve non deve trovare alcuna scrittura che sia stata annullata.
   A := TOrmLabAccount.Create;
   try
-    if Server.Orm.Retrieve(AccountId, A) then
-      raise Exception.Create('Rollback left a persisted account');
+    Check(not Server.Orm.Retrieve(AccountId, A), 'Rollback left a persisted account');
   finally
     A.Free;
   end;
   B := TOrmLabAudit.Create;
   try
-    if Server.Orm.Retrieve(AuditId, B) then
-      raise Exception.Create('Rollback left a persisted audit event');
+    Check(not Server.Orm.Retrieve(AuditId, B), 'Rollback left a persisted audit event');
   finally
     B.Free;
   end;
 end;
 
-procedure CheckPresent(Server: TRestServerDB; AccountId, AuditId: TID);
+procedure TLabCase.CheckPresent(Server: TRestServerDB; AccountId, AuditId: TID);
 var
   A: TOrmLabAccount;
   B: TOrmLabAudit;
 begin
   A := TOrmLabAccount.Create;
   try
-    if (not Server.Orm.Retrieve(AccountId, A)) or (A.Code <> 'test-account') then
-      raise Exception.Create('Committed account not found');
+    Check(Server.Orm.Retrieve(AccountId, A), 'Committed account found');
+    Check(A.Code = 'test-account', 'Committed account value');
   finally
     A.Free;
   end;
   B := TOrmLabAudit.Create;
   try
-    if (not Server.Orm.Retrieve(AuditId, B)) or
-       (B.MessageText <> 'audit-event') then
-      raise Exception.Create('Committed audit not found');
+    Check(Server.Orm.Retrieve(AuditId, B), 'Committed audit found');
+    Check(B.MessageText = 'audit-event', 'Committed audit value');
   finally
     B.Free;
   end;
 end;
 
+procedure TLabCase.CommitAndRollback;
 var
   Server: TRestServerDB;
   Account: TOrmLabAccount;
@@ -81,8 +94,9 @@ begin
   try
     Server.Server.CreateMissingTables;
     Account := TOrmLabAccount.Create;
-    Audit := TOrmLabAudit.Create;
+    Audit := nil;
     try
+      Audit := TOrmLabAudit.Create;
       Account.Code := 'test-account';
       Audit.MessageText := 'audit-event';
 
@@ -91,8 +105,8 @@ begin
       try
         AccountId := Server.Orm.Add(Account, True);
         AuditId := Server.Orm.Add(Audit, True);
-        if (AccountId <= 0) or (AuditId <= 0) then
-          raise Exception.Create('Insert failed during rollback test');
+        Check((AccountId > 0) and (AuditId > 0), 'Both rollback inserts');
+        if (AccountId <= 0) or (AuditId <= 0) then Exit;
       finally
         // Il rollback è intenzionale anche in assenza di eccezioni.
         Server.Orm.RollBack;
@@ -104,8 +118,9 @@ begin
       try
         AccountId := Server.Orm.Add(Account, True);
         AuditId := Server.Orm.Add(Audit, True);
+        Check((AccountId > 0) and (AuditId > 0), 'Both commit inserts');
         if (AccountId <= 0) or (AuditId <= 0) then
-          raise Exception.Create('Insert failed during commit test');
+          raise Exception.Create('Insert failed; rollback required');
         Server.Orm.Commit;
       except
         // Nessuna transazione deve rimanere aperta se la commit fallisce.
@@ -113,7 +128,7 @@ begin
         raise;
       end;
       CheckPresent(Server, AccountId, AuditId);
-      WriteLn('PASS Lab 05: SQLite multi-table rollback and commit');
+
     finally
       Audit.Free;
       Account.Free;
@@ -121,4 +136,13 @@ begin
   finally
     Server.Free;
   end;
+end;
+
+procedure TLabSuite.Behaviors;
+begin
+  AddCase(TLabCase);
+end;
+
+begin
+  TLabSuite.RunAsConsole('Lab 05 - native regression');
 end.

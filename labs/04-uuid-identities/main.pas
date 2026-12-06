@@ -3,7 +3,9 @@ program Lab04UuidIdentities;
 {$mode delphi}{$H+}
 
 uses
+  cthreads,
   SysUtils,
+  mormot.core.test,
   mormot.core.base,
   mormot.orm.core,
   // Il motore SQLite statico deve essere registrato nel blocco initialization
@@ -33,6 +35,17 @@ begin
   Result := RawUtf8(LowerCase(Copy(S, 2, 36)));
 end;
 
+type
+  TLabCase = class(TSynTestCase)
+  published
+    procedure IndependentIdentities;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Behaviors;
+  end;
+
+procedure TLabCase.IndependentIdentities;
 var
   Server: TRestServerDB;
   Entity, Loaded: TOrmLabEntity;
@@ -40,8 +53,10 @@ var
   PublicId: RawUtf8;
 begin
   PublicId := NewPublicId;
-  if (Length(PublicId) <> 36) or (PublicId[9] <> '-') then
-    raise Exception.Create('Non-canonical UUID format');
+  Check(Length(PublicId) = 36, 'UUID length');
+  if Length(PublicId) <> 36 then Exit;
+  Check((PublicId[9] = '-') and (PublicId[14] = '-') and
+    (PublicId[19] = '-') and (PublicId[24] = '-'), 'UUID separators');
 
   Server := TRestServerDB.CreateWithOwnModel([TOrmLabEntity], False);
   try
@@ -50,25 +65,32 @@ begin
     try
       Entity.PublicId := PublicId;
       InternalId := Server.Orm.Add(Entity, True);
-      if InternalId <= 0 then
-        raise Exception.Create('ORM failed to persist public ID');
+      Check(InternalId > 0, 'ORM physical ID');
+      if InternalId <= 0 then Exit;
     finally
       Entity.Free;
     end;
 
     Loaded := TOrmLabEntity.Create;
     try
-      if not Server.Orm.Retrieve(InternalId, Loaded) then
-        raise Exception.Create('ORM Retrieve failed');
-      if Loaded.PublicId <> PublicId then
-        raise Exception.Create('UUID value changed after persistence');
+      Check(Server.Orm.Retrieve(InternalId, Loaded), 'ORM Retrieve');
+      Check(Loaded.PublicId = PublicId, 'Public identity preserved');
       WriteLn('Internal TID: ', InternalId);
       WriteLn('Public UUID: ', PublicId);
-      WriteLn('PASS Lab 04: independent ORM and public identities');
+
     finally
       Loaded.Free;
     end;
   finally
     Server.Free;
   end;
+end;
+
+procedure TLabSuite.Behaviors;
+begin
+  AddCase(TLabCase);
+end;
+
+begin
+  TLabSuite.RunAsConsole('Lab 04 - native regression');
 end.

@@ -3,7 +3,9 @@ program Lab07AgentContracts;
 {$mode delphi}{$H+}
 
 uses
+  cthreads,
   SysUtils,
+  mormot.core.test,
   mormot.core.base;
 
 type
@@ -93,6 +95,17 @@ begin
   FRunning := False;
 end;
 
+type
+  TLabCase = class(TSynTestCase)
+  published
+    procedure LifecycleAndTransport;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Behaviors;
+  end;
+
+procedure TLabCase.LifecycleAndTransport;
 var
   Host: TAgentHost;
   FailedAsExpected: Boolean;
@@ -108,18 +121,32 @@ begin
     except
       on E: Exception do
       begin
-        FailedAsExpected := True;
-        WriteLn('Expected first failure: ', E.Message);
+        FailedAsExpected := E.Message = 'Simulated transport interruption';
       end;
     end;
-    if not FailedAsExpected then
-      raise Exception.Create('Failure simulation was not triggered');
+    Check(FailedAsExpected, 'Expected simulated interruption');
 
     // Il secondo tentativo riesce; non è ancora una coda persistente.
     Host.PollOnce;
     Host.Stop;
-    WriteLn('PASS Lab 07: agent contracts and lifecycle without network');
+    FailedAsExpected := False;
+    try
+      Host.PollOnce;
+    except
+      on E: Exception do FailedAsExpected := E.Message = 'Agent is not running';
+    end;
+    Check(FailedAsExpected, 'Stopped host rejects work');
+
   finally
     Host.Free;
   end;
+end;
+
+procedure TLabSuite.Behaviors;
+begin
+  AddCase(TLabCase);
+end;
+
+begin
+  TLabSuite.RunAsConsole('Lab 07 - native regression');
 end.
