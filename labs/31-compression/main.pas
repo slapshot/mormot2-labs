@@ -3,7 +3,8 @@ program Lab31Compression;
 uses
   cthreads, Classes, SysUtils,
   mormot.core.base, mormot.core.os, mormot.core.datetime, mormot.core.perf,
-  mormot.core.buffers, mormot.core.zip, mormot.lib.lizard;
+  mormot.core.buffers, mormot.core.zip, mormot.lib.lizard,
+  mormot.core.test;
 
 const MaxPlain = 16 * 1024 * 1024;
       MaxEncoded = 2 * MaxPlain + 65536;
@@ -193,7 +194,54 @@ begin
   WriteLn('PASS Lab 31');
 end;
 
+type
+  TCompressionTests = class(TSynTestCase)
+  published
+    procedure RoundTripAndBounds;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Compression;
+  end;
+
+procedure TCompressionTests.RoundTripAndBounds;
+const Modes: array[0..5] of string =
+  ('synlz','lizard','lizard-fast','lizard-huffman','deflate-frame','gzip');
+var I,J: Integer; A: TAlgoCompress; Plain, Enc, Dec, Bad: RawByteString;
 begin
+  SetLength(Plain,4096);
+  for J := 1 to Length(Plain) do Plain[J] := AnsiChar(J mod 251);
+  for I := Low(Modes) to High(Modes) do begin
+    A := Codec(Modes[I]);
+    Self.Check((Modes[I]='gzip') or (A<>nil), 'Codec available');
+    if (Modes[I]<>'gzip') and (A=nil) then Continue;
+    if A=nil then begin Enc := Copy(Plain,1,Length(Plain)); CompressGZip(Enc,True) end
+    else Enc := A.Compress(Plain,0);
+    Self.Check(Decode(A,Enc,Length(Plain),MaxPlain,Dec), 'Decode');
+    Self.Check(SameBytes(Plain,Dec), 'Byte equality');
+    Self.Check(not Decode(A,Enc,Length(Plain),Length(Plain)-1,Dec), 'Budget');
+    Self.Check(not Decode(A,Copy(Enc,1,4),Length(Plain),MaxPlain,Dec), 'Truncated frame');
+    if (A<>nil) and (Length(Enc)>9) then begin
+      Bad := Copy(Enc,1,Length(Enc));
+      UniqueString(Bad);
+      Bad[Length(Bad)] := AnsiChar(Ord(Bad[Length(Bad)]) xor 1);
+      Self.Check(not Decode(A,Bad,Length(Plain),MaxPlain,Dec), 'CRC corruption');
+    end;
+    Self.Check(Decode(A,'',0,MaxPlain,Dec) and (Dec=''), 'Empty sentinel');
+  end;
+end;
+
+procedure TLabSuite.Compression;
+begin
+  AddCase(TCompressionTests);
+end;
+
+begin
+  if (ParamCount = 1) and (ParamStr(1) = 'test') then
+  begin
+    TLabSuite.RunAsConsole('Lab 31 - native regression');
+    Exit;
+  end;
   ExitCode := 2;
   if ParamCount = 1 then
   try

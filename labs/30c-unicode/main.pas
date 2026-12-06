@@ -2,7 +2,7 @@ program Lab30cUnicode;
 {$mode delphi}{$H+}
 uses
   cthreads, SysUtils, mormot.core.base, mormot.core.unicode,
-  mormot.core.collections, mormot.core.perf;
+  mormot.core.collections, mormot.core.perf, mormot.core.test;
 
 procedure Check(B: Boolean; const Msg: string);
 begin
@@ -180,8 +180,78 @@ begin
   WriteLn('UTF16_UNITS ',Length(Utf8DecodeToUnicodeString(A)));
 end;
 
+type
+  TUnicodeTests = class(TSynTestCase)
+  published
+    procedure ValidUtf8;
+    procedure InvalidUtf8;
+    procedure AsciiComparison;
+    procedure ManagedLifetime;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Unicode;
+  end;
+
+procedure TUnicodeTests.ValidUtf8;
+const Valid: array[0..4] of string =
+  ('41','C3A9','CEB1','E4B8AD','F09F9880');
+var I: Integer; S: RawUtf8;
+begin
+  for I := Low(Valid) to High(Valid) do begin
+    S := FromHex(Valid[I]);
+    Self.Check(IsValidUtf8Small(S), 'Scalar validity');
+    Self.Check(IsValidUtf8(S), 'Dispatch validity');
+    Self.Check(IsValidUtf8NotVoid(S), 'Text validity');
+    Self.Check(UnicodeStringToUtf8(Utf8DecodeToUnicodeString(S))=S,
+      'Round-trip bytes');
+  end;
+end;
+
+procedure TUnicodeTests.InvalidUtf8;
+const Bad: array[0..4] of string =
+  ('80','C080','EDA080','F4908080','F09F98');
+var I: Integer; S: RawUtf8;
+begin
+  for I := Low(Bad) to High(Bad) do begin
+    S := FromHex(Bad[I]);
+    Self.Check(not IsValidUtf8Small(S), 'Scalar rejects invalid sequence');
+    Self.Check(not IsValidUtf8(S), 'Dispatch rejects invalid sequence');
+    Self.Check(not IsValidUtf8NotVoid(S), 'Text rejects invalid sequence');
+  end;
+  S := FromHex('410042');
+  Self.Check(not IsValidUtf8NotVoid(S), 'Text rejects embedded NUL');
+end;
+
+procedure TUnicodeTests.AsciiComparison;
+var A,B: RawUtf8;
+begin
+  A := 'Alpha'; B := 'aLPHA';
+  Self.Check(A<>B, 'Byte strings differ');
+  Self.Check(Utf8ILComp(pointer(A),pointer(B),Length(A),Length(B))=0,
+    'Case-insensitive ASCII');
+  Self.Check(Utf8ILCompReference(pointer(A),pointer(B),Length(A),Length(B))=0,
+    'Reference case-insensitive ASCII');
+end;
+
+procedure TUnicodeTests.ManagedLifetime;
+begin
+  Managed;
+  Self.Check(True, 'Managed ownership checks completed');
+end;
+
+procedure TLabSuite.Unicode;
+begin
+  AddCase(TUnicodeTests);
+end;
+
 var Mode: string; N: Integer;
 begin
+  if (ParamCount = 1) and (ParamStr(1) = 'test') then
+  begin
+    TLabSuite.RunAsConsole('Lab 30c - native regression');
+    Exit;
+  end;
   ExitCode := 2;
   try
     Mode := ParamStr(1);

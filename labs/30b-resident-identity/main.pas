@@ -2,7 +2,7 @@ program Lab30bResidentIdentity;
 {$mode delphi}{$H+}
 uses
   cthreads, SysUtils, Classes, mormot.core.base, mormot.core.data,
-  mormot.core.collections, mormot.core.perf;
+  mormot.core.collections, mormot.core.perf, mormot.core.test;
 
 type
   // Oggetto di dominio volatile: identità e valore immutabili in questo spike.
@@ -215,8 +215,52 @@ begin
   WriteLn('DESTROYED ', Destroyed);
 end;
 
+type
+  TIdentityTests = class(TSynTestCase)
+  published
+    procedure IndexOwner;
+    procedure BorrowedReferenceOwner;
+    procedure ScopeIsolation;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Identity;
+  end;
+
+procedure TIdentityTests.IndexOwner;
+begin
+  Run(False, 1);
+  Self.Check(Destroyed = 1, 'Singleton destroyed');
+  Run(False, 1000);
+  Self.Check(Destroyed = 1000, 'All indexed residents destroyed');
+end;
+
+procedure TIdentityTests.BorrowedReferenceOwner;
+begin
+  Run(True, 1);
+  Self.Check(Destroyed = 1, 'Singleton destroyed');
+  Run(True, 1000);
+  Self.Check(Destroyed = 1000, 'All direct residents destroyed');
+end;
+
+procedure TIdentityTests.ScopeIsolation;
+begin
+  Scope;
+  Self.Check(Destroyed = 2, 'Independent owners destroyed');
+end;
+
+procedure TLabSuite.Identity;
+begin
+  AddCase(TIdentityTests);
+end;
+
 var N: Integer; Mode: string;
 begin
+  if (ParamCount = 1) and (ParamStr(1) = 'test') then
+  begin
+    TLabSuite.RunAsConsole('Lab 30b - native regression');
+    Exit;
+  end;
   ExitCode := 2;
   try
     Mode := ParamStr(1);
