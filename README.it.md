@@ -2,12 +2,12 @@
 
 Laboratori pratici di Object Pascal e mORMot2: OOP, algoritmi, strutture dati, concorrenza, persistenza, applicazioni web native e benchmark riproducibili.
 
-[English](README.md)
+[English](README.md) · [Indice](labs/README.it.md) · [Roadmap](docs/ROADMAP.it.md) · [Stato migrazione](docs/MIGRATION.it.md)
 
-Linux x86_64, FPC 3.2.5, mORMot2 2.4.18232. La migrazione conserva la numerazione storica; nuovi laboratori dal 41. Nessuna GitHub Action: build e test locali, debug con HeapTrc, benchmark release separati. I risultati storici non sono una nuova qualifica. Licenza del progetto da formalizzare prima di concedere diritti di riuso. Non pubblicare credenziali, log grezzi, dati reali o sorgenti esterni senza licenza.
+## Stato
 
-## Indice dei laboratori
+Snapshot candidato standalone: 60 programmi Pascal, 51 suite native registrate, 9 programmi di integrazione esterna e tre descrizioni di benchmark. Sorgenti e asset storici migrati; parità completa di test esterni e benchmark ancora pendente. Nessun PASS di compilazione o runtime dichiarato.
 
-[Laboratori disponibili](labs/README.it.md) · [Roadmap](docs/ROADMAP.it.md).
+Linux x86_64, FPC 3.2.5, mORMot2 2.4.18232 al commit `ead6470c0c4abba78c11ca8bc157e5cfee804972`. Impostare `MORMOT_DIR` sul checkout upstream con dipendenze statiche richieste e `FPC_BIN` se necessario. Nessuna GitHub Action. Suite interne native, debug con HeapTrc; Python solo per oracoli esterni e benchmark. Inglese primario, italiano secondario nello stesso repository.
 
-Snapshot corrente: Lab 01–08, 30, 30B, 30C, 31, 41–43. Gli altri lab storici e relativi materiali attendono revisione. Build e benchmark locali nell'indice. Nessuna qualifica standalone dichiarata.
+Codice sperimentale, fixture sintetiche, loopback e DB temporanei. Non pubblicare credenziali, log grezzi, dati reali o sorgenti esterni senza licenza. Licenza generale da formalizzare prima di concedere diritti di riuso.
