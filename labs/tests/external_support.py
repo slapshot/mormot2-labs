@@ -22,3 +22,21 @@ def heaptrc_report_clean(report):
     zero = re.search(r"(?m)^[ \t]*0 unfreed memory blocks(?:[ \t]*:[ \t]*0)?[ \t]*\r?$", report)
     return bool("Heap dump by heaptrc unit" in report and allocated and freed
                 and allocated.group(1) == freed.group(1) and zero)
+
+
+def request(method, url):
+    """Read HTTP error responses as well as successful responses; loopback only."""
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    parsed = urllib.parse.urlsplit(url)
+    if parsed.scheme != "http" or parsed.hostname != "127.0.0.1":
+        raise ValueError("Only loopback HTTP fixtures are allowed")
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    req = urllib.request.Request(url, method=method)
+    try:
+        with opener.open(req, timeout=1.5) as response:
+            return response.status, dict(response.headers), response.read()
+    except urllib.error.HTTPError as error:
+        with error:
+            return error.code, dict(error.headers), error.read()
