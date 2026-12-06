@@ -1,0 +1,7 @@
+# Roadmap
+
+41–43: ricerca/ordinamento, indice ordinato, coda con priorità (sorgenti candidati, NON ESEGUITI).
+
+44: collisioni hash e rehashing; 45: radix tree; 46: Bloom filter; 47: coda concorrente; 48: readers-writers e contesa; 49: skip list e alberi bilanciati; 50: memory pool e località cache; 51: delta compression; 52: archivi e alternative con licenze verificate.
+
+Non duplicare Lab 18–24, 30 e 31. Prima verificare il codice upstream pinned. Nessuna importazione di codice esterno senza licenza verificata, nessuna misura dichiarata senza benchmark locali.
