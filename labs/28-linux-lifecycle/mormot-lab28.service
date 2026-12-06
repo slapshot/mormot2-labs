@@ -1,0 +1,23 @@
+# Esempio NON installato dal laboratorio. Copiare solo dopo review.
+[Unit]
+Description=mORMot Lab 28 native lifecycle example
+After=network.target
+
+[Service]
+Type=exec
+ExecStart=/usr/local/libexec/mormot-lab28 serve 18028 500
+DynamicUser=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+StandardInput=null
+StandardOutput=journal
+StandardError=journal
+KillSignal=SIGTERM
+TimeoutStopSec=30s
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target
