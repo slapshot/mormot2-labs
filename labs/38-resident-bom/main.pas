@@ -27,7 +27,7 @@ begin
 end;
 procedure Check(const D:TMonitorSnapshot; ID,Rev:Int64; Health:TMonitorHealth);
 begin Require((D.ID=ID) and (D.Revision=Rev) and (D.Health=Health),'Snapshot mismatch') end;
-procedure Run(const Mode,Path:string; Test:TSynTestCase);
+procedure RunResidentScenario(const Mode,Path:string; Test:TSynTestCase);
 var R,R2:IMonitorStore; A,B:TMonitorScope; D:TMonitorSnapshot;
     Rejected:Boolean; I:Integer; T0,T1:Int64; H:TMonitorHealth;
   procedure Verify(Condition:Boolean;const Msg:string);
@@ -146,7 +146,7 @@ procedure TResidentTests.Scenario(const Mode:string);
 var Tmp:TLabTempDb;
 begin
   Tmp:=TLabTempDb.Create;
-  try Run(Mode,Tmp.Path,Self); Check(Tmp.Cleanup,'Fixture removed');
+  try RunResidentScenario(Mode,Tmp.Path,Self); Check(Tmp.Cleanup,'Fixture removed');
   finally Tmp.Free end;
 end;
 procedure TResidentTests.Commit;
@@ -166,5 +166,5 @@ begin
   Mode:=ParamStr(1);
   if (Mode<>'commit') and (Mode<>'rollback') and (Mode<>'conflict') and
      (Mode<>'uncertain') and (Mode<>'workload') then Halt(2);
-  Run(Mode,DbPath,nil);
+  RunResidentScenario(Mode,DbPath,nil);
 end.

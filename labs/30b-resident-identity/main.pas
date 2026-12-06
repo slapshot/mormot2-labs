@@ -143,7 +143,7 @@ begin
   finally L.Free end;
 end;
 
-procedure Run(Direct: Boolean; N: Integer);
+procedure RunIdentityWorkload(Direct: Boolean; N: Integer);
 var M: TIdentityMap; E, F: TResident; I, J: Integer;
     T: TPrecisionTimer; BuildUs, LookupUs, FreeUs: Int64;
     BeforeRss, AfterRss, Sum: Int64; Conflict: Boolean;
@@ -229,17 +229,17 @@ type
 
 procedure TIdentityTests.IndexOwner;
 begin
-  Run(False, 1);
+  RunIdentityWorkload(False, 1);
   Self.Check(Destroyed = 1, 'Singleton destroyed');
-  Run(False, 1000);
+  RunIdentityWorkload(False, 1000);
   Self.Check(Destroyed = 1000, 'All indexed residents destroyed');
 end;
 
 procedure TIdentityTests.BorrowedReferenceOwner;
 begin
-  Run(True, 1);
+  RunIdentityWorkload(True, 1);
   Self.Check(Destroyed = 1, 'Singleton destroyed');
-  Run(True, 1000);
+  RunIdentityWorkload(True, 1000);
   Self.Check(Destroyed = 1000, 'All direct residents destroyed');
 end;
 
@@ -269,7 +269,7 @@ begin
       ((N = 1) or (N = 1000) or (N = 10000) or (N = 100000) or (N = 1000000)) then
     begin
       if (Mode <> 'index') and (Mode <> 'ref') then Halt(2);
-      Run(Mode = 'ref', N)
+      RunIdentityWorkload(Mode = 'ref', N)
     end
     else Halt(2);
     WriteLn('PASS Lab 30B');
