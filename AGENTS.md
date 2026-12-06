@@ -12,3 +12,7 @@ English is primary; Italian is maintained in the same repository. No GitHub Acti
 ## Publication
 
 Explicit ownership, documented invariants, independent composition roots. Prefer existing framework primitives before implementing alternatives. Keep private product code, secrets, infrastructure details, raw evidence and unlicensed third-party code out of the public tree. Never import another repository's full history. Generated logs can expose hostnames, user names and paths; keep build/ private. Public synthetic passwords and cryptographic known-answer vectors must be clearly labeled fixture-only. Review every proposed publication and preserve attribution and license obligations. Do not mix experiments with production code.
+
+## Editorial project
+
+Keep the public book outline and selected sample chapters in docs/book/en and docs/book/it. Do not copy the full working manuscript or third-party books into this repository. Preserve an independent engineering narrative, source references pinned to the actual version, exercises, and explicit distinctions between measured and illustrative results. Do not grant a text or code license, publish an ebook, or enroll in an exclusive distribution program without owner approval. Raw test reports and metadata must remain local; publish aggregate, revision-specific evidence only.
