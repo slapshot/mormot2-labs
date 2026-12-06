@@ -26,3 +26,9 @@ Only original laboratory material approved for publication will be imported. Ext
 ## Safety
 
 Experimental code, not production-ready software. Use synthetic data, loopback listeners and temporary databases. Do not publish private infrastructure details, credentials, raw diagnostic logs or unrelated product source code.
+
+## Laboratory index
+
+[Browse the imported laboratories](labs/README.md) · [Roadmap](docs/ROADMAP.md).
+
+Current snapshot: Labs 01–08, 30, 30B, 30C, 31, 41–43. The remaining historical labs and supporting material are pending review. Local build and benchmark commands are listed in the index. No standalone validation has been claimed.
