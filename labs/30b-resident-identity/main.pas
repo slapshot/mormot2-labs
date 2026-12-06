@@ -2,7 +2,7 @@ program Lab30bResidentIdentity;
 {$mode delphi}{$H+}
 uses
   cthreads, SysUtils, Classes, mormot.core.base, mormot.core.data,
-  mormot.core.collections, mormot.core.perf, mormot.core.test;
+  mormot.core.collections, mormot.core.perf, mormot.core.test, lab.native.runner;
 
 type
   // Oggetto di dominio volatile: identità e valore immutabili in questo spike.
@@ -258,7 +258,7 @@ var N: Integer; Mode: string;
 begin
   if (ParamCount = 1) and (ParamStr(1) = 'test') then
   begin
-    TLabSuite.RunAsConsole('Lab 30b - native regression');
+    RunNativeSuite(TLabSuite, 'Lab 30b - native regression');
     Exit;
   end;
   ExitCode := 2;

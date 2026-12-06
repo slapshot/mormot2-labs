@@ -2,7 +2,7 @@ program Lab30cUnicode;
 {$mode delphi}{$H+}
 uses
   cthreads, SysUtils, mormot.core.base, mormot.core.unicode,
-  mormot.core.collections, mormot.core.perf, mormot.core.test;
+  mormot.core.collections, mormot.core.perf, mormot.core.test, lab.native.runner;
 
 procedure Check(B: Boolean; const Msg: string);
 begin
@@ -249,7 +249,7 @@ var Mode: string; N: Integer;
 begin
   if (ParamCount = 1) and (ParamStr(1) = 'test') then
   begin
-    TLabSuite.RunAsConsole('Lab 30c - native regression');
+    RunNativeSuite(TLabSuite, 'Lab 30c - native regression');
     Exit;
   end;
   ExitCode := 2;

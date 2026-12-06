@@ -4,7 +4,7 @@ uses
   cthreads, Classes, SysUtils,
   mormot.core.base, mormot.core.os, mormot.core.datetime, mormot.core.perf,
   mormot.core.buffers, mormot.core.zip, mormot.lib.lizard,
-  mormot.core.test;
+  mormot.core.test, lab.native.runner;
 
 const MaxPlain = 16 * 1024 * 1024;
       MaxEncoded = 2 * MaxPlain + 65536;
@@ -239,7 +239,7 @@ end;
 begin
   if (ParamCount = 1) and (ParamStr(1) = 'test') then
   begin
-    TLabSuite.RunAsConsole('Lab 31 - native regression');
+    RunNativeSuite(TLabSuite, 'Lab 31 - native regression');
     Exit;
   end;
   ExitCode := 2;

@@ -1,7 +1,7 @@
 program Lab30DataCollections;
 {$mode delphi}{$H+}
 uses
-  cthreads, SysUtils, mormot.core.test, lab.data.workload;
+  cthreads, SysUtils, mormot.core.test, lab.native.runner, lab.data.workload;
 type
   TCollectionTests = class(TSynTestCase)
   private
@@ -60,7 +60,7 @@ var N: Integer; Mode: string;
 begin
   if (ParamCount = 1) and (ParamStr(1) = 'test') then
   begin
-    TLabSuite.RunAsConsole('Lab 30 - native regression');
+    RunNativeSuite(TLabSuite, 'Lab 30 - native regression');
     Exit;
   end;
   ExitCode := 2;
