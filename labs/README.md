@@ -2,28 +2,72 @@
 
 [Italiano](README.it.md)
 
-Historical source imports are not yet independently qualified. Candidate source is NOT RUN. Only experiments already present in this repository are linked.
+Candidate sources, not yet built or executed in the standalone repository.
 
-| Lab | Topic |
-| --- | --- |
-| 01 | [oop ownership](01-oop-ownership/README.md) |
-| 02 | [rtti json](02-rtti-json/README.md) |
-| 03 | [orm sqlite](03-orm-sqlite/README.md) |
-| 04 | [uuid identities](04-uuid-identities/README.md) |
-| 05 | [transactions](05-transactions/README.md) |
-| 06 | [http routing](06-http-routing/README.md) |
-| 07 | [agent contracts](07-agent-contracts/README.md) |
-| 08 | [performance](08-performance/README.md) |
-| 30 | [data collections](30-data-collections/README.md) |
-| 30b | [resident identity](30b-resident-identity/README.md) |
-| 30c | [unicode](30c-unicode/README.md) |
-| 31 | [compression](31-compression/README.md) |
-| 41 | [search sort](41-search-sort/README.md) |
-| 42 | [ordered index](42-ordered-index/README.md) |
-| 43 | [priority queue](43-priority-queue/README.md) |
+| Lab | Validation mode |
+|---|---|
+| [01-oop-ownership](01-oop-ownership/README.md) | Native suite |
+| [02-rtti-json](02-rtti-json/README.md) | Native suite |
+| [03-orm-sqlite](03-orm-sqlite/README.md) | Native suite |
+| [04-uuid-identities](04-uuid-identities/README.md) | Native suite |
+| [05-transactions](05-transactions/README.md) | Native suite |
+| [06-http-routing](06-http-routing/README.md) | External integration |
+| [07-agent-contracts](07-agent-contracts/README.md) | Native suite |
+| [08-performance](08-performance/README.md) | Native suite |
+| [09-synmustache-rendering](09-synmustache-rendering/README.md) | Native suite |
+| [10-dynamic-polymorphism](10-dynamic-polymorphism/README.md) | Native suite |
+| [11-heartbeat-domain](11-heartbeat-domain/README.md) | Native suite |
+| [12-sqlite-persistence](12-sqlite-persistence/README.md) | Native suite |
+| [13-api-contract-v1](13-api-contract-v1/README.md) | Native suite |
+| [14-multiclient](14-multiclient/README.md) | External integration |
+| [15-http-benchmark](15-http-benchmark/README.md) | Benchmark port pending |
+| [16-http-options](16-http-options/README.md) | Benchmark port pending |
+| [17-http-streaming](17-http-streaming/README.md) | External integration |
+| [18-parallel-compute](18-parallel-compute/README.md) | Native suite |
+| [19-bounded-jobs](19-bounded-jobs/README.md) | Native suite |
+| [20-periodic-scheduler](20-periodic-scheduler/README.md) | Native suite |
+| [21-json-performance](21-json-performance/README.md) | Native suite |
+| [22-compiler-optimization](22-compiler-optimization/README.md) | Benchmark port pending |
+| [23-sqlite-orm](23-sqlite-orm/README.md) | Native suite |
+| [23b-sqlite-read](23b-sqlite-read/README.md) | Native suite |
+| [23b2-cache-consistency](23b2-cache-consistency/README.md) | Native suite |
+| [23c-single-writer](23c-single-writer/README.md) | Native suite |
+| [23c2-timed-batch](23c2-timed-batch/README.md) | Native suite |
+| [23d-populated-db](23d-populated-db/README.md) | Native suite |
+| [23e-relational-queries](23e-relational-queries/README.md) | Native suite |
+| [23f-backup-recovery](23f-backup-recovery/README.md) | Native suite |
+| [24-memory-allocators](24-memory-allocators/README.md) | Native suite |
+| [24b-persistent-objects](24b-persistent-objects/README.md) | Native suite |
+| [25-interface-soa](25-interface-soa/README.md) | Native suite |
+| [26-observer-websocket](26-observer-websocket/README.md) | Native suite |
+| [27-security](27-security/README.md) | Native suite |
+| [28-linux-lifecycle](28-linux-lifecycle/README.md) | Native suite |
+| [29-logging](29-logging/README.md) | Native suite |
+| [29b1-diagnostic-context](29b1-diagnostic-context/README.md) | Native suite |
+| [29b2-log-operations](29b2-log-operations/README.md) | Native suite |
+| [29b3-log-crash](29b3-log-crash/README.md) | External integration |
+| [29c-monitoring](29c-monitoring/README.md) | Native suite |
+| [30-data-collections](30-data-collections/README.md) | Native suite |
+| [30b-resident-identity](30b-resident-identity/README.md) | Native suite |
+| [30c-unicode](30c-unicode/README.md) | Native suite |
+| [31-compression](31-compression/README.md) | Native suite |
+| [32-crypto](32-crypto/README.md) | Native suite |
+| [33-tls](33-tls/README.md) | External integration |
+| [34-websocket-async](34-websocket-async/README.md) | External integration |
+| [35-fts5](35-fts5/README.md) | Native suite |
+| [36-openapi](36-openapi/README.md) | External integration |
+| [37-resilience](37-resilience/README.md) | Native suite |
+| [38-resident-bom](38-resident-bom/README.md) | Native suite |
+| [39-postgresql](39-postgresql/README.md) | External integration |
+| [40-hardening](40-hardening/README.md) | Native suite |
+| [41-search-sort](41-search-sort/README.md) | Native suite |
+| [42-ordered-index](42-ordered-index/README.md) | Native suite |
+| [43-priority-queue](43-priority-queue/README.md) | Native suite |
+| [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
+| [mvc-control-room](mvc-control-room/README.md) | Native suite |
+| [mvc-native-http](mvc-native-http/README.md) | External integration |
+| [mvc-viewmodels](mvc-viewmodels/README.md) | Native suite |
+| [testing-native](testing-native/README.md) | Native suite |
+| [unit-boundaries](unit-boundaries/README.md) | Native suite |
 
-## Local validation
-
-Set MORMOT_DIR and FPC_BIN to the pinned toolchain. Build individual labs using `bash scripts/build-labs.sh <directory>`. For 30 and 31, build debug then run `python3 -m unittest discover -s labs/tests -p 'test_lab*.py' -v` (both binaries required). For release benchmark smoke tests: `python3 scripts/benchmark-lab30.py --smoke` and `python3 scripts/benchmark-lab31.py --smoke`. These runners have not yet been executed in this standalone repository. For Labs 41–43 run `bash scripts/test-algorithms.sh`.
-
-Keep the historical numbers; pending imports are not renumbered. See the [roadmap](../docs/ROADMAP.md).
+See [migration status](../docs/MIGRATION.md).

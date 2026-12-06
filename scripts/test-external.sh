@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# External oracles currently ported to the standalone repository.
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+export LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
+for lab in 30-data-collections 31-compression; do
+  if [[ "${LAB_SKIP_BUILD:-0}" != 1 ]]; then
+    bash "$ROOT/scripts/build-labs.sh" "$lab"
+  fi
+done
+cd "$ROOT"
+python3 -m unittest discover -s labs/tests -p 'test_lab*.py' -v
+echo 'PASS: currently ported external oracles (not full historical integration coverage)'
