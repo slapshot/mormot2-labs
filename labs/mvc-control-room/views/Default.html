@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Heartbeat Control Room — Lab MVC</title>
+  <link rel="stylesheet" href="/labroom/ui/.static/app.css">
+  <script src="/labroom/ui/.static/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell" data-lab="mvc-control-room">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark">♥</span><span>Heartbeat <span class="subbrand">Lab</span></span></div>
+      <span class="tag">mORMot2 · MVC + Mustache</span>
+    </header>
+    <main>
+      <section class="intro">
+        <p class="eyebrow">Laboratorio interattivo · dati fittizi</p>
+        <h1>Control Room</h1>
+        <p>Due asset, una sola API. Simula una condizione funzionale senza modificare la liveness.</p>
+      </section>
+      <section class="summary" aria-label="Riepilogo">
+        <div><span>Asset simulati</span><strong>2</strong></div>
+        <div><span>Revision del modello</span><strong data-field="revision">{{Scope.Revision}}</strong></div>
+        <div><span>Sorgente dati</span><strong>Pascal / JSON</strong></div>
+      </section>
+      <section class="cards" aria-label="Asset">
+        <article class="asset" data-asset="{{Scope.RouterId}}">
+          <div class="asset-heading"><span class="asset-icon">◉</span><div><h2>{{Scope.RouterName}}</h2><small>{{Scope.RouterId}}</small></div></div>
+          <div class="metrics"><div><span>Liveness</span><strong data-field="router-liveness">{{Scope.RouterLiveness}}</strong></div>
+          <div><span>Functional Health</span><strong class="health-state" data-field="router-health">{{Scope.RouterHealth}}</strong></div></div>
+          <div class="actions"><button type="button" data-asset="demo-router" data-health="Unhealthy" class="danger">Simula guasto</button><button type="button" data-asset="demo-router" data-health="Healthy">Ripristina</button></div>
+        </article>
+        <article class="asset" data-asset="{{Scope.ApiId}}">
+          <div class="asset-heading"><span class="asset-icon">◇</span><div><h2>{{Scope.ApiName}}</h2><small>{{Scope.ApiId}}</small></div></div>
+          <div class="metrics"><div><span>Liveness</span><strong data-field="api-liveness">{{Scope.ApiLiveness}}</strong></div>
+          <div><span>Functional Health</span><strong class="health-state" data-field="api-health">{{Scope.ApiHealth}}</strong></div></div>
+          <div class="actions"><button type="button" data-asset="demo-api" data-health="Unhealthy" class="danger">Simula guasto</button><button type="button" data-asset="demo-api" data-health="Healthy">Ripristina</button></div>
+        </article>
+      </section>
+      <section class="details">
+        <h2>Come funziona</h2>
+        <p>Questa pagina arriva dal controller MVC e da SynMustache. I pulsanti inviano <code>POST</code> al server, poi il client rilegge il medesimo read-model JSON via <code>GET</code>.</p>
+        <p class="hint">Solo localhost. Nessun dispositivo reale, database o notifica inviata.</p>
+        <div class="toolbar"><button type="button" id="refresh">Aggiorna dal server</button><a href="/labroom/ui/default/json" target="_blank" rel="noopener">Apri JSON pubblico del laboratorio</a></div>
+        <p role="status" id="message" aria-live="polite">Pronto.</p>
+      </section>
+    </main>
+    <footer>Heartbeat Server · Laboratory · FPC + mORMot2</footer>
+  </div>
+</body>
+</html>
