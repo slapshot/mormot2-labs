@@ -18,8 +18,9 @@ type
     FRouter: TLabAssetState;
     FApi: TLabAssetState;
     FRevision: Integer;
+    FEvents: IControlRoomEvents;
   public
-    constructor Create;
+    constructor Create(const Events: IControlRoomEvents = nil);
     destructor Destroy; override;
     function Read(out Snapshot: TLabDashboardView): Boolean;
     function SetFunctionalHealth(const PublicId, NewHealth: RawUtf8): Boolean;
@@ -27,10 +28,11 @@ type
 
 implementation
 
-constructor TLabControlRoomService.Create;
+constructor TLabControlRoomService.Create(const Events: IControlRoomEvents);
 begin
   inherited Create;
   InitCriticalSection(FGuard);
+  FEvents := Events;
   FRouter.PublicId := 'demo-router';
   FRouter.DisplayName := 'Router demo';
   FRouter.Liveness := 'Alive';
@@ -44,6 +46,7 @@ end;
 
 destructor TLabControlRoomService.Destroy;
 begin
+  FEvents := nil;
   DoneCriticalSection(FGuard);
   inherited Destroy;
 end;
@@ -71,7 +74,9 @@ function TLabControlRoomService.SetFunctionalHealth(
   const PublicId, NewHealth: RawUtf8): Boolean;
 var
   Target: ^TLabAssetState;
+  Event: TControlRoomChanged;
 begin
+  Event.Revision := 0;
   Result := False;
   if not IsValidFunctionalHealth(NewHealth) then
     Exit;
@@ -89,11 +94,21 @@ begin
     begin
       Target^.FunctionalHealth := NewHealth;
       Inc(FRevision);
+      Event.Revision := FRevision;
     end;
     Result := True;
   finally
     LeaveCriticalSection(FGuard);
   end;
+  // Invalidation after the successful in-memory state change, outside the
+  // core lock. Concurrent notifications may arrive out of revision order.
+  // A subscriber failure must not turn a committed command into a rejection.
+  if (Event.Revision <> 0) and (FEvents <> nil) then
+    try
+      FEvents.Changed(Event);
+    except
+      // Volatile notification only. Transport adapter logs its failures.
+    end;
 end;
 
 end.

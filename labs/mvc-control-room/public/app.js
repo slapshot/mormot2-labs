@@ -18,7 +18,7 @@ function setField(key, value) {
   }
 }
 
-async function refresh() {
+async function readSnapshot() {
   const response = await fetch(ROOT + "/ui/default/json", {
     cache: "no-store",
     headers: { "Accept": "application/json" }
@@ -32,6 +32,77 @@ async function refresh() {
   setField("api-health", data.ApiHealth);
   setField("revision", data.Revision);
 }
+
+// Single-flight authoritative reads: an invalidation during a GET schedules
+// one more read, so an older response cannot overwrite a newer response.
+let refreshTask = null;
+let refreshAgain = false;
+function refresh() {
+  refreshAgain = true;
+  if (!refreshTask) {
+    refreshTask = (async () => {
+      try {
+        while (refreshAgain) {
+          refreshAgain = false;
+          await readSnapshot();
+        }
+      } finally {
+        refreshTask = null;
+      }
+    })();
+  }
+  return refreshTask;
+}
+
+const PUSH_STATUS = document.querySelector("#push-status");
+let socket = null;
+let retryTimer = null;
+let stopping = false;
+let retryDelay = 500;
+function reportRefresh() {
+  refresh().catch(error => showMessage(error.message, true));
+}
+function connectEvents() {
+  if (stopping) return;
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  const ws = new WebSocket(scheme + "//" + location.host + ROOT + "/events",
+    "control-room.v1");
+  socket = ws;
+  ws.onopen = () => {
+    if (socket !== ws || stopping) return;
+    retryDelay = 500;
+    PUSH_STATUS.textContent = "Live";
+    reportRefresh(); // authoritative resync after subscription/reconnect
+  };
+  ws.onmessage = event => {
+    if (socket !== ws || stopping) return;
+    try {
+      const data = JSON.parse(event.data);
+      if (data.type === "control-room.changed") reportRefresh();
+    } catch (error) {
+      showMessage("Invalid notification", true);
+    }
+  };
+  ws.onclose = () => {
+    if (socket !== ws || stopping) return;
+    socket = null;
+    PUSH_STATUS.textContent = "Disconnected — reconnecting";
+    retryTimer = setTimeout(connectEvents, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 5000);
+  };
+  ws.onerror = () => ws.close();
+}
+window.addEventListener("pagehide", () => {
+  stopping = true;
+  clearTimeout(retryTimer);
+  if (socket) socket.close();
+});
+window.addEventListener("pageshow", event => {
+  if (event.persisted) {
+    stopping = false;
+    connectEvents();
+  }
+});
 
 async function changeHealth(button) {
   const params = new URLSearchParams();
@@ -71,4 +142,5 @@ document.querySelector("#refresh").addEventListener("click", async () => {
   }
 });
 
-refresh().catch((error) => showMessage(error.message, true));
+reportRefresh();
+connectEvents();

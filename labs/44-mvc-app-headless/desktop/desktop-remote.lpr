@@ -4,12 +4,13 @@ program DesktopRemote;
 
 uses
   cthreads, Interfaces, Forms, SysUtils,
-  lab.control.contracts, lab.desktop.http, lab.desktop.form;
+  lab.control.contracts, lab.desktop.http, lab.desktop.form, lab.desktop.push;
 
 var
   Room: ILabControlRoom;
   Window: TControlRoomForm;
   Port: Integer;
+  Push: TDesktopPush;
 begin
   Port := 8098;
   if (ParamCount > 1) or
@@ -24,5 +25,8 @@ begin
   Application.CreateForm(TControlRoomForm, Window);
   Window.Bind(Room, 'Remote core - 127.0.0.1:' + IntToStr(Port));
   Room := nil;
+  Push := TDesktopPush.Create(Port, Window.RefreshFromEvent, Window.PushDisconnected);
+  Window.OwnNotifications(Push);
+  Push.Start;
   Application.Run;
 end.

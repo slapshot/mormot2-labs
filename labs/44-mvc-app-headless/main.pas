@@ -4,23 +4,61 @@ program LabMvcAppHeadless;
 
 uses
   cthreads,
-  mormot.core.test,
+  SysUtils, mormot.core.test,
   lab.native.runner,
   lab.control.contracts,
   lab.control.application;
 
 type
+  TEventProbe = class(TInterfacedObject, IControlRoomEvents)
+  public
+    Count, LastRevision: Integer;
+    Fail: Boolean;
+    procedure Changed(const Event: TControlRoomChanged);
+  end;
+
   TIsolationTests = class(TSynTestCase)
   published
     procedure IndependentCallers;
     procedure SnapshotIsolation;
     procedure RejectionAndNoOp;
+    procedure EventSemantics;
   end;
 
   TIsolationSuite = class(TSynTests)
   published
     procedure CoreIsolation;
   end;
+
+procedure TEventProbe.Changed(const Event: TControlRoomChanged);
+begin
+  Inc(Count);
+  LastRevision := Event.Revision;
+  if Fail then raise Exception.Create('Injected subscriber failure');
+end;
+
+procedure TIsolationTests.EventSemantics;
+var Probe: TEventProbe; Events: IControlRoomEvents;
+    Service: ILabControlRoom; Snapshot: TLabDashboardView;
+begin
+  Probe := TEventProbe.Create;
+  Events := Probe;
+  Service := TLabControlRoomService.Create(Events);
+  Check(Probe.Count = 0, 'No startup event');
+  Check(Service.SetFunctionalHealth('demo-router', 'Unhealthy'), 'Mutation');
+  Check(Probe.Count = 1, 'One event');
+  Check(Probe.LastRevision = 2, 'Committed revision');
+  Check(Service.SetFunctionalHealth('demo-router', 'Unhealthy'), 'No-op');
+  Check(not Service.SetFunctionalHealth('missing', 'Healthy'), 'Rejected');
+  Check(not Service.SetFunctionalHealth('demo-router', 'invalid'), 'Invalid');
+  Check(Probe.Count = 1, 'No events for rejection or no-op');
+  Probe.Fail := True;
+  Check(Service.SetFunctionalHealth('demo-api', 'Unhealthy'),
+    'Observer failure does not invalidate successful command');
+  Check(Service.Read(Snapshot), 'Authoritative snapshot');
+  Check(Snapshot.Revision = 3, 'Mutation remains committed');
+  Check(Probe.Count = 2, 'Failure observed once');
+end;
 
 procedure TIsolationTests.IndependentCallers;
 var

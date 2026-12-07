@@ -41,8 +41,9 @@
       <section class="details">
         <h2>Come funziona</h2>
         <p>Questa pagina arriva dal controller MVC e da SynMustache. I pulsanti inviano <code>POST</code> al server, poi il client rilegge il medesimo read-model JSON via <code>GET</code>.</p>
-        <p class="hint">Solo localhost. Nessun dispositivo reale, database o notifica inviata.</p>
+        <p class="hint">Solo localhost. Nessun dispositivo reale o database. Invalidazioni WebSocket, nessun polling.</p>
         <div class="toolbar"><button type="button" id="refresh">Aggiorna dal server</button><a href="/labroom/ui/default/json" target="_blank" rel="noopener">Apri JSON pubblico del laboratorio</a></div>
+        <p>Notifiche: <strong id="push-status">Connecting</strong></p>
         <p role="status" id="message" aria-live="polite">Pronto.</p>
       </section>
     </main>

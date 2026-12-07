@@ -19,6 +19,7 @@ type
     FButtons: array[0..3] of TButton;
     FSnapshot: TLabDashboardView;
     FHasSnapshot: Boolean;
+    FNotifications: TComponent;
     function AddLabel(const ACaption: string; X, Y, W: Integer): TLabel;
     function AddButton(const ACaption: string; X, Y, W: Integer;
       AClick: TNotifyEvent): TButton;
@@ -29,6 +30,10 @@ type
     procedure RenderAsset(Index: Integer; const Asset: TLabAssetView);
   public
     constructor Create(AOwner: TComponent); override;
+    destructor Destroy; override;
+    procedure OwnNotifications(Notifications: TComponent);
+    procedure RefreshFromEvent(Sender: TObject);
+    procedure PushDisconnected(Sender: TObject);
     procedure Bind(const Room: ILabControlRoom; const ModeName: string);
   end;
 
@@ -62,6 +67,30 @@ begin
   AddButton('Refresh', 20, 238, 120, RefreshClick);
   FStatus := AddLabel('Not connected', 20, 277, 600);
   SetAvailable(False);
+end;
+
+destructor TControlRoomForm.Destroy;
+begin
+  // Stop transport and remove queued callbacks before controls are destroyed.
+  FreeAndNil(FNotifications);
+  inherited Destroy;
+end;
+
+procedure TControlRoomForm.OwnNotifications(Notifications: TComponent);
+begin
+  if FNotifications <> nil then
+    raise Exception.Create('Notifications already assigned');
+  FNotifications := Notifications;
+end;
+
+procedure TControlRoomForm.RefreshFromEvent(Sender: TObject);
+begin
+  RefreshSnapshot;
+end;
+
+procedure TControlRoomForm.PushDisconnected(Sender: TObject);
+begin
+  FStatus.Caption := 'Live notifications disconnected; reconnecting';
 end;
 
 function TControlRoomForm.AddLabel(const ACaption: string;

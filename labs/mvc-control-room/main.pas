@@ -11,6 +11,8 @@ uses
   mormot.rest.server,
   mormot.rest.memserver,
   mormot.rest.http.server,
+  mormot.net.ws.async,
+  lab.control.push,
   lab.control.contracts,
   lab.control.application,
   lab.control.mvc,
@@ -64,6 +66,8 @@ var
   Actions: TLabControlActions;
   Http: TRestHttpServer;
   Service: ILabControlRoom;
+  Events: IControlRoomEvents;
+  Push: TControlRoomPush;
   ViewsFolder, PublicFolder: string;
 begin
   if ParamCount=0 then begin RunNativeSuite(TLabSuite,'MVC control room'); Exit end;
@@ -86,7 +90,9 @@ begin
   try
     RestServer := TRestServerFullMemory.Create(Model, False);
     try
-      Service := TLabControlRoomService.Create;
+      Push := TControlRoomPush.Create;
+      Events := Push;
+      Service := TLabControlRoomService.Create(Events);
       Actions := TLabControlActions.Create(Service);
       try
         Application := TLabControlMvcApplication.Create(Service);
@@ -99,6 +105,8 @@ begin
           Http := TRestHttpServer.Create(
             [RestServer], RawUtf8('127.0.0.1:' + IntToStr(Port)), 4);
           try
+            Push.Attach(Http.HttpServer as TWebSocketAsyncServer);
+            WriteLn('Events: ws://127.0.0.1:', Port, '/labroom/events (control-room.v1)');
             WriteLn('READY mvc-control-room on 127.0.0.1:', Port);
             WriteLn('Browser: http://127.0.0.1:', Port, '/labroom/ui/default');
             WriteLn('JSON: http://127.0.0.1:', Port, '/labroom/ui/default/json');
@@ -106,6 +114,7 @@ begin
             Flush(Output);
             ReadLn; // solo lab: Enter per terminare.
           finally
+            Push.Detach;
             Http.Free;
           end;
         finally
@@ -114,6 +123,7 @@ begin
       finally
         Actions.Free;
         Service := nil;
+        Events := nil;
       end;
     finally
       RestServer.Free;
