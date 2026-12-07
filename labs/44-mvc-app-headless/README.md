@@ -24,3 +24,7 @@ The build uses a fresh unit directory for this lab and rejects compiled lab MVC/
 ## LCL desktop extension
 
 [Local and remote Lazarus executables](desktop/README.md), candidate, opt-in build and bidirectional smoke.
+
+## Qualification update — 2026-12-07
+
+Operator-reported gate completed: headless and MVC native tests, desktop builds and dependency guard, independent WebSocket multi-client/resubscribe wire test (1 test, 0.330 s). A Python HTTPError ResourceWarning remains for test harness cleanup. Manual GUI smoke confirmed immediate automatic updates in the remote Lazarus client; the browser still requires manual refresh to display changes. Browser auto-update is a known non-blocking defect, deferred at low priority: [issue #2](https://github.com/slapshot/mormot2-labs/issues/2). Root cause not established; cache, WebSocket upgrade and JavaScript handling are investigation candidates only. The architecture/desktop-push objective is accepted for the lab; full cross-client GUI push, reconnect and lifecycle acceptance are not declared PASS. No polling workaround. No production persistence qualification.

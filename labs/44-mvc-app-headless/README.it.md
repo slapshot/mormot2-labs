@@ -20,3 +20,7 @@ Il build usa una directory unit pulita e rifiuta unit compilate MVC/actions del 
 ## Estensione desktop LCL
 
 [Due eseguibili Lazarus, locale e remoto](desktop/README.it.md), candidati; build separata e smoke bidirezionale.
+
+## Aggiornamento qualificazione — 07/12/2026
+
+Gate completato secondo il report operatore: test nativi headless e MVC, build desktop e guard dipendenze, test wire WebSocket indipendente multi-client e risottoscrizione (1 test, 0,330 s). Rimane un ResourceWarning Python relativo al cleanup HTTPError nell'oracolo. Smoke GUI manuale: il client Lazarus remoto si aggiorna automaticamente e immediatamente; il browser richiede ancora refresh manuale per visualizzare le modifiche. Aggiornamento automatico browser: difetto noto non bloccante, rinviato a bassa priorità, [issue #2](https://github.com/slapshot/mormot2-labs/issues/2). Causa non accertata; cache, upgrade WebSocket e gestione JavaScript sono ipotesi da verificare. Obiettivo architetturale e push desktop accettati per il lab; gate GUI completo multi-client, reconnect e lifecycle non dichiarati PASS. Nessun workaround con polling. Persistenza reale non qualificata.
