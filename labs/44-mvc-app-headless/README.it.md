@@ -1,0 +1,18 @@
+# Lab 44 — MVC-App e isolamento headless
+
+Candidato, NON ESEGUITO. Eseguibile separato che riusa le unit domain, contracts e application della [MVC control room](../mvc-control-room/README.it.md), senza duplicare il core e senza database, listener HTTP o adapter MVC. Il programma browser esistente resta invariato. Il servizio in memoria non dimostra sostituibilità della persistenza durevole.
+
+Bulka depreca esplicitamente MGM a favore di [MVC-App](https://abulka.github.io/patterns/mvca-pattern/). Nella variante server il Service Layer esistente svolge il ruolo Application, mentre TMvcApplicationRest è Controller/ViewModel di presentazione. Non occorre un ulteriore strato di inoltro. Controller e caller headless condividono ILabControlRoom; le risposte sono snapshot, non BO mutabili. [HexMVC](https://abulka.github.io/patterns/hexmvc/) e [Ports & Adapters](https://alistair.cockburn.us/hexagonal-architecture/) motivano porte di persistenza ai confini reali.
+
+Fonti al pin: [IMvcApplication / TMvcApplication](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.mvc.pas#L737-L798), [TMvcApplicationRest / runner](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/rest/mormot.rest.mvc.pas#L40-L251). RestModel e helper ORM non sono necessari al controller; opzioni di pubblicazione esplicite, auth/CSRF/scope/cache da qualificare in produzione.
+
+## Gate
+
+```bash
+bash scripts/build-labs.sh 44-mvc-app-headless
+build/labs/44-mvc-app-headless/44-mvc-app-headless
+```
+
+Il build usa una directory unit pulita e rifiuta unit compilate MVC/actions del lab e MVC/REST/ORM/DB di mORMot. Non è un analizzatore statico generale. Test nativi: due riferimenti allo stesso servizio, comando/query, lifetime, snapshot disaccoppiati, rifiuto e no-op idempotente. Rieseguire a parte regressioni native e HTTP della control room. Incremento futuro: porta persistenza con parità memoria/SQLite, guasti transazionali, eventi tipizzati post-commit, unsubscribe e concorrenza. Nessun nuovo risultato misurato.
+
+[English](README.md)

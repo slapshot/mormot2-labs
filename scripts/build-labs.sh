@@ -19,8 +19,26 @@ case "${LAB_BUILD_PROFILE:-debug}" in
   *) echo "Unsupported build profile" >&2; exit 2 ;;
 esac
 [[ "${LAB_MEMORY_MANAGER:-rtl}" == rtl ]] || { echo "Only RTL allocator is supported by this runner" >&2; exit 2; }
+if [[ "$lab" == 44-mvc-app-headless ]]; then
+  # Rebuild the isolated lab without stale compiled units.
+  rm -rf -- "$out/units"
+fi
 mkdir -p "$out/units"
 for dir in "" /core /net; do cmd+=("-Fi$MORMOT_DIR/src$dir"); done
 for dir in app core crypt db lib net orm rest soa script misc; do cmd+=("-Fu$MORMOT_DIR/src/$dir"); done
+if [[ "$lab" == 44-mvc-app-headless ]]; then
+  cmd+=("-Fu$ROOT/labs/mvc-control-room")
+fi
 cmd+=("-Fu$ROOT/labs/$lab" "-Fu$ROOT/labs/support" "-Fl$MORMOT_DIR/static/x86_64-linux" "-FU$out/units" "-FE$out" "-o$out/$lab" "$ROOT/labs/$lab/main.pas")
 "${cmd[@]}"
+
+if [[ "$lab" == 44-mvc-app-headless ]]; then
+  forbidden="$(find "$out/units" -maxdepth 1 -type f \
+    \( -iname "lab.control.mvc.ppu" -o -iname "lab.control.actions.ppu" \
+       -o -iname "mormot.core.mvc.ppu" -o -iname "mormot.rest.*.ppu" \
+       -o -iname "mormot.orm.*.ppu" -o -iname "mormot.db.*.ppu" \) -print)"
+  if [[ -n "$forbidden" ]]; then
+    printf "Forbidden compiled dependency in headless lab:\n%s\n" "$forbidden" >&2
+    exit 1
+  fi
+fi

@@ -63,6 +63,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [41-search-sort](41-search-sort/README.md) | Native suite |
 | [42-ordered-index](42-ordered-index/README.md) | Native suite |
 | [43-priority-queue](43-priority-queue/README.md) | Native suite |
+| [44-mvc-app-headless](44-mvc-app-headless/README.md) | Native suite (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
 | [mvc-control-room](mvc-control-room/README.md) | Native suite |
 | [mvc-native-http](mvc-native-http/README.md) | External integration |
