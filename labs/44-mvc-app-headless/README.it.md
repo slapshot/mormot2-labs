@@ -16,3 +16,7 @@ build/labs/44-mvc-app-headless/44-mvc-app-headless
 Il build usa una directory unit pulita e rifiuta unit compilate MVC/actions del lab e MVC/REST/ORM/DB di mORMot. Non è un analizzatore statico generale. Test nativi: due riferimenti allo stesso servizio, comando/query, lifetime, snapshot disaccoppiati, rifiuto e no-op idempotente. Rieseguire a parte regressioni native e HTTP della control room. Incremento futuro: porta persistenza con parità memoria/SQLite, guasti transazionali, eventi tipizzati post-commit, unsubscribe e concorrenza. Nessun nuovo risultato misurato.
 
 [English](README.md)
+
+## Estensione desktop LCL
+
+[Due eseguibili Lazarus, locale e remoto](desktop/README.it.md), candidati; build separata e smoke bidirezionale.

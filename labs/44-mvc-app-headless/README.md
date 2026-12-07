@@ -20,3 +20,7 @@ build/labs/44-mvc-app-headless/44-mvc-app-headless
 The build uses a fresh unit directory for this lab and rejects compiled lab MVC/action units and mORMot MVC/REST/ORM/DB units. This is a build-time guard, not a general static dependency analyzer. Tests cover two interface references to the same service, mutation and independent query, lifetime, detached snapshots, invalid input and idempotent no-op. Run the existing control-room native and external HTTP regressions separately. Future increment: persistence adapter contract with memory/SQLite parity, transaction failures, typed post-commit events and unsubscribe/concurrency checks. No new measured results claimed.
 
 [Italiano](README.it.md)
+
+## LCL desktop extension
+
+[Local and remote Lazarus executables](desktop/README.md), candidate, opt-in build and bidirectional smoke.

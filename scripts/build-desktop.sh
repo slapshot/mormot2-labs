@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+FPC="$(command -v "${FPC_BIN:-fpc}")"
+LAZBUILD="${LAZBUILD_BIN:-lazbuild}"
+: "${MORMOT_DIR:?Set MORMOT_DIR to the pinned mORMot2 checkout}"
+MORMOT_DIR="$(cd "$MORMOT_DIR" && pwd)"
+[[ "$("$FPC" -iV)" == 3.2.5 ]] || { echo "Expected FPC 3.2.5" >&2; exit 1; }
+[[ "$(git -C "$MORMOT_DIR" rev-parse HEAD)" == ead6470c0c4abba78c11ca8bc157e5cfee804972 ]] || { echo "mORMot2 pin mismatch" >&2; exit 1; }
+git -C "$MORMOT_DIR" diff --quiet HEAD -- src || { echo "Modified upstream sources" >&2; exit 1; }
+WS="${LCL_WIDGETSET:-gtk2}"
+[[ "$WS" =~ ^[a-zA-Z0-9]+$ ]] || exit 2
+[[ $# == 0 ]] || { echo "Usage: $0" >&2; exit 2; }
+# Generate local IDE projects from absolute paths, without committing workstation paths.
+python3 - "$ROOT" "$MORMOT_DIR" <<'PY'
+from pathlib import Path
+import sys
+import xml.etree.ElementTree as ET
+root, mormot = map(Path, sys.argv[1:])
+src = root / "labs/44-mvc-app-headless/desktop"
+shared = root / "labs/mvc-control-room"
+for name in ("desktop-local", "desktop-remote"):
+    out = root / "build/desktop" / name
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "units").mkdir(exist_ok=True)
+    config = ET.Element("CONFIG")
+    project = ET.SubElement(config, "ProjectOptions")
+    ET.SubElement(project, "Version", Value="12")
+    general = ET.SubElement(project, "General")
+    flags = ET.SubElement(general, "Flags")
+    ET.SubElement(flags, "MainUnitHasCreateFormStatements", Value="True")
+    ET.SubElement(general, "MainUnit", Value="0")
+    ET.SubElement(general, "Title", Value=name)
+    packages = ET.SubElement(project, "RequiredPackages", Count="1")
+    ET.SubElement(ET.SubElement(packages, "Item1"), "PackageName", Value="LCL")
+    units = ET.SubElement(project, "Units", Count="1")
+    unit = ET.SubElement(units, "Unit0")
+    ET.SubElement(unit, "Filename", Value=str(src / (name + ".lpr")))
+    ET.SubElement(unit, "IsPartOfProject", Value="True")
+    options = ET.SubElement(config, "CompilerOptions")
+    ET.SubElement(options, "Version", Value="11")
+    target = ET.SubElement(options, "Target")
+    ET.SubElement(target, "Filename", Value=str(out / name))
+    search = ET.SubElement(options, "SearchPaths")
+    dirs = ["app", "core", "crypt", "db", "lib", "net", "orm", "rest", "soa", "script", "misc"]
+    ET.SubElement(search, "OtherUnitFiles", Value=";".join(map(str, [src, shared] + [mormot / "src" / d for d in dirs])))
+    ET.SubElement(search, "IncludeFiles", Value=";".join(map(str, [mormot / "src", mormot / "src/core", mormot / "src/net"])))
+    ET.SubElement(search, "Libraries", Value=str(mormot / "static/x86_64-linux"))
+    ET.SubElement(search, "UnitOutputDirectory", Value=str(out / "units"))
+    other = ET.SubElement(options, "Other")
+    ET.SubElement(other, "CustomOptions", Value="-MDelphi -g -gl -gh")
+    ET.ElementTree(config).write(out / (name + ".lpi"), encoding="UTF-8", xml_declaration=True)
+PY
+for name in desktop-local desktop-remote; do
+  out="$ROOT/build/desktop/$name"
+  rm -rf -- "$out/units"
+  mkdir -p "$out/units"
+  "$LAZBUILD" --compiler="$FPC" --widgetset="$WS" "$out/$name.lpi"
+  # Inspect newly compiled units: this is a targeted build guard, not a full
+  # dependency graph. No server, ORM, or concrete core in the remote executable.
+  forbidden="$(find "$out/units" -maxdepth 1 -type f \( -iname 'lab.control.mvc.ppu' -o -iname 'lab.control.actions.ppu' -o -iname 'mormot.core.mvc.ppu' -o -iname 'mormot.rest.*.ppu' -o -iname 'mormot.orm.*.ppu' -o -iname 'mormot.db.*.ppu' \) -print)"
+  if [[ "$name" == desktop-remote ]]; then
+    forbidden+="$(find "$out/units" -maxdepth 1 -type f \( -iname 'lab.control.domain.ppu' -o -iname 'lab.control.application.ppu' \) -print)"
+  else
+    forbidden+="$(find "$out/units" -maxdepth 1 -type f -iname 'lab.desktop.http.ppu' -print)"
+  fi
+  [[ -z "$forbidden" ]] || { printf 'Forbidden compiled dependencies:\n%s\n' "$forbidden" >&2; exit 1; }
+  [[ -x "$out/$name" ]] || { echo "Missing desktop executable" >&2; exit 1; }
+done
