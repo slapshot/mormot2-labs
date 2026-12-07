@@ -1,6 +1,6 @@
 # Lazarus/LCL desktop isolation — Lab 44 extension
 
-Candidate, NOT RUN. Two separate native LCL executables share a single form and the existing ILabControlRoom contract. The local composition root injects the original in-memory application service; the remote composition root injects a proxy using mORMot2 THttpClientSocket and FPC JSON parsing. The remote executable must not compile the domain or concrete application. Neither imports the MVC server adapter or ORM. The existing web executable and core are unchanged.
+Build/link reported successful on Linux x86_64 with FPC 3.2.5, Lazarus 4.8 and Qt6 on 2026-12-07; runtime smoke and dependency guard remain pending. Two separate native LCL executables share a single form and the existing ILabControlRoom contract. The local composition root injects the original in-memory application service; the remote composition root injects a proxy using mORMot2 THttpClientSocket and FPC JSON parsing. The remote executable must not compile the domain or concrete application. Neither imports the MVC server adapter or ORM. The existing web executable and core are unchanged.
 
 The UI has two asset rows, liveness/health, revision, Healthy/Unhealthy buttons and explicit Refresh. No polling, event push or shared local/remote state is claimed. Synchronous socket calls are acceptable only for this loopback teaching prototype (1500 ms socket timeout, not a proven end-to-end deadline); use a bounded worker and main-thread notification in production. A failed mutation may have applied; refresh before retry. The lab API has no production authentication or TLS; never expose it beyond loopback.
 
@@ -9,7 +9,7 @@ The UI has two asset rows, liveness/health, revision, Healthy/Unhealthy buttons 
 Use the existing pinned checkout, FPC 3.2.5 and Lazarus/LCL (target Lazarus 4.8). Check lazbuild --help and select an installed widgetset, e.g. gtk2 or qt6. No system installation or IDE recompilation is performed by the script. Upstream [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) can be opened and compiled via Package > Open Package File; add mormot2 as a project dependency if desired. The prototype instead uses pinned explicit source/include/library paths. Do not mix package PPUs from another revision or compiler. The LCL form is constructed in code, not an LFM designer resource.
 
 ```bash
-export LCL_WIDGETSET=gtk2
+export LCL_WIDGETSET=qt6
 # MORMOT_DIR and optional FPC_BIN as for the other labs
 bash scripts/build-desktop.sh
 ```
@@ -24,3 +24,18 @@ Open build/desktop/desktop-local/desktop-local.lpi or build/desktop/desktop-remo
 4. Verify build dependency guard, native Lab 44 and existing web lab regressions. Record exact pin, Lazarus/widgetset, compiler, outputs and manual observations. This proves reuse and transport separation for the synthetic vertical slice only, not production persistence or security.
 
 [Italiano](README.it.md)
+
+## Reproduce the Qt6 toolchain on another workstation
+
+The operator reported incompatible distribution LCL PPUs (RTL system checksum mismatch) with the custom FPC 3.2.5 compiler. A writable user-owned copy of the Lazarus 4.8 tree, a separate primary config directory, and recursive rebuilding resolved this. GTK2 linking failed because gdk-x11-2.0 and gtk-x11-2.0 were missing; Qt6 and Qt6Pas were already available. Verify the installed Qt6 libraries and the source tree locally; do not copy old PPUs between machines or modify the system Lazarus directory. Both executables completed linking via explicit lazbuild commands; the remote log reports 254505 lines, 6.5 seconds, 56 warnings, 819 hints, 80 notes. This is operator-reported build evidence, not a clean warning audit or runtime qualification. The script now exposes the equivalent options; the revised wrapper itself is NOT RUN.
+
+```bash
+# Select a user-owned copy of the Lazarus 4.8 source tree, not system PPUs.
+export FPC_BIN=/usr/local/bin/fpc
+export LCL_WIDGETSET=qt6
+export LAZARUS_DIR=/path/to/lazarus-4.8-fpc325
+export LAZARUS_PCP="$LAZARUS_DIR/config-fpc325-qt6"
+export LCL_REBUILD=1
+mkdir -p build/evidence/LAB44-DESKTOP
+bash -o pipefail -c 'bash scripts/build-desktop.sh 2>&1 | tee build/evidence/LAB44-DESKTOP/build-qt6.log'
+```

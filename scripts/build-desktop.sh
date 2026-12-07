@@ -8,9 +8,23 @@ MORMOT_DIR="$(cd "$MORMOT_DIR" && pwd)"
 [[ "$("$FPC" -iV)" == 3.2.5 ]] || { echo "Expected FPC 3.2.5" >&2; exit 1; }
 [[ "$(git -C "$MORMOT_DIR" rev-parse HEAD)" == ead6470c0c4abba78c11ca8bc157e5cfee804972 ]] || { echo "mORMot2 pin mismatch" >&2; exit 1; }
 git -C "$MORMOT_DIR" diff --quiet HEAD -- src || { echo "Modified upstream sources" >&2; exit 1; }
-WS="${LCL_WIDGETSET:-gtk2}"
+WS="${LCL_WIDGETSET:-qt6}"
 [[ "$WS" =~ ^[a-zA-Z0-9]+$ ]] || exit 2
 [[ $# == 0 ]] || { echo "Usage: $0" >&2; exit 2; }
+lazargs=(--compiler="$FPC" --widgetset="$WS")
+if [[ -n "${LAZARUS_DIR:-}" ]]; then
+  [[ -f "$LAZARUS_DIR/lcl/lcltype.pp" ]] || { echo "Missing LCL sources" >&2; exit 1; }
+  lazargs+=(--lazarusdir="$LAZARUS_DIR")
+fi
+if [[ -n "${LAZARUS_PCP:-}" ]]; then
+  mkdir -p "$LAZARUS_PCP"
+  lazargs+=(--pcp="$LAZARUS_PCP")
+fi
+case "${LCL_REBUILD:-0}" in
+  0) ;;
+  1) lazargs+=(--build-all --recursive) ;;
+  *) echo "LCL_REBUILD must be 0 or 1" >&2; exit 2 ;;
+esac
 # Generate local IDE projects from absolute paths, without committing workstation paths.
 python3 - "$ROOT" "$MORMOT_DIR" <<'PY'
 from pathlib import Path
@@ -55,7 +69,7 @@ for name in desktop-local desktop-remote; do
   out="$ROOT/build/desktop/$name"
   rm -rf -- "$out/units"
   mkdir -p "$out/units"
-  "$LAZBUILD" --compiler="$FPC" --widgetset="$WS" "$out/$name.lpi"
+  "$LAZBUILD" "${lazargs[@]}" "$out/$name.lpi"
   # Inspect newly compiled units: this is a targeted build guard, not a full
   # dependency graph. No server, ORM, or concrete core in the remote executable.
   forbidden="$(find "$out/units" -maxdepth 1 -type f \( -iname 'lab.control.mvc.ppu' -o -iname 'lab.control.actions.ppu' -o -iname 'mormot.core.mvc.ppu' -o -iname 'mormot.rest.*.ppu' -o -iname 'mormot.orm.*.ppu' -o -iname 'mormot.db.*.ppu' \) -print)"
@@ -66,4 +80,5 @@ for name in desktop-local desktop-remote; do
   fi
   [[ -z "$forbidden" ]] || { printf 'Forbidden compiled dependencies:\n%s\n' "$forbidden" >&2; exit 1; }
   [[ -x "$out/$name" ]] || { echo "Missing desktop executable" >&2; exit 1; }
+  printf "BUILD AND DEPENDENCY GUARD PASS: %s\n" "$name"
 done

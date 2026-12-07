@@ -1,6 +1,6 @@
 # Lazarus/LCL — isolamento desktop, estensione Lab 44
 
-Candidato, NON ESEGUITO. Due eseguibili LCL condividono la stessa form e il contratto ILabControlRoom. Il desktop locale inietta il servizio originale in memoria; il remoto inietta un proxy HTTP nativo mORMot2 (THttpClientSocket) con parser JSON FPC. Il remoto non deve compilare dominio o servizio concreto. Nessuno importa MVC server o ORM. Core e server web esistenti invariati.
+Build/link riusciti secondo il report dell'operatore del 07/12/2026 su Linux x86_64, FPC 3.2.5, Lazarus 4.8 e Qt6; smoke e gate dipendenze ancora da eseguire. Due eseguibili LCL condividono la stessa form e il contratto ILabControlRoom. Il desktop locale inietta il servizio originale in memoria; il remoto inietta un proxy HTTP nativo mORMot2 (THttpClientSocket) con parser JSON FPC. Il remoto non deve compilare dominio o servizio concreto. Nessuno importa MVC server o ORM. Core e server web esistenti invariati.
 
 Due asset, liveness, health, revisione, pulsanti Healthy/Unhealthy e Refresh esplicito. Nessun polling né push dichiarato. I/O sincrono ammesso soltanto per prototipo loopback (timeout socket 1500 ms, non deadline end-to-end verificata); in produzione worker bounded e aggiornamento sul main thread. In caso di esito incerto rileggere prima di ripetere. API didattica senza auth/TLS: mai esporre fuori loopback.
 
@@ -9,7 +9,7 @@ Due asset, liveness, health, revisione, pulsanti Healthy/Unhealthy e Refresh esp
 Usare checkout pinned già disponibile, FPC 3.2.5, Lazarus/LCL (target 4.8). Verificare lazbuild --help e il widgetset installato (gtk2 o qt6). Nessuna installazione automatica. Il package ufficiale [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) si apre e compila via Package > Open Package File; aggiungere la dipendenza al progetto se desiderato. Il lab usa invece i percorsi espliciti del pin; non mescolare PPU di compilatori o revisioni diverse. Form costruita da codice senza risorsa LFM.
 
 ```bash
-export LCL_WIDGETSET=gtk2
+export LCL_WIDGETSET=qt6
 # MORMOT_DIR e FPC_BIN come per gli altri lab
 bash scripts/build-desktop.sh
 ```
@@ -24,3 +24,18 @@ Aprire build/desktop/desktop-local/desktop-local.lpi oppure build/desktop/deskto
 4. Verificare gate dipendenze, Lab 44 nativo e regressioni web. Registrare pin, compilatore, versione LCL/widgetset e osservazioni. La prova riguarda il vertical slice sintetico, non persistenza o sicurezza di produzione.
 
 [English](README.md)
+
+## Riproduzione della toolchain Qt6 su un'altra postazione
+
+Le PPU LCL della distribuzione erano incompatibili con la RTL del compilatore FPC 3.2.5 personalizzato (checksum system differente). Soluzione: copia scrivibile dei sorgenti Lazarus 4.8 in area utente, configurazione primaria separata e ricompilazione ricorsiva. GTK2 non completava il linking per assenza di gdk-x11-2.0 e gtk-x11-2.0; Qt6 e Qt6Pas erano disponibili. Verificare librerie e sorgenti sulla nuova postazione; non trasferire PPU tra macchine e non modificare Lazarus di sistema. Entrambi gli eseguibili hanno completato il linking con comandi lazbuild espliciti; per il remoto 254505 righe, 6,5 secondi, 56 warning, 819 hint, 80 note. Evidenza riportata dall'operatore, non audit warning né qualifica runtime. Lo script espone ora le opzioni equivalenti, ma il wrapper aggiornato non è ancora stato eseguito.
+
+```bash
+# Select a user-owned copy of the Lazarus 4.8 source tree, not system PPUs.
+export FPC_BIN=/usr/local/bin/fpc
+export LCL_WIDGETSET=qt6
+export LAZARUS_DIR=/path/to/lazarus-4.8-fpc325
+export LAZARUS_PCP="$LAZARUS_DIR/config-fpc325-qt6"
+export LCL_REBUILD=1
+mkdir -p build/evidence/LAB44-DESKTOP
+bash -o pipefail -c 'bash scripts/build-desktop.sh 2>&1 | tee build/evidence/LAB44-DESKTOP/build-qt6.log'
+```
