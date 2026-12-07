@@ -1,6 +1,6 @@
 # Lazarus/LCL — isolamento desktop, estensione Lab 44
 
-Build/link riusciti secondo il report dell'operatore del 07/12/2026 su Linux x86_64, FPC 3.2.5, Lazarus 4.8 e Qt6; smoke e gate dipendenze ancora da eseguire. Due eseguibili LCL condividono la stessa form e il contratto ILabControlRoom. Il desktop locale inietta il servizio originale in memoria; il remoto inietta un proxy HTTP nativo mORMot2 (THttpClientSocket) con parser JSON FPC. Il remoto non deve compilare dominio o servizio concreto. Nessuno importa MVC server o ORM. Core e server web esistenti invariati.
+Build/link riusciti secondo il report dell'operatore del 07/12/2026 su Linux x86_64, FPC 3.2.5, Lazarus 4.8 e Qt6; smoke funzionale iniziale riportato sotto; gate completo e controllo dipendenze ancora aperti. Due eseguibili LCL condividono la stessa form e il contratto ILabControlRoom. Il desktop locale inietta il servizio originale in memoria; il remoto inietta un proxy HTTP nativo mORMot2 (THttpClientSocket) con parser JSON FPC. Il remoto non deve compilare dominio o servizio concreto. Nessuno importa MVC server o ORM. Core e server web esistenti invariati.
 
 Due asset, liveness, health, revisione, pulsanti Healthy/Unhealthy e Refresh esplicito. Nessun polling né push dichiarato. I/O sincrono ammesso soltanto per prototipo loopback (timeout socket 1500 ms, non deadline end-to-end verificata); in produzione worker bounded e aggiornamento sul main thread. In caso di esito incerto rileggere prima di ripetere. API didattica senza auth/TLS: mai esporre fuori loopback.
 
@@ -39,3 +39,7 @@ export LCL_REBUILD=1
 mkdir -p build/evidence/LAB44-DESKTOP
 bash -o pipefail -c 'bash scripts/build-desktop.sh 2>&1 | tee build/evidence/LAB44-DESKTOP/build-qt6.log'
 ```
+
+## Evidenza manuale — 07/12/2026
+
+Smoke funzionale riportato dall'operatore: entrambi gli eseguibili LCL Qt6 linkati; form locale avviata senza server web e snapshot iniziale revisione 1; server MVC esistente con snapshot JSON revisione 4; interazione del desktop remoto e visibilità delle modifiche nel browser dopo refresh manuale confermate. Obiettivo architetturale dimostrato per il vertical slice sintetico, senza modifiche al core. Push non implementato. Gate completo aperto: evidenze esplicite per no-op, direzione inversa, riconnessione, guard dipendenze e regressioni native ancora da raccogliere. Shutdown locale Qt6/Wayland: EAccessViolation nonostante zero blocchi Pascal pendenti da HeapTrc; causa non identificata, shutdown XWayland non confermato. Doppio bind sulla porta 8098: EAsyncConnections seguito da EAccessViolation durante cleanup e quattro blocchi pendenti segnalati; regressione distinta da indagare, non perdita del core dimostrata. Non dichiarare PASS del gate completo. Candidato successivo: notifica applicativa tipizzata dopo mutazione riuscita, invalidazione/revisione fuori dal lock del core, adapter WebSocket/SSE per browser e eventuale sottoscrizione desktop, snapshot autorevole al reconnect. No polling, nessuna dipendenza GUI nel BOM. Persistenza reale non ancora verificata.
