@@ -6,7 +6,7 @@ Due asset, liveness, health, revisione, pulsanti Healthy/Unhealthy e Refresh esp
 
 ## Lazarus e mORMot2
 
-Usare checkout pinned già disponibile, FPC 3.2.5, Lazarus/LCL (target 4.8). Verificare lazbuild --help e il widgetset installato (gtk2 o qt6). Nessuna installazione automatica. Il package ufficiale [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) si apre e compila via Package > Open Package File; aggiungere la dipendenza al progetto se desiderato. Il lab usa invece i percorsi espliciti del pin; non mescolare PPU di compilatori o revisioni diverse. Form costruita da codice senza risorsa LFM.
+Usare checkout ufficiale pulito, FPC 3.2.5, Lazarus/LCL (target 4.8). Verificare lazbuild --help e il widgetset installato (gtk2 o qt6). Nessuna installazione automatica. Il package ufficiale [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) si apre e compila via Package > Open Package File; aggiungere la dipendenza al progetto se desiderato. Il lab usa invece i percorsi espliciti del checkout selezionato; non mescolare PPU di compilatori o revisioni diverse. Form costruita da codice senza risorsa LFM.
 
 ```bash
 export LCL_WIDGETSET=qt6
@@ -21,7 +21,7 @@ Aprire build/desktop/desktop-local/desktop-local.lpi oppure build/desktop/deskto
 1. Senza server web, avviare build/desktop/desktop-local/desktop-local. Router e API Healthy, revisione 1. Router Unhealthy: revisione 2, liveness e API invariati. Ripetere: revisione 2. Riaprire: nuova memoria, revisione 1.
 2. Compilare bash scripts/build-labs.sh mvc-control-room. In un terminale separato avviare build/labs/mvc-control-room/mvc-control-room 8098 labs/mvc-control-room/views labs/mvc-control-room/public. Lasciare stdin aperto. Browser: http://127.0.0.1:8098/labroom/ui/default.
 3. Avviare build/desktop/desktop-remote/desktop-remote 8098. Modificare router dal desktop e rileggere browser; modificare API dal browser e premere Refresh desktop. Confrontare salute e revisione. Ripetere un comando idempotente. Fermare server, Refresh: dati non disponibili e mutazioni disabilitate; riavviare e Refresh: stato fresco.
-4. Verificare gate dipendenze, Lab 44 nativo e regressioni web. Registrare pin, compilatore, versione LCL/widgetset e osservazioni. La prova riguarda il vertical slice sintetico, non persistenza o sicurezza di produzione.
+4. Verificare gate dipendenze, Lab 44 nativo e regressioni web. Registrare revisione, compilatore, versione LCL/widgetset e osservazioni. La prova riguarda il vertical slice sintetico, non persistenza o sicurezza di produzione.
 
 [English](README.md)
 
@@ -59,3 +59,7 @@ Gate completato secondo il report operatore: test nativi headless e MVC, build d
 ## Qualificazione seconda postazione — 07/12/2026
 
 Evidenza riportata dall'operatore in negozio (Arch/Omarchy x86_64): FPC 3.2.5 in /usr/local/bin/fpc (symlink a /opt/fpc-fixes32/bin/fpc), lazarus e lazarus-qt6 4.8-1, qt6-base 6.12.0-5, qt6-wayland 6.12.0-1, qt6pas 6.2.10-4, mORMot2 in detached HEAD al pin ead6470c0c4abba78c11ca8bc157e5cfee804972. Pacchetti e sorgenti LCL già presenti. Riprodotta la copia utente indipendente di Lazarus e la ricompilazione ricorsiva LCL Qt6 tramite il wrapper desktop. Il comando di qualificazione ha raggiunto NEGOZIO QUALIFICATION PASS: build desktop e guard dipendenze, build/test nativo headless, build/test nativo MVC (12 assert, zero fail, zero blocchi Pascal pendenti da HeapTrc riportato), test wire WebSocket indipendente broadcast/risottoscrizione (1 test, 0,325 s, OK). Rimane il ResourceWarning Python HTTPError noto. Percorso evidenza configurato: build/evidence/LAB44-DESKTOP-NEGOZIO/gate.log (log integrale non allegato qui). Smoke grafico e shutdown sulla seconda postazione ancora non riportati; issue browser #2 aperta. Nessuna qualifica lifecycle completa o assenza di leak nativi Qt dichiarata.
+
+## Qualifica upstream — 09/12/2026
+
+[Evidenze](../../../docs/evidence/2026-12-09-upstream.it.md): build e guard dipendenze dei due desktop, suite native MVC/headless e wire broadcast/resubscribe PASS (1 test, 0,329 s). L'operatore riferisce propagazione browser senza refresh; causa originaria non isolata. Accettazione multi-client/reconnect/shutdown completa e seconda postazione ancora aperte. Le osservazioni sopra sono storiche. Il desktop non richiede SQLite; usare checkout ufficiale, LAB_MORMOT_SHA opzionale e toolchain Lazarus/Qt6 selezionata.
