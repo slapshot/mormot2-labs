@@ -30,7 +30,7 @@ HTTP, REST, SOA, MVC, Mustache, client indipendenti e streaming. Laboratori di r
 
 ### VI. Concorrenza e affidabilità
 
-Thread pool, code limitate, timer, backpressure, retry e recovery. Laboratori di riferimento: 18–20, 23C, 23C2, 37, 47–48.
+Thread pool, code limitate, timer, backpressure, retry e recovery. [Caso di studio: compilazione parallela](it/06-01-parallel-builds.md). Laboratori di riferimento: 18–20, 23C, 23C2, 37, 47–48.
 
 ### VII. Sicurezza e operatività
 
@@ -42,6 +42,8 @@ Servizio di monitoraggio fittizio; architettura, verifica indipendente e trade-o
 
 ## Stato editoriale
 
-Solo il capitolo campione è pubblico; l'indice indica argomenti programmati, non capitoli già scritti. Il manoscritto integrale non è distribuito qui. La versione editoriale, le licenze del testo e del codice e l'eventuale pubblicazione commerciale richiedono decisione esplicita. Non riprodurre materiale di libri o documentazione altrui senza diritto.
+Sono pubblici il capitolo campione e il [caso di studio sulla compilazione parallela](it/06-01-parallel-builds.md); l'indice indica argomenti programmati, non capitoli già scritti. Il manoscritto integrale non è distribuito qui. La versione editoriale, le licenze del testo e del codice e l'eventuale pubblicazione commerciale richiedono decisione esplicita. Non riprodurre materiale di libri o documentazione altrui senza diritto.
 
-Metodo: problema, invarianti, architettura, sorgenti e pin, prova positiva/negativa, misura, limiti, esercizi e riferimenti. Nessun log grezzo o dato di infrastruttura privata. Le misure del libro devono riferirsi al commit realmente verificato, non alla semplice importazione del sorgente.
+Metodo: problema, invarianti, architettura, sorgenti e revisione registrata, prova positiva/negativa, misura, limiti, esercizi e riferimenti. Nessun log grezzo o dato di infrastruttura privata. Le misure del libro devono riferirsi al commit realmente verificato, non alla semplice importazione del sorgente.
+
+Gli esercizi correnti utilizzano checkout ufficiale mORMot2 pulito e SQLite dinamico; registrare le revisioni effettive anziché imporre il vecchio pin. Le evidenze storiche conservano la toolchain originale.
