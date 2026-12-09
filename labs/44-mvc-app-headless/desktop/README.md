@@ -6,7 +6,7 @@ The UI has two asset rows, liveness/health, revision, Healthy/Unhealthy buttons 
 
 ## Toolchain and IDE
 
-Use the existing pinned checkout, FPC 3.2.5 and Lazarus/LCL (target Lazarus 4.8). Check lazbuild --help and select an installed widgetset, e.g. gtk2 or qt6. No system installation or IDE recompilation is performed by the script. Upstream [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) can be opened and compiled via Package > Open Package File; add mormot2 as a project dependency if desired. The prototype instead uses pinned explicit source/include/library paths. Do not mix package PPUs from another revision or compiler. The LCL form is constructed in code, not an LFM designer resource.
+Use a clean official checkout, FPC 3.2.5 and Lazarus/LCL (target Lazarus 4.8). Check lazbuild --help and select an installed widgetset, e.g. gtk2 or qt6. No system installation or IDE recompilation is performed by the script. Upstream [mormot2.lpk](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/packages/lazarus/mormot2.lpk) can be opened and compiled via Package > Open Package File; add mormot2 as a project dependency if desired. The prototype instead uses explicit source/include/library paths from the selected checkout. Do not mix package PPUs from another revision or compiler. The LCL form is constructed in code, not an LFM designer resource.
 
 ```bash
 export LCL_WIDGETSET=qt6
@@ -21,7 +21,7 @@ Open build/desktop/desktop-local/desktop-local.lpi or build/desktop/desktop-remo
 1. Stop the lab server. Launch build/desktop/desktop-local/desktop-local. Check revision 1, two healthy assets; set router Unhealthy: revision 2, liveness unchanged, API unchanged; repeat: revision remains 2. Refresh, close and reopen: memory resets to 1. No listener needed.
 2. Build the unchanged web lab with bash scripts/build-labs.sh mvc-control-room. In a separate terminal run build/labs/mvc-control-room/mvc-control-room 8098 labs/mvc-control-room/views labs/mvc-control-room/public. Keep stdin open. Open http://127.0.0.1:8098/labroom/ui/default in a browser.
 3. Launch build/desktop/desktop-remote/desktop-remote 8098. Change router health in desktop; refresh browser and verify same revision/health. Change API health in browser; Refresh desktop and verify same revision/health. Repeat same command: no revision increment. Stop server and Refresh desktop: unavailable, mutation disabled, stale health cleared. Restart server and Refresh: fresh state restored.
-4. Verify build dependency guard, native Lab 44 and existing web lab regressions. Record exact pin, Lazarus/widgetset, compiler, outputs and manual observations. This proves reuse and transport separation for the synthetic vertical slice only, not production persistence or security.
+4. Verify build dependency guard, native Lab 44 and existing web lab regressions. Record exact revision, Lazarus/widgetset, compiler, outputs and manual observations. This proves reuse and transport separation for the synthetic vertical slice only, not production persistence or security.
 
 [Italiano](README.it.md)
 
@@ -59,3 +59,7 @@ Operator-reported gate completed: headless and MVC native tests, desktop builds 
 ## Second workstation qualification — 2026-12-07
 
 Operator report from the shop workstation (Arch/Omarchy x86_64): FPC 3.2.5 at /usr/local/bin/fpc (symlink to /opt/fpc-fixes32/bin/fpc), Lazarus and lazarus-qt6 4.8-1, qt6-base 6.12.0-5, qt6-wayland 6.12.0-1, qt6pas 6.2.10-4, mORMot2 detached at ead6470c0c4abba78c11ca8bc157e5cfee804972. The required distribution packages and LCL sources were already present. The isolated user-owned Lazarus tree and recursive Qt6 LCL rebuild were reproduced using the desktop build wrapper. The qualification command reached NEGOZIO QUALIFICATION PASS, including desktop builds/dependency guard, headless build/native suite, MVC build/native suite (12 assertions, zero failures, zero unfreed Pascal blocks in the reported HeapTrc output), and independent WebSocket broadcast/resubscribe wire test (1 test, 0.325 s, OK). The known Python HTTPError ResourceWarning remains. Evidence path configured by the operator's command: build/evidence/LAB44-DESKTOP-NEGOZIO/gate.log (not uploaded here). GUI smoke and shutdown on this second workstation not yet reported; browser issue #2 remains open. No claim of full lifecycle or native Qt leak qualification.
+
+## Upstream qualification — 2026-12-09
+
+[Evidence](../../../docs/evidence/2026-12-09-upstream.md): both desktop builds and dependency guards, native MVC/headless suites and wire broadcast/resubscribe PASS (1 test, 0.329 s). Operator reports browser changes now propagate without manual refresh; original root cause not isolated. Full multi-client/reconnect/shutdown and second-site acceptance remain open. Historical observations above are dated evidence, not current requirements. The desktop does not need SQLite; use official framework sources, optional LAB_MORMOT_SHA and the selected Lazarus/Qt6 toolchain.
