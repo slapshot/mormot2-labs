@@ -7,7 +7,7 @@
 
 Immaginiamo un servizio che riceve una sequenza di misurazioni intere. Un consumatore deve scorrerle in ordine; un altro deve cercarle rapidamente; un terzo conserva oggetti che rappresentano entità attive. Sono esigenze diverse. Scegliere una collezione per il suo nome o per una singola misura nasconde la domanda fondamentale: quali operazioni e quali garanzie di lifetime deve offrire?
 
-Distinguiamo tre decisioni: rappresentazione fisica, astrazione esposta e ownership dei valori. Studiamo l'implementazione mORMot2 pinned e colleghiamo queste scelte agli esperimenti dei Lab 30, 30B, 41 e 42. Questo è un capitolo campione, non il libro completo.
+Distinguiamo tre decisioni: rappresentazione fisica, astrazione esposta e ownership dei valori. Studiamo l'implementazione mORMot2 verificata storicamente e colleghiamo queste scelte agli esperimenti dei Lab 30, 30B, 41 e 42. Questo è un capitolo campione, non il libro completo.
 
 ### 2. Un nucleo di memorizzazione, interfacce differenti
 
@@ -53,7 +53,7 @@ Occorrono le uses appropriate e un contesto procedurale. Il frammento non è sta
 
 ### 4. Ordinare non dimostra l'impiego della ricerca binaria
 
-L'implementazione pinned può utilizzare l'ordinamento specializzato per interi quando RTTI e comparatore lo permettono. La lista generica delega allo stesso nucleo. Il Lab 30 usa esplicitamente SortDynArrayInteger, ma i probe Find originari attestano hit/miss corretti, non l'effettiva esecuzione della ricerca binaria.
+L'implementazione esaminata a quella revisione può utilizzare l'ordinamento specializzato per interi quando RTTI e comparatore lo permettono. La lista generica delega allo stesso nucleo. Il Lab 30 usa esplicitamente SortDynArrayInteger, ma i probe Find originari attestano hit/miss corretti, non l'effettiva esecuzione della ricerca binaria.
 
 Passare un comparatore a Sort non lo registra automaticamente come TDynArray.Compare. La scelta del percorso ordinato di Find dipende da cardinalità, stato di ordinamento e compatibilità del comparatore. Impostare il comparatore desiderato prima di Sort e invalidare lo stato ordinato dopo una mutazione diretta. Una scansione lineare ottimizzata rimane lineare.
 
@@ -95,7 +95,7 @@ La [prima qualifica standalone](../../evidence/2026-12-06-standalone.it.md) regi
 
 ### 8. Riferimenti al sorgente
 
-I riferimenti al framework riguardano il pin, non il ramo upstream corrente.
+I link ai sorgenti conservano la revisione storica esaminata per questo capitolo. I Lab correnti usano checkout ufficiale pulito e registrano lo SHA effettivo: questi riferimenti non impongono un pin di build né dimostrano che l'implementazione sia invariata nelle revisioni successive.
 
 - [TDynArray, dichiarazione](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L960-L985), [inizializzazione](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L6486-L6514), [count, capacity e copia](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L6550-L6596).
 - [TIListParent](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.collections.pas#L302-L347), [factory](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.collections.pas#L2431-L2485).
