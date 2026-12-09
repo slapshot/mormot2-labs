@@ -7,7 +7,7 @@
 
 Imagine a service that receives a sequence of integer measurements. One consumer needs to traverse them in order; another needs fast lookup; a third needs to retain objects representing active entities. These are different requirements. Selecting a collection by its name or by a single timing figure hides the most important question: what operations and lifetime guarantees must the collection provide?
 
-This chapter separates three decisions: the physical representation, the abstraction exposed to callers, and ownership of the stored values. It studies the pinned mORMot2 implementation and uses Labs 30, 30B, 41 and 42 to connect those decisions to experiments. The chapter is a sample, not the complete book.
+This chapter separates three decisions: the physical representation, the abstraction exposed to callers, and ownership of the stored values. It studies the historically verified mORMot2 implementation and uses Labs 30, 30B, 41 and 42 to connect those decisions to experiments. The chapter is a sample, not the complete book.
 
 ### 2. A shared storage mechanism, different interfaces
 
@@ -53,7 +53,7 @@ The example requires appropriate uses and a procedure context. It has not been s
 
 ### 4. Sorting is not proof of binary search
 
-The pinned implementation can use specialized integer sorting when the RTTI and comparator permit it. The generic list delegates sorting to the same core. Lab 30 uses SortDynArrayInteger explicitly, but its original Find probes establish hit/miss correctness, not that binary search executed.
+The implementation reviewed at that revision can use specialized integer sorting when the RTTI and comparator permit it. The generic list delegates sorting to the same core. Lab 30 uses SortDynArrayInteger explicitly, but its original Find probes establish hit/miss correctness, not that binary search executed.
 
 This distinction matters: passing a comparator to Sort does not itself persist that comparator as TDynArray.Compare. Find selects its sorted path subject to size, sorted state and comparator compatibility. Set the intended comparator before sorting and invalidate the sorted state after direct mutation. An optimized linear scan is still linear search.
 
@@ -95,7 +95,7 @@ The [first standalone qualification](../../evidence/2026-12-06-standalone.md) re
 
 ### 8. Source references
 
-All framework references below are pinned, not statements about a moving upstream branch.
+The source links below preserve the historical revision inspected for this chapter. Current labs use a clean official checkout with the actual SHA recorded; these links do not impose a build pin or establish unchanged implementation details in newer revisions.
 
 - [TDynArray declaration](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L960-L985), [initialization](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L6486-L6514), [count, capacity and copy](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.data.pas#L6550-L6596).
 - [TIListParent](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.collections.pas#L302-L347), [factory](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.collections.pas#L2431-L2485).
