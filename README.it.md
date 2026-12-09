@@ -6,9 +6,9 @@ Laboratori pratici di Object Pascal e mORMot2: OOP, algoritmi, strutture dati, c
 
 ## Stato
 
-Snapshot candidato standalone: 60 programmi Pascal, 51 suite native registrate, 9 programmi di integrazione esterna e tre descrizioni di benchmark. Sorgenti e asset storici migrati; parità completa di test esterni e benchmark ancora pendente. Prima qualifica standalone superata a una revisione precisa; le modifiche successive richiedono un nuovo gate.
+Repository autonomo: 61 programmi Pascal, 52 suite native registrate e oracoli esterni migrati. Il gate automatizzato completo del 9 dicembre 2026 è passato su Arch/Omarchy, con 109 test esterni. Restano da completare la parità degli harness e dei benchmark storici.
 
-Linux x86_64, FPC 3.2.5, mORMot2 2.4.18232 al commit `ead6470c0c4abba78c11ca8bc157e5cfee804972`. Impostare `MORMOT_DIR` sul checkout upstream con dipendenze statiche richieste e `FPC_BIN` se necessario. Nessuna GitHub Action. Suite interne native, debug con HeapTrc; Python solo per oracoli esterni e benchmark. Inglese primario, italiano secondario nello stesso repository.
+Linux x86_64, FPC 3.2.5, checkout ufficiale mORMot2 senza pin obbligatorio. Impostare `MORMOT_DIR` sul checkout pulito con gli oggetti statici non SQLite richiesti e `FPC_BIN` se necessario. `LAB_MORMOT_SHA` consente di imporre una revisione registrata. SQLite dinamico predefinito (`LAB_SQLITE_MODE=dynamic`), statico esplicito per riprodurre le prove storiche con oggetti compatibili. Nessuna GitHub Action. Suite interne native, debug con HeapTrc; Python per oracoli esterni, orchestrazione build/benchmark e report. Inglese primario, italiano secondario nello stesso repository.
 
 Codice sperimentale, fixture sintetiche, loopback e DB temporanei. Non pubblicare credenziali, log grezzi, dati reali o sorgenti esterni senza licenza. Licenza generale da formalizzare prima di concedere diritti di riuso.
 
@@ -16,4 +16,16 @@ Codice sperimentale, fixture sintetiche, loopback e DB temporanei. Non pubblicar
 
 [Prima qualificazione](docs/evidence/2026-12-06-standalone.it.md) · [Progetto editoriale e capitolo campione](docs/book/README.it.md). Le etichette candidate/NOT RUN delle schede storiche descrivono lo stato di importazione; prevalgono le evidenze riferite al commit verificato.
 
-[Gate 02: 67 test esterni superati](docs/evidence/2026-12-06-gate02.it.md). Le 41 nuove verifiche esterne sono ancora candidate.
+[Gate 02: 67 test esterni superati](docs/evidence/2026-12-06-gate02.it.md). Risultato storico, superato nello scope dal gate del 9 dicembre.
+
+## Compilazione parallela
+
+Dalla radice del repository, dopo aver esportato MORMOT_DIR e FPC_BIN:
+
+```bash
+python3 scripts/benchmark-build.py --jobs 4 --color always
+LAB_SKIP_BUILD=1 bash scripts/test-native.sh
+LAB_SKIP_BUILD=1 bash scripts/test-external.sh
+```
+
+[Evidenze upstream e timing](docs/evidence/2026-12-09-upstream.it.md): 61 programmi, 417,55 s in sequenziale contro 65,27 s a 12 processi (6,40x). Quattro processi sono la scelta prudenziale quotidiana sulla macchina misurata. Il runner ricompila integralmente, non incrementalmente; non sovrapporre altre build/test. Vedi evidenze per limiti termici e confronto. [Caso di studio del libro](docs/book/it/06-01-parallel-builds.md).
