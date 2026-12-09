@@ -30,7 +30,7 @@ HTTP, REST, SOA, MVC, Mustache, independent clients and streaming. Related labor
 
 ### VI. Concurrency and reliability
 
-Thread pools, bounded queues, timers, backpressure, retries and recovery. Related laboratories: 18–20, 23C, 23C2, 37, 47–48.
+Thread pools, bounded queues, timers, backpressure, retries and recovery. [Case study: parallel builds](en/06-01-parallel-builds.md). Related laboratories: 18–20, 23C, 23C2, 37, 47–48.
 
 ### VII. Security and operations
 
@@ -42,6 +42,8 @@ A fictional monitoring service; architecture, independent verification and deplo
 
 ## Editorial status
 
-Only the sample chapter is public; the contents list is a plan, not completed chapters. The full manuscript is not distributed here. Editorial edition, text and code licenses, and potential commercial publication require explicit decisions. Do not reproduce third-party books or documentation without rights.
+The sample chapter and the [parallel build case study](en/06-01-parallel-builds.md) are public; the contents list is a plan, not completed chapters. The full manuscript is not distributed here. Editorial edition, text and code licenses, and potential commercial publication require explicit decisions. Do not reproduce third-party books or documentation without rights.
 
-Method: problem, invariants, architecture, source and pin, positive/negative tests, measurement, limitations, exercises and references. No raw logs or private infrastructure data. Measurements must refer to the revision actually verified, not a source import.
+Method: problem, invariants, architecture, source and recorded revision, positive/negative tests, measurement, limitations, exercises and references. No raw logs or private infrastructure data. Measurements must refer to the revision actually verified, not a source import.
+
+Current exercises use a clean official mORMot2 checkout and dynamic SQLite; record actual revisions rather than require an old pin. Historical evidence retains its original toolchain.
