@@ -1,10 +1,10 @@
 # Lab 44 — MVC-App e isolamento headless
 
-Candidato, NON ESEGUITO. Eseguibile separato che riusa le unit domain, contracts e application della [MVC control room](../mvc-control-room/README.it.md), senza duplicare il core e senza database, listener HTTP o adapter MVC. Il programma browser esistente resta invariato. Il servizio in memoria non dimostra sostituibilità della persistenza durevole.
+Qualificazione nativa e desktop riferita PASS il 9 dicembre 2026; [evidenze upstream](../../docs/evidence/2026-12-09-upstream.it.md). Eseguibile separato che riusa le unit domain, contracts e application della [MVC control room](../mvc-control-room/README.it.md), senza duplicare il core e senza database, listener HTTP o adapter MVC. Il programma browser esistente resta invariato. Il servizio in memoria non dimostra sostituibilità della persistenza durevole.
 
 Bulka depreca esplicitamente MGM a favore di [MVC-App](https://abulka.github.io/patterns/mvca-pattern/). Nella variante server il Service Layer esistente svolge il ruolo Application, mentre TMvcApplicationRest è Controller/ViewModel di presentazione. Non occorre un ulteriore strato di inoltro. Controller e caller headless condividono ILabControlRoom; le risposte sono snapshot, non BO mutabili. [HexMVC](https://abulka.github.io/patterns/hexmvc/) e [Ports & Adapters](https://alistair.cockburn.us/hexagonal-architecture/) motivano porte di persistenza ai confini reali.
 
-Fonti al pin: [IMvcApplication / TMvcApplication](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.mvc.pas#L737-L798), [TMvcApplicationRest / runner](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/rest/mormot.rest.mvc.pas#L40-L251). RestModel e helper ORM non sono necessari al controller; opzioni di pubblicazione esplicite, auth/CSRF/scope/cache da qualificare in produzione.
+Fonti storiche alla revisione esaminata: [IMvcApplication / TMvcApplication](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.mvc.pas#L737-L798), [TMvcApplicationRest / runner](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/rest/mormot.rest.mvc.pas#L40-L251). RestModel e helper ORM non sono necessari al controller; opzioni di pubblicazione esplicite, auth/CSRF/scope/cache da qualificare in produzione.
 
 ## Gate
 
