@@ -1,16 +1,16 @@
 # Lab 44 — MVC-App headless isolation
 
-Candidate, NOT RUN. This is a separate executable using the exact domain, contracts and application units of [MVC control room](../mvc-control-room/README.md); no duplicated core, database, HTTP listener or MVC adapter. The existing browser executable remains unchanged. The service is an in-memory implementation, not a proof of interchangeable durable persistence.
+Native and desktop qualification reported PASS on 9 December 2026; see [upstream evidence](../../docs/evidence/2026-12-09-upstream.md). This is a separate executable using the exact domain, contracts and application units of [MVC control room](../mvc-control-room/README.md); no duplicated core, database, HTTP listener or MVC adapter. The existing browser executable remains unchanged. The service is an in-memory implementation, not a proof of interchangeable durable persistence.
 
 ## Architecture
 
 Bulka explicitly supersedes his MGM pattern with [MVC-App](https://abulka.github.io/patterns/mvca-pattern/). In this server-oriented adaptation the existing application service supplies the Application role, and the mORMot MVC class supplies a presentation Controller/ViewModel. No new forwarding layer is required. Controllers and headless callers share ILabControlRoom; the core does not import presentation units. The application contract returns snapshots rather than mutable domain objects. [HexMVC](https://abulka.github.io/patterns/hexmvc/) and [Ports & Adapters](https://alistair.cockburn.us/hexagonal-architecture/) motivate additional persistence ports when a real boundary exists.
 
-Pinned upstream: [IMvcApplication / TMvcApplication](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.mvc.pas#L737-L798), [TMvcApplicationRest / runner](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/rest/mormot.rest.mvc.pas#L40-L251). The latter exposes RestModel and can register ORM helpers; neither is needed by the lab controller. Explicitly select publication options; production requires auth, CSRF, tenant isolation and cache/lifecycle validation.
+Historical source references (revision originally inspected): [IMvcApplication / TMvcApplication](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/core/mormot.core.mvc.pas#L737-L798), [TMvcApplicationRest / runner](https://github.com/synopse/mORMot2/blob/ead6470c0c4abba78c11ca8bc157e5cfee804972/src/rest/mormot.rest.mvc.pas#L40-L251). The latter exposes RestModel and can register ORM helpers; neither is needed by the lab controller. Explicitly select publication options; production requires auth, CSRF, tenant isolation and cache/lifecycle validation.
 
 ## Gate
 
-From repository root, with the documented pinned compiler and MORMOT_DIR:
+From repository root, with FPC 3.2.5 and MORMOT_DIR pointing to a clean official checkout:
 
 ```bash
 bash scripts/build-labs.sh 44-mvc-app-headless
