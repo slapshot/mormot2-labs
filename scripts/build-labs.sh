@@ -2,10 +2,16 @@
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FPC="${FPC_BIN:-fpc}"
-: "${MORMOT_DIR:?Set MORMOT_DIR to the pinned mORMot2 checkout}"
-PIN=ead6470c0c4abba78c11ca8bc157e5cfee804972
+: "${MORMOT_DIR:?Set MORMOT_DIR to the official mORMot2 checkout}"
+MORMOT_REVISION="$(git -C "$MORMOT_DIR" rev-parse HEAD)"
+if [[ -n "${LAB_MORMOT_SHA:-}" ]]; then
+  [[ "$MORMOT_REVISION" == "$LAB_MORMOT_SHA" ]] || {
+    echo "mORMot2 revision mismatch" >&2
+    exit 1
+  }
+fi
+echo "mORMot2 revision=$MORMOT_REVISION"
 [[ "$("$FPC" -iV)" == 3.2.5 ]] || { echo "Expected FPC 3.2.5" >&2; exit 1; }
-[[ "$(git -C "$MORMOT_DIR" rev-parse HEAD)" == "$PIN" ]] || { echo "mORMot2 pin mismatch" >&2; exit 1; }
 git -C "$MORMOT_DIR" diff --quiet HEAD -- src || { echo "Modified upstream sources" >&2; exit 1; }
 [[ $# == 1 && "$1" =~ ^[a-z0-9]+(-[a-z0-9]+)+$ && -f "$ROOT/labs/$1/main.pas" ]] || { echo "Usage: $0 lab-directory" >&2; exit 2; }
 lab="$1"
@@ -23,6 +29,12 @@ if [[ "$lab" == 44-mvc-app-headless ]]; then
   # Rebuild the isolated lab without stale compiled units.
   rm -rf -- "$out/units"
 fi
+case "${LAB_SQLITE_MODE:-dynamic}" in
+  dynamic) cmd+=(-dNOSQLITE3STATIC) ;;
+  static) ;;
+  *) echo "Invalid LAB_SQLITE_MODE" >&2; exit 2 ;;
+esac
+echo "SQLite mode=${LAB_SQLITE_MODE:-dynamic}"
 mkdir -p "$out/units"
 for dir in "" /core /net; do cmd+=("-Fi$MORMOT_DIR/src$dir"); done
 for dir in app core crypt db lib net orm rest soa script misc; do cmd+=("-Fu$MORMOT_DIR/src/$dir"); done

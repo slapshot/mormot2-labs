@@ -3,10 +3,17 @@ set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FPC="$(command -v "${FPC_BIN:-fpc}")"
 LAZBUILD="${LAZBUILD_BIN:-lazbuild}"
-: "${MORMOT_DIR:?Set MORMOT_DIR to the pinned mORMot2 checkout}"
+: "${MORMOT_DIR:?Set MORMOT_DIR to the official mORMot2 checkout}"
 MORMOT_DIR="$(cd "$MORMOT_DIR" && pwd)"
 [[ "$("$FPC" -iV)" == 3.2.5 ]] || { echo "Expected FPC 3.2.5" >&2; exit 1; }
-[[ "$(git -C "$MORMOT_DIR" rev-parse HEAD)" == ead6470c0c4abba78c11ca8bc157e5cfee804972 ]] || { echo "mORMot2 pin mismatch" >&2; exit 1; }
+MORMOT_REVISION="$(git -C "$MORMOT_DIR" rev-parse HEAD)"
+if [[ -n "${LAB_MORMOT_SHA:-}" ]]; then
+  [[ "$MORMOT_REVISION" == "$LAB_MORMOT_SHA" ]] || {
+    echo "mORMot2 revision mismatch" >&2
+    exit 1
+  }
+fi
+echo "mORMot2 revision=$MORMOT_REVISION"
 git -C "$MORMOT_DIR" diff --quiet HEAD -- src || { echo "Modified upstream sources" >&2; exit 1; }
 WS="${LCL_WIDGETSET:-qt6}"
 [[ "$WS" =~ ^[a-zA-Z0-9]+$ ]] || exit 2
