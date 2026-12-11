@@ -13,3 +13,7 @@ Per la riproduzione rigorosa opzionale dell'issue #3, vedere i comandi nella [ve
 
 
 Il secondo riproduttore opzionale usa `issue3-failure` al posto di `issue3`: trigger SQLite BEFORE INSERT con RAISE(ABORT), rimozione trigger e retry senza altre mutazioni. Il test normale include TrackChangeUpdated su oggetto residente sotto lock. Non simula esito incerto o crash.
+
+## Evidenze 11 dicembre 2026
+
+[RESTMEMORY-01G-R1](../../docs/evidence/2026-12-11-restmemory-01g-r1.it.md): entrambe le anomalie riprodotte al pin. Il nuovo probe opzionale `batch-diagnostic` confronta default e boRollbackOnError, candidato NON ESEGUITO.

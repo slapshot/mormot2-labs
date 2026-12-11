@@ -27,3 +27,7 @@ export LAB_SQLITE_MODE=dynamic
 bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53c-restmemory-benchmark 53d-restmemory-snapshot 53e-restmemory-tracking
 ```
 Impostare MORMOT_DIR, FPC_BIN e LD_LIBRARY_PATH sui percorsi locali effettivi. La riproduzione rigorosa separata è descritta nel README 53E. Registrare revisioni, versione e source ID SQLite, parametri, exit status, heap trace e SHA256; mantenere i log grezzi privati. Nessun PASS prima della compilazione ed esecuzione. Il capitolo tecnico/editoriale separerà teoria, audit ed evidenze misurate.
+
+## Evidenze 11 dicembre 2026
+
+[RESTMEMORY-01G-R1](evidence/2026-12-11-restmemory-01g-r1.it.md): entrambe le anomalie riprodotte al pin. Il nuovo probe opzionale `batch-diagnostic` confronta default e boRollbackOnError, candidato NON ESEGUITO.

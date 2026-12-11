@@ -35,6 +35,17 @@ type
   published
     procedure Reproduction;
   end;
+  TBatchDiagnosticTests = class(TSynTestCase)
+  private
+    procedure Probe(Strict: Boolean);
+  published
+    procedure DefaultBatch;
+    procedure RollbackBatch;
+  end;
+  TBatchDiagnosticSuite = class(TSynTests)
+  published
+    procedure Diagnostics;
+  end;
   TLabSuite = class(TSynTests)
   published
     procedure Storage;
@@ -198,6 +209,80 @@ begin
     finally R.Free end;
   finally F.Free end;
 end;
+procedure TBatchDiagnosticTests.Probe(Strict: Boolean);
+var F: TTrackingFixture; R: TOrmLabMemoryItem; Batch: TRestBatch;
+    Results: TIDDynArray; Options: TRestBatchOptions;
+    Status, I: Integer; N: Int64; Raised, RowRejected: Boolean;
+begin
+  F := TTrackingFixture.Create;
+  try
+    // Destination-only test: no source mutations or TrackChangesAndFlush.
+    F.Target.DB.Execute('CREATE TRIGGER LabReject BEFORE INSERT ON LabMemoryItem ' +
+      'BEGIN SELECT RAISE(ABORT, ''lab injected failure''); END');
+    Options := [boExtendedJson];
+    if Strict then Include(Options, boRollbackOnError);
+    R := TOrmLabMemoryItem.Create;
+    try
+      R.IDValue := 42;
+      R.LabelText := 'batch-probe';
+      R.Amount := 17;
+      Batch := TRestBatch.Create(F.Target.Orm, TOrmLabMemoryItem, 10000, Options);
+      try
+        RequireMemory(Batch.Add(R, True, True, ALL_FIELDS, True) = 0, 'Batch enqueue');
+        RequireMemory(Batch.Count = 1, 'Batch count before send');
+        Status := -1;
+        Raised := False;
+        try
+          Status := F.Target.Orm.BatchSend(Batch, Results);
+        except
+          on E: Exception do
+          begin
+            Raised := True;
+            WriteLn('BATCH_EXCEPTION ', E.ClassName, ': ', E.Message);
+          end;
+        end;
+        F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+        WriteLn('BATCH_DIAG strict=', Ord(Strict), ' status=', Status,
+          ' raised=', Ord(Raised), ' result_count=', Length(Results), ' rows=', N);
+        for I := 0 to High(Results) do
+          WriteLn('BATCH_RESULT index=', I, ' value=', Results[I]);
+        Check(N = 0, 'Trigger rejected SQL insertion');
+        if Strict then
+          Check(Raised or (Status <> 200), 'Strict batch must signal failure')
+        else
+        begin
+          RowRejected := Length(Results) = 1;
+          if RowRejected then RowRejected := Results[0] <= 0;
+          Check(Raised or (Status <> 200) or RowRejected,
+            'Default batch must expose rejection by status, exception or per-row result');
+        end;
+      finally Batch.Free end;
+      // Positive control: same payload, fresh batch, trigger removed.
+      F.Target.DB.Execute('DROP TRIGGER LabReject');
+      Batch := TRestBatch.Create(F.Target.Orm, TOrmLabMemoryItem, 10000, Options);
+      try
+        R.IDValue := 42;
+        RequireMemory(Batch.Add(R, True, True, ALL_FIELDS, True) = 0, 'Control enqueue');
+        Results := nil;
+        Status := F.Target.Orm.BatchSend(Batch, Results);
+        Check(Status = 200, 'Control status');
+        Check(Length(Results) = 1, 'Control result count');
+        if Length(Results) = 1 then Check(Results[0] = 42, 'Control result ID');
+        F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+        Check(N = 1, 'Control SQL count');
+        RequireMemory(F.Target.Orm.Retrieve(42, R), 'Control exact ID');
+        Check((R.LabelText = 'batch-probe') and (R.Amount = 17), 'Control exact fields');
+        WriteLn('BATCH_CONTROL strict=', Ord(Strict), ' status=', Status, ' rows=', N);
+      finally Batch.Free end;
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TBatchDiagnosticTests.DefaultBatch;
+begin Probe(False) end;
+procedure TBatchDiagnosticTests.RollbackBatch;
+begin Probe(True) end;
+procedure TBatchDiagnosticSuite.Diagnostics;
+begin AddCase(TBatchDiagnosticTests) end;
 procedure TLabSuite.Storage;
 begin AddCase(TTrackingTests) end;
 procedure TIssueSuite.Reproduction;
@@ -210,5 +295,7 @@ begin
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3-failure') then
     RunNativeSuite(TFaultSuite, 'Lab 53E - issue 3 failed flush and retry')
+  else if (ParamCount = 1) and (ParamStr(1) = 'batch-diagnostic') then
+    RunNativeSuite(TBatchDiagnosticSuite, 'Lab 53E - direct batch diagnostics')
   else ExitCode := 2;
 end.

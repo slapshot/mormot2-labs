@@ -57,3 +57,7 @@ export LAB_SQLITE_MODE=dynamic
 bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53c-restmemory-benchmark 53d-restmemory-snapshot 53e-restmemory-tracking
 ```
 Run strict issue probe separately; see 53E README. Keep raw logs private, capture exact toolchain, SQLite source ID, run parameters, status, heap trace and SHA256 in local evidence. Current source-only review cannot certify build, runtime or leak status. Book chapter draft follows after native gate, with theory separated from measured evidence.
+
+## Evidence 2026-12-11
+
+[RESTMEMORY-01G-R1](evidence/2026-12-11-restmemory-01g-r1.md): both anomalies reproduced at pin. New opt-in `batch-diagnostic` compares default and boRollbackOnError, candidate NOT RUN.
