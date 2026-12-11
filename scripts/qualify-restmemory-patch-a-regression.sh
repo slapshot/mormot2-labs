@@ -22,7 +22,15 @@ for entry in "$A|$BASE" "$B|$PATCH" "$L|$LABS_REV"; do
 done
 export FPC_BIN="$(command -v "${FPC_BIN:-fpc}")"
 [[ "$("$FPC_BIN" -iV)" == 3.2.5 ]] || die 'FPC version mismatch'
-export LAB_SQLITE_MODE=dynamic LAB_SKIP_BUILD=0 LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
+export LAB_SQLITE_MODE=dynamic LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
+JOBS="${RESTMEMORY_BUILD_JOBS:-8}"
+[[ "$JOBS" =~ ^([1-9]|1[0-6])$ ]] || die 'RESTMEMORY_BUILD_JOBS must be between 1 and 16'
+command -v flock >/dev/null || die 'flock is required'
+command -v xargs >/dev/null || die 'xargs is required'
+mkdir -p "$L/build"
+exec 9>"$L/build/restmemory-r4b.lock"
+flock -n 9 || die 'Another R4B gate is using these worktrees'
+blue "Parallel compile workers: $JOBS; runtime tests: sequential"
 if [[ -n "${RESTMEMORY_SQLITE_LIB_DIR:-}" ]]; then
   export LD_LIBRARY_PATH="$RESTMEMORY_SQLITE_LIB_DIR"
 fi
@@ -65,6 +73,7 @@ trap finish EXIT
   printf 'labs=%s\nbaseline=%s\ncandidate=%s\nfpc=%s\nsqlite=%s\n' \
     "$LABS_REV" "$BASE" "$PATCH" "$("$FPC_BIN" -iV)" "$SQLITE_LIB"
   sha256sum "$SQLITE_LIB"
+  printf 'build_jobs=%s\nruntime_jobs=1\n' "$JOBS"
 } > "$RUN/provenance.log"
 LABS=(03-orm-sqlite 05-transactions 12-sqlite-persistence 23-sqlite-orm
       23b2-cache-consistency 23c-single-writer 23c2-timed-batch
@@ -73,16 +82,53 @@ LABS=(03-orm-sqlite 05-transactions 12-sqlite-persistence 23-sqlite-orm
       53d-restmemory-snapshot 53e-restmemory-tracking)
 printf 'variant\tlab\texit\tassertions\tfailed\tverdict\n' > "$RUN/results.tsv"
 BAD=0
+printf 'variant\tphase\twall_seconds\n' > "$RUN/timing.tsv"
+build_one() {
+  set -Eeuo pipefail
+  local lab="$1" d="$RUN/$variant/$1" rc=0
+  mkdir -p "$d" "$d/compiler-cwd"
+  # Each lab has a distinct -FU/-FE path. Separate cwd also isolates linker temporaries.
+  (
+    cd "$d/compiler-cwd"
+    MORMOT_DIR="$dir" LAB_MORMOT_SHA="$rev" bash "$L/scripts/build-labs.sh" "$lab"
+  ) > "$d/build.log" 2>&1 || rc=$?
+  printf '%s\n' "$rc" > "$d/build-exit.txt"
+  if [[ "$rc" == 0 && -x "$L/build/labs/$lab/$lab" ]]; then
+    sha256sum "$L/build/labs/$lab/$lab" > "$d/binary.sha256"
+    printf '\033[1;32mBUILD PASS: %s / %s\033[0m\n' "$variant" "$lab"
+  else
+    printf '\033[1;31mBUILD FAIL: %s / %s (exit=%s)\033[0m\n' "$variant" "$lab" "$rc"
+    return 1
+  fi
+}
+export -f build_one
+export RUN L
 for variant in original patch-a; do
   if [[ "$variant" == original ]]; then dir="$A"; rev="$BASE"; else dir="$B"; rev="$PATCH"; fi
+  export variant dir rev
+  blue "===== $variant / parallel build ($JOBS workers) ====="
+  start_seconds=$SECONDS
+  if ! printf '%s\0' "${LABS[@]}" | xargs -0 -r -n1 -P "$JOBS" bash -c 'build_one "$1"' _; then
+    BAD=1
+  fi
+  printf '%s\tbuild\t%s\n' "$variant" "$((SECONDS-start_seconds))" >> "$RUN/timing.tsv"
+  blue "===== $variant / sequential native tests ====="
+  start_seconds=$SECONDS
   for lab in "${LABS[@]}"; do
     out="$L/build/labs/$lab/runs"
     d="$RUN/$variant/$lab"
     mkdir -p "$d" "$out"
     blue "===== $variant / $lab ====="
     find "$out" -mindepth 1 -maxdepth 1 -type d -name 'run-*' -printf '%f\n' | sort > "$d/before.txt"
+    if [[ ! -f "$d/build-exit.txt" || "$(cat "$d/build-exit.txt")" != 0 ||
+          ! -s "$d/binary.sha256" ]] || ! sha256sum --check --status "$d/binary.sha256"; then
+      BAD=1
+      printf '%s\t%s\t%s\t-1\t-1\tBUILD_FAIL\n' "$variant" "$lab" "$(cat "$d/build-exit.txt" 2>/dev/null || echo 1)" >> "$RUN/results.tsv"
+      printf '\033[1;31mSKIP TEST: %s / %s (build not verified)\033[0m\n' "$variant" "$lab"
+      continue
+    fi
     rc=0
-    MORMOT_DIR="$dir" LAB_MORMOT_SHA="$rev" \
+    MORMOT_DIR="$dir" LAB_MORMOT_SHA="$rev" LAB_SKIP_BUILD=1 \
       bash "$L/scripts/test-native.sh" "$lab" > "$d/native.log" 2>&1 || rc=$?
     find "$out" -mindepth 1 -maxdepth 1 -type d -name 'run-*' -printf '%f\n' | sort > "$d/after.txt"
     mapfile -t fresh < <(comm -13 "$d/before.txt" "$d/after.txt")
@@ -115,7 +161,9 @@ for variant in original patch-a; do
     if [[ "$verdict" == PASS ]]; then printf '\033[1;32mPASS: %s (%s assertions)\033[0m\n' "$lab" "$assertions"
     else BAD=1; printf '\033[1;31mFAIL: %s (exit=%s)\033[0m\n' "$lab" "$rc"; tail -n 25 "$d/native.log"; fi
   done
+  printf '%s\truntime\t%s\n' "$variant" "$((SECONDS-start_seconds))" >> "$RUN/timing.tsv"
 done
+cat "$RUN/timing.tsv"
 # Same source and tests: different assertion totals require explanation.
 if ! awk -F '\t' 'NR==1{next} $1=="original"{n[$2]=$4;next} $1=="patch-a" && n[$2]!=$4{print "Assertion-count mismatch: "$2;bad=1} END{exit bad}' "$RUN/results.tsv"; then BAD=1; fi
 cat "$RUN/results.tsv"
