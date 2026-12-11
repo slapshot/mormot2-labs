@@ -18,24 +18,47 @@ SOURCE=src/orm/mormot.orm.sqlite3.pas
 EXPECTED_SQLITE='2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1'
 FPC_BIN="$(command -v "${FPC_BIN:-fpc}")" || die 'FPC executable not found'
 export FPC_BIN
-SQLITE_DIR="${RESTMEMORY_SQLITE_LIB_DIR:-$HOME/.local/opt/sqlite-3.54.1/lib}"
-export LD_LIBRARY_PATH="$SQLITE_DIR"
+# Preserve the operator's loader environment. Explicit override is optional.
+if [[ -n "${RESTMEMORY_SQLITE_LIB_DIR:-}" ]]; then
+  [[ -d "$RESTMEMORY_SQLITE_LIB_DIR" ]] || die "SQLite override directory not found: $RESTMEMORY_SQLITE_LIB_DIR"
+  export LD_LIBRARY_PATH="$RESTMEMORY_SQLITE_LIB_DIR"
+fi
 export LAB_SQLITE_MODE=dynamic LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
-printf 'Labs: %s\nUpstream: %s\nWorktrees: %s\nFPC: %s\nSQLite: %s\n' \
-  "$ROOT" "$UPSTREAM" "$WORKTREES" "$FPC_BIN" "$SQLITE_DIR"
+printf 'Labs: %s\nUpstream: %s\nWorktrees: %s\nFPC: %s\nLD_LIBRARY_PATH: %s\n' \
+  "$ROOT" "$UPSTREAM" "$WORKTREES" "$FPC_BIN" "${LD_LIBRARY_PATH:-<system loader defaults>}"
 [[ -x "$FPC_BIN" ]] || die "FPC is not executable: $FPC_BIN"
 VERSION="$("$FPC_BIN" -iV)" || die 'FPC version query failed'
 [[ "$VERSION" == 3.2.5 ]] || die "Expected FPC 3.2.5, found $VERSION"
 green "FPC $VERSION"
-SQLITE_LIB=''
-for lib in libsqlite3.so libsqlite3.so.0; do
-  if [[ -f "$SQLITE_DIR/$lib" ]]; then
-    SQLITE_LIB="$(realpath -e "$SQLITE_DIR/$lib")"
-    break
-  fi
-done
-[[ -n "$SQLITE_LIB" ]] || die "Neither libsqlite3.so nor libsqlite3.so.0 found in $SQLITE_DIR"
-green "SQLite library: $SQLITE_LIB (runtime source ID verified later)"
+command -v python3 >/dev/null || die 'Missing command: python3'
+# Linux mORMot2's SQLITE_LIBRARY_DEFAULT_NAME is libsqlite3.so.0.
+# Ask the actual dynamic loader, then query that same loaded library.
+SQLITE_INFO="$(python3 - <<'PY'
+import ctypes as C
+from pathlib import Path
+class DlInfo(C.Structure):
+    _fields_ = [('dli_fname', C.c_char_p), ('dli_fbase', C.c_void_p),
+                ('dli_sname', C.c_char_p), ('dli_saddr', C.c_void_p)]
+lib = C.CDLL('libsqlite3.so.0')
+lib.sqlite3_libversion.restype = C.c_char_p
+lib.sqlite3_sourceid.restype = C.c_char_p
+dladdr = C.CDLL(None).dladdr
+dladdr.argtypes = [C.c_void_p, C.POINTER(DlInfo)]
+dladdr.restype = C.c_int
+info = DlInfo()
+if not dladdr(C.cast(lib.sqlite3_sourceid, C.c_void_p), C.byref(info)) or not info.dli_fname:
+    raise SystemExit('dladdr could not locate loaded SQLite library')
+path = Path(info.dli_fname.decode()).resolve(strict=True)
+print(path, lib.sqlite3_libversion().decode(), lib.sqlite3_sourceid().decode(), sep='\t')
+PY
+)" || die 'Cannot resolve SQLite through the Linux dynamic loader'
+IFS=$'\t' read -r SQLITE_LIB SQLITE_VERSION SQLITE_SOURCE_ID <<< "$SQLITE_INFO"
+printf 'SQLite library: %s\nSQLite version: %s\nSQLite source ID: %s\n' \
+  "$SQLITE_LIB" "$SQLITE_VERSION" "$SQLITE_SOURCE_ID"
+[[ -f "$SQLITE_LIB" ]] || die 'Resolved SQLite library file not found'
+[[ "$SQLITE_VERSION" == 3.54.1 && "$SQLITE_SOURCE_ID" == "$EXPECTED_SQLITE" ]] ||
+  die 'SQLite does not match R1-R3; choose the correct loader path explicitly, do not change the baseline'
+green 'SQLite version and source ID match R1-R3'
 [[ -f "$UPSTREAM/$SOURCE" ]] || die "Missing upstream source: $UPSTREAM/$SOURCE"
 TOP="$(git -C "$UPSTREAM" rev-parse --show-toplevel)" || die 'MORMOT_DIR is not a Git checkout'
 [[ "$(realpath -e "$TOP")" == "$UPSTREAM" ]] || die 'MORMOT_DIR must be the checkout root'
@@ -85,7 +108,8 @@ blue '===== R4 PROVENANCE ====='
   uname -srmo
   printf 'labs=%s\noriginal=%s\nbaseline=%s\nfpc=%s\nsqlite_dir=%s\nworktrees=%s\n' \
     "$(git -C "$ROOT" rev-parse HEAD)" "$(git -C "$UPSTREAM" rev-parse HEAD)" \
-    "$BASE" "$("$FPC_BIN" -iV)" "$LD_LIBRARY_PATH" "$W"
+    "$BASE" "$("$FPC_BIN" -iV)" "${LD_LIBRARY_PATH:-}" "$W"
+  printf 'sqlite_library=%s\nsqlite_version=%s\nsqlite_source_id=%s\n' "$SQLITE_LIB" "$SQLITE_VERSION" "$SQLITE_SOURCE_ID"
   sha256sum "$SQLITE_LIB"
 } | tee "$RUN/provenance.log"
 blue '===== ISOLATED CHECKOUTS ====='
