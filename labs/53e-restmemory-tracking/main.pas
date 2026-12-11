@@ -102,6 +102,8 @@ begin
   finally F.Free end;
 end;
 procedure TTrackingTests.DirectDirtyTracking;
+const
+  AmountFields: array[0..0] of PUtf8Char = ('Amount');
 var F: TTrackingFixture; ID: TID; Index: PtrInt; Resident, Copy: TOrmLabMemoryItem;
 begin
   F := TTrackingFixture.Create;
@@ -114,7 +116,7 @@ begin
       RequireMemory(Index >= 0, 'Resident index');
       Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
       Resident.Amount := 123;
-      F.Memory.Storage.TrackChangeUpdated(Resident, ['Amount']);
+      F.Memory.Storage.TrackChangeUpdated(Resident, AmountFields);
     finally F.Memory.Storage.StorageUnlock end;
     Resident := nil;
     Copy := TOrmLabMemoryItem.Create;
