@@ -73,3 +73,7 @@ Run strict issue probe separately; see 53E README. Keep raw logs private, captur
 ## R4 — local A/B qualification of Patch A
 
 Run `bash scripts/qualify-restmemory-patch-a.sh` from the Labs checkout after updating this feature branch. This is an opt-in experimental gate, not a normal native suite. It uses two isolated framework worktrees and one isolated Labs worktree under the operator's worktrees directory. Fixed source baseline: d3eb95d0cfcc80f25f6093781800564858f46117. The only candidate change is returning zero from MainEngineAdd when InternalExecute fails. The patch is committed locally, never pushed. FPC 3.2.5 and SQLite 3.54.1 alt1 are required to match R3. Expected matrix: ordinary 11/11 both, direct Add and direct Batch 12/14 original and 14/14 candidate, final deletion 3/6 and retry 1/4 both. A nonzero probe exit is accepted only with the expected native assertion count, failure count, matching SQLite source ID, and zero unfreed blocks; a mismatch is an unexpected result requiring analysis. Evidence and local worktrees are retained. The candidate must still undergo runtime and broader regression qualification before upstream submission. No test execution claimed.
+
+## R4 — Verified results
+
+[RESTMEMORY-01G-R4](evidence/2026-12-11-restmemory-01g-r4.md): A/B gate completed exit 0, 98 assertions, ten expected outcomes and zero leaks; Patch A qualified for direct Add and single-operation batch. Broader regression, deletion and retry remain open.

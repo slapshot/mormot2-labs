@@ -43,3 +43,7 @@ Impostare MORMOT_DIR, FPC_BIN e LD_LIBRARY_PATH sui percorsi locali effettivi. L
 ## R4 — Qualificazione A/B locale della Patch A
 
 Eseguire `bash scripts/qualify-restmemory-patch-a.sh` dalla checkout dei Labs aggiornata. Gate sperimentale esplicito, non suite ordinaria. Due worktree del framework e uno dei Labs, isolati nella directory worktrees. Baseline fissa d3eb95d0cfcc80f25f6093781800564858f46117; unica modifica candidata: restituire zero da MainEngineAdd quando InternalExecute fallisce. Commit esclusivamente locale, nessun push. FPC 3.2.5 e SQLite 3.54.1 alt1 identici a R3. Matrice attesa: controllo ordinario 11/11 entrambi; Add e Batch diretti 12/14 originali, 14/14 patch; ultima cancellazione 3/6 e retry 1/4 entrambi. Ogni fallimento atteso è distinto da esiti inattesi mediante exit code, asserzioni native, source ID e HeapTrc. Evidenze e worktree conservati. Qualificazione runtime e regressione più ampia ancora necessarie prima di proporre la patch. Nessun test dichiarato eseguito.
+
+## R4 — Risultati verificati
+
+[RESTMEMORY-01G-R4](evidence/2026-12-11-restmemory-01g-r4.it.md): gate A/B completato exit 0, 98 asserzioni, dieci esiti attesi e zero leak; Patch A qualificata per Add e batch singolo. Regressione estesa, cancellazione e retry ancora aperti.
