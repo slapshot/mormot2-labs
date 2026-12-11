@@ -1,0 +1,29 @@
+# RESTMEMORY — Famiglia Lab 53
+[English](RESTMEMORY.md)
+
+Stato: sorgenti candidati e audit parziale, NON ESEGUITI. Numerazione 53 per rispettare le riserve 45–52 della roadmap. Pin di audit: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; nessun cambio delle dipendenze globali.
+
+## Audit
+Il server FullMemory crea uno storage per classe ORM; supporta CRUD e SQL limitato. Lo storage usa hash ID e hash per campi univoci, scansioni per gli altri campi; l'accesso diretto richiede lock, le copie sono del chiamante. Il sorgente upstream indica circa 100.000 righe come limite d'impiego previsto ed esclude il commit ACID su disco. Il test ufficiale copre CRUD, batch, query semplici e riapertura; non qualifica write-behind durevole. Consultare i link puntuali nella [versione inglese](RESTMEMORY.md).
+
+[Issue #3](https://github.com/slapshot/mormot2-labs/issues/3): possibile cancellazione finale non propagata, dirty bit azzerati prima del risultato di BatchSend. UpdateFile sostituisce il file precedente senza dimostrare atomicità. Sono ipotesi da riprodurre, non bug confermati.
+
+Riutilizzare i Lab 03, 23C2, 24B, 25 e 38; non duplicare code, identity map o unit of work. Il BOM sperimentale usa TMemoryFixture, TRestServerFullMemory, TRestOrmServerFullMemory, TRestStorageInMemory e TOrmLabMemoryItem; TTrackingFixture possiede anche TRestServerDB. Lo storage costruisce TRestBatch e invia tramite IRestOrm. Il dominio applicativo resta indipendente. Diagramma e matrice completa nella [versione inglese](RESTMEMORY.md).
+
+## Gate
+- 00: audit parziale.
+- 01A/53A, 01B/53B, 01D/53D, 01E/53E: sorgenti candidati.
+- 01C: benchmark; 01F: concorrenza; 01G: fault injection/retry; 01H: baseline SQLite.
+- 02A–D: group commit, backpressure, journal/replay, ibrido, subordinati alle evidenze.
+- 03A–E: lifecycle, segnali/crash, boot ID, snapshot atomici, soak.
+- 04: integrazione condizionata alla definizione dei contratti.
+
+ACK post-commit non equivale ad ammissione in RAM. Misurare acquisizione, persistenza e dati recuperabili separatamente; throughput, p50/p95/p99, lock, RSS/PSS, I/O wait, recovery. SIGKILL non equivale a power loss. Non modificare la persistenza del prodotto.
+
+## Qualifica iniziale
+```bash
+export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
+export LAB_SQLITE_MODE=dynamic
+bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53d-restmemory-snapshot 53e-restmemory-tracking
+```
+Impostare MORMOT_DIR, FPC_BIN e LD_LIBRARY_PATH sui percorsi locali effettivi. La riproduzione rigorosa separata è descritta nel README 53E. Registrare revisioni, versione e source ID SQLite, parametri, exit status, heap trace e SHA256; mantenere i log grezzi privati. Nessun PASS prima della compilazione ed esecuzione. Il capitolo tecnico/editoriale separerà teoria, audit ed evidenze misurate.

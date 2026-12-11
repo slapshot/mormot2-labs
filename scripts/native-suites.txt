@@ -45,6 +45,10 @@
 42-ordered-index|none
 43-priority-queue|none
 44-mvc-app-headless|none
+53a-restmemory-crud|none
+53b-restmemory-storage|none
+53d-restmemory-snapshot|none
+53e-restmemory-tracking|none
 extensibility-contracts|none
 mvc-control-room|none
 mvc-viewmodels|none

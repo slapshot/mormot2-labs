@@ -40,3 +40,7 @@ LAB_SKIP_BUILD=1 bash scripts/test-external.sh
 ```
 
 [Current upstream qualification and timing evidence](docs/evidence/2026-12-09-upstream.md): 61 programs, 417.55 s sequential versus 65.27 s at 12 jobs (6.40x). Four jobs are the conservative everyday choice on the measured host. The runner performs clean rebuilds, not incremental builds; do not overlap other builds/tests. See evidence for thermal observations, limitations and the comparison command. [Book case study](docs/book/en/06-01-parallel-builds.md).
+
+## RESTMEMORY campaign (Lab 53)
+
+[Audit and plan](docs/RESTMEMORY.md): four candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.

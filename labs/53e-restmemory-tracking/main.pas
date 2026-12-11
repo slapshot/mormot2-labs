@@ -1,0 +1,126 @@
+program Lab53eRestMemoryTracking;
+{$mode delphi}{$H+}
+uses
+  {$I mormot.uses.inc}
+  SysUtils, mormot.core.test, lab.native.runner, mormot.core.base,
+  mormot.orm.base, mormot.orm.core, mormot.orm.storage,
+  mormot.rest.memserver, lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
+type
+  TTrackingFixture = class
+  private
+    FTemp: TLabTempDb;
+    FModel: TOrmModel;
+    FTarget: TRestServerDB;
+    FMemory: TMemoryFixture;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    property Memory: TMemoryFixture read FMemory;
+    property Target: TRestServerDB read FTarget;
+  end;
+  TTrackingTests = class(TSynTestCase)
+  published
+    procedure AddUpdateAndNonFinalDelete;
+  end;
+  TIssueTests = class(TSynTestCase)
+  published
+    procedure LastRowDeletion;
+  end;
+  TLabSuite = class(TSynTests)
+  published
+    procedure Storage;
+  end;
+  TIssueSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+constructor TTrackingFixture.Create;
+begin
+  inherited Create;
+  FTemp := TLabTempDb.Create;
+  FModel := TOrmModel.Create([TOrmLabMemoryItem]);
+  FTarget := TRestServerDB.Create(FModel, FTemp.Path);
+  FTarget.Server.CreateMissingTables;
+  FMemory := TMemoryFixture.Create;
+  // Upstream documents this offset idiom. Field is outside ORM RTTI.
+  FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);
+end;
+destructor TTrackingFixture.Destroy;
+begin
+  // Release source and its IRestOrm reference before destroying destination.
+  FMemory.Free;
+  FTarget.Free;
+  FModel.Free;
+  FTemp.Free;
+  inherited Destroy;
+end;
+procedure TTrackingTests.AddUpdateAndNonFinalDelete;
+var F: TTrackingFixture; A,B: TID; R: TOrmLabMemoryItem;
+begin
+  F := TTrackingFixture.Create;
+  try
+    A := F.Memory.Add('first', 10);
+    B := F.Memory.Add('second', 20);
+    Check(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 0, 'No implicit persistence');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Initial flush');
+    Check(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 2);
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Target.Orm.Retrieve(A, R), 'Target A');
+      Check(R.Amount = 10);
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source A');
+      R.Amount := 30;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+      RequireMemory(F.Target.Orm.Retrieve(A, R), 'Before flush');
+      Check(R.Amount = 10);
+      RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Update flush');
+      RequireMemory(F.Target.Orm.Retrieve(A, R), 'After flush');
+      Check(R.Amount = 30);
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, A), 'Source delete');
+      RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Non-final delete flush');
+      Check(not F.Target.Orm.Retrieve(A, R), 'A deleted');
+      RequireMemory(F.Target.Orm.Retrieve(B, R), 'B survives');
+      Check(R.Amount = 20);
+      Check(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 1);
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'No pending changes');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TIssueTests.LastRowDeletion;
+var F: TTrackingFixture; A,B: TID; R: TOrmLabMemoryItem; Ok: Boolean;
+begin
+  F := TTrackingFixture.Create;
+  try
+    A := F.Memory.Add('first', 10);
+    B := F.Memory.Add('last', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 2, 'Seed oracle');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, A), 'Control delete');
+      RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Control flush');
+      RequireMemory(not F.Target.Orm.Retrieve(A, R), 'Control oracle');
+      RequireMemory(F.Target.Orm.Retrieve(B, R), 'Final row exists');
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Final delete');
+      Check(F.Memory.Storage.Count = 0);
+      Ok := F.Memory.Storage.TrackChangesAndFlush;
+      WriteLn('ISSUE3 flush_success=', Ord(Ok), ' source_count=', F.Memory.Storage.Count,
+        ' target_count=', F.Target.Orm.TableRowCount(TOrmLabMemoryItem));
+      Check(Ok, 'Flush success');
+      Check(not F.Target.Orm.Retrieve(B, R), 'Last row must be absent');
+      Check(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 0, 'Exact empty target');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Second flush');
+      Check(F.Target.Orm.TableRowCount(TOrmLabMemoryItem) = 0, 'No residual row');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TLabSuite.Storage;
+begin AddCase(TTrackingTests) end;
+procedure TIssueSuite.Reproduction;
+begin AddCase(TIssueTests) end;
+begin
+  if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
+  else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
+    RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else ExitCode := 2;
+end.

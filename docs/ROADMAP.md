@@ -9,3 +9,7 @@ Avoid duplication of historical Labs 18–24, 30 and 31. First inspect the pinne
 ## Lab 44 — MVC-App core isolation
 
 Candidate native headless gate reusing MVC control room core. Qualify against pinned toolchain; then consider persistence adapter parity and typed events only where needed.
+
+## RESTMEMORY campaign (Lab 53)
+
+[Audit and plan](RESTMEMORY.md): four candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.

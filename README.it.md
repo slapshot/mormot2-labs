@@ -29,3 +29,7 @@ LAB_SKIP_BUILD=1 bash scripts/test-external.sh
 ```
 
 [Evidenze upstream e timing](docs/evidence/2026-12-09-upstream.it.md): 61 programmi, 417,55 s in sequenziale contro 65,27 s a 12 processi (6,40x). Quattro processi sono la scelta prudenziale quotidiana sulla macchina misurata. Il runner ricompila integralmente, non incrementalmente; non sovrapporre altre build/test. Vedi evidenze per limiti termici e confronto. [Caso di studio del libro](docs/book/it/06-01-parallel-builds.md).
+
+## Campagna RESTMEMORY (Lab 53)
+
+[Audit e piano](docs/RESTMEMORY.it.md): quattro nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.

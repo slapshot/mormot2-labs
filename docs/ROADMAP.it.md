@@ -9,3 +9,7 @@ Non duplicare Lab 18–24, 30 e 31. Prima verificare il codice upstream pinned. 
 ## Lab 44 — Isolamento MVC-App
 
 Gate headless nativo candidato con riuso del core della control room. Qualificare al pin; poi valutare parità adapter di persistenza ed eventi tipizzati soltanto ai confini necessari.
+
+## Campagna RESTMEMORY (Lab 53)
+
+[Audit e piano](RESTMEMORY.it.md): quattro nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.

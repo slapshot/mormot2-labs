@@ -1,0 +1,59 @@
+# RESTMEMORY — Lab 53 family
+[Italiano](RESTMEMORY.it.md)
+
+Status: candidate sources and partial source audit, NOT RUN. The numbering avoids the historical roadmap's 45–52 reservations. No production code, infrastructure or private evidence is included. Initial inspection pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; no global dependency pin change.
+
+## Source audit
+- [FullMemory server](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/rest/mormot.rest.memserver.pas): one storage per model class, restricted SQL, explicit file snapshot and destructor save.
+- [Storage](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/orm/mormot.orm.storage.pas): ID hash, unique-field hash, ordinary field scans, caller-owned copies vs lock-protected resident references. Upstream guidance limits intended use to roughly 100,000 rows and excludes disk ACID guarantees.
+- [Official regression](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/test/test.orm.core.pas#L173-L330): CRUD, batching, basic SQL and file reopen; not a crash/durable write-behind qualification.
+- [TrackChangesAndFlush](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/orm/mormot.orm.storage.pas#L3048-L3113): build batch under storage lock, send after unlock. Empty source can skip queued deletions; dirty flags cleared before send outcome. [Issue #3](https://github.com/slapshot/mormot2-labs/issues/3). Hypotheses, not confirmed bugs.
+- [Synopse forum: hybrid SQLite/memory](https://synopse.info/forum/viewtopic.php?pid=36291): practical small static table use, direct CRUD and virtual-table join cache distinction. Not evidence of write-behind durability.
+- [UpdateFile](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/orm/mormot.orm.storage.pas#L4279-L4311): deletes previous file then writes replacement. Test crash behavior before designing an atomic replacement.
+
+## Existing work
+Reuse Lab 03 (ORM), 23C2 (timed batch/single writer), 24B (dirty tracking/rollback), 25 (FullMemory SOA host), 38 (resident BOM/unit of work). Review remaining historical labs and actual source before implementing advanced gates. No redundant queue or cache adapter yet.
+
+## Experimental BOM
+```mermaid
+classDiagram
+  TMemoryFixture *-- TRestServerFullMemory
+  TRestServerFullMemory *-- TRestOrmServerFullMemory
+  TRestOrmServerFullMemory *-- TRestStorageInMemory
+  TRestStorageInMemory *-- TOrmLabMemoryItem
+  TTrackingFixture *-- TMemoryFixture
+  TTrackingFixture *-- TRestServerDB
+  TRestStorageInMemory ..> TRestBatch : captures changes
+  TRestBatch ..> TRestServerDB : BatchSend via IRestOrm
+```
+The TOrm entity is a synthetic persistence record; no domain object or production contract is coupled to ORM. Source destruction precedes destination destruction. Borrowed objects require a storage lock and caller-owned copies require explicit release.
+
+## Gate matrix
+| Gate | Scope | Status |
+|---|---|---|
+| 00 | Source audit and upstream test review | Partial |
+| 01A / 53A | CRUD and ownership | Candidate |
+| 01B / 53B | Storage search and identity | Candidate |
+| 01C | Benchmark 1k/10k/100k; lock and memory metrics | Planned |
+| 01D / 53D | JSON/SynLZ snapshots | Candidate |
+| 01E / 53E | Tracking, normal flush and strict issue probe | Candidate |
+| 01F | Concurrent flush, barriers, one writer | Planned |
+| 01G | Failed send, exception, retry, uncertain commit, ID reuse | Planned |
+| 01H | SQLite disk, tmpfs, :memory: comparative baseline | Planned |
+| 02A–D | Group commit, backpressure, journal/replay, hybrid consistency | Conditional |
+| 03A–E | Lifecycle, SIGTERM/SIGKILL, boot ID, atomic snapshots, soak | Planned |
+| 04 | Integration prototype | Conditional |
+
+Do not build speculative infrastructure until native semantics are established. Use 1/2/4/8/16 producers only after sequential correctness. Benchmarks must separate accepted, committed and recoverable counts, p50/p95/p99, lock time, RSS/PSS, IO wait and recovery. No claims before execution.
+
+## Contracts and lifecycle
+ACK post-commit is distinct from RAM admission. Group commit preserves post-commit ACK; write-behind changes the loss window; journal-first requires a durable, replayable record before ACK. A successful native flush return is not sufficient proof of durability. SIGKILL is not power loss. All destructive tests use isolated fixtures. No production integration until contracts and recovery oracles are explicit.
+
+## First qualification
+```bash
+export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
+export LAB_SQLITE_MODE=dynamic
+# MORMOT_DIR, FPC_BIN, LD_LIBRARY_PATH are operator-selected existing paths.
+bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53d-restmemory-snapshot 53e-restmemory-tracking
+```
+Run strict issue probe separately; see 53E README. Keep raw logs private, capture exact toolchain, SQLite source ID, run parameters, status, heap trace and SHA256 in local evidence. Current source-only review cannot certify build, runtime or leak status. Book chapter draft follows after native gate, with theory separated from measured evidence.
