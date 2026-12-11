@@ -31,3 +31,7 @@ Impostare MORMOT_DIR, FPC_BIN e LD_LIBRARY_PATH sui percorsi locali effettivi. L
 ## Evidenze 11 dicembre 2026
 
 [RESTMEMORY-01G-R1](evidence/2026-12-11-restmemory-01g-r1.it.md): entrambe le anomalie riprodotte al pin. Il nuovo probe opzionale `batch-diagnostic` confronta default e boRollbackOnError, candidato NON ESEGUITO.
+
+## R2 / R3 — Inserimento con ID esplicito
+
+[RESTMEMORY-01G-R2](evidence/2026-12-11-restmemory-01g-r2.it.md): il batch a singola operazione restituisce ID positivo nonostante il rifiuto SQL, anche con boRollbackOnError. Probe opzionale `add-diagnostic` per isolare Add diretto e ID duplicato; NON ESEGUITO.

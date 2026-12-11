@@ -46,6 +46,18 @@ type
   published
     procedure Diagnostics;
   end;
+  TAddDiagnosticTests = class(TSynTestCase)
+  private
+    procedure Probe(ForceID: Boolean);
+  published
+    procedure AutomaticID;
+    procedure ExplicitID;
+    procedure DuplicateID;
+  end;
+  TAddDiagnosticSuite = class(TSynTests)
+  published
+    procedure Diagnostics;
+  end;
   TLabSuite = class(TSynTests)
   published
     procedure Storage;
@@ -283,6 +295,81 @@ procedure TBatchDiagnosticTests.RollbackBatch;
 begin Probe(True) end;
 procedure TBatchDiagnosticSuite.Diagnostics;
 begin AddCase(TBatchDiagnosticTests) end;
+procedure TAddDiagnosticTests.Probe(ForceID: Boolean);
+var F: TTrackingFixture; R: TOrmLabMemoryItem; ID: TID; N: Int64;
+    Raised: Boolean;
+begin
+  F := TTrackingFixture.Create;
+  try
+    F.Target.DB.Execute('CREATE TRIGGER LabReject BEFORE INSERT ON LabMemoryItem ' +
+      'BEGIN SELECT RAISE(ABORT, ''lab injected failure''); END');
+    // Raw SQLite control: establish that the fixture really rejects INSERT.
+    Raised := False;
+    try
+      F.Target.DB.Execute('INSERT INTO LabMemoryItem(ID,LabelText,Amount) VALUES(99,''raw'',1)');
+    except
+      on E: Exception do
+      begin
+        Raised := True;
+        WriteLn('RAW_REJECTION ', E.ClassName, ': ', E.Message);
+      end;
+    end;
+    RequireMemory(Raised, 'Raw SQL must reject insertion');
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    RequireMemory(N = 0, 'Raw control row count');
+    R := TOrmLabMemoryItem.Create;
+    try
+      if ForceID then R.IDValue := 42;
+      R.LabelText := 'direct-add';
+      R.Amount := 17;
+      ID := F.Target.Orm.Add(R, True, ForceID, True);
+      F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+      WriteLn('ADD_DIAG force=', Ord(ForceID), ' returned_id=', ID,
+        ' object_id=', R.IDValue, ' rows=', N);
+      Check(N = 0, 'SQL insert rejected');
+      Check(ID = 0, 'Failed ORM Add must return zero');
+      F.Target.DB.Execute('DROP TRIGGER LabReject');
+      if ForceID then R.IDValue := 42 else R.IDValue := 0;
+      ID := F.Target.Orm.Add(R, True, ForceID, True);
+      Check(ID > 0, 'Positive control ID');
+      if ForceID then Check(ID = 42, 'Explicit ID retained');
+      F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+      Check(N = 1, 'Positive control SQL count');
+      RequireMemory(F.Target.Orm.Retrieve(ID, R), 'Positive control retrieve');
+      Check((R.LabelText = 'direct-add') and (R.Amount = 17), 'Positive control payload');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TAddDiagnosticTests.AutomaticID;
+begin Probe(False) end;
+procedure TAddDiagnosticTests.ExplicitID;
+begin Probe(True) end;
+procedure TAddDiagnosticTests.DuplicateID;
+var F: TTrackingFixture; R: TOrmLabMemoryItem; ID: TID; N: Int64;
+begin
+  F := TTrackingFixture.Create;
+  try
+    R := TOrmLabMemoryItem.Create;
+    try
+      R.IDValue := 42;
+      R.LabelText := 'original';
+      R.Amount := 10;
+      RequireMemory(F.Target.Orm.Add(R, True, True, True) = 42, 'Seed explicit ID');
+      R.IDValue := 42;
+      R.LabelText := 'duplicate';
+      R.Amount := 99;
+      ID := F.Target.Orm.Add(R, True, True, True);
+      F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+      WriteLn('ADD_DUPLICATE returned_id=', ID, ' rows=', N);
+      Check(ID = 0, 'Duplicate ID must not report successful Add');
+      Check(N = 1, 'Exactly one SQL row');
+      F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ID=42 AND Amount=10 AND LabelText=''original''', N);
+      Check(N = 1, 'Original SQL payload unchanged');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TAddDiagnosticSuite.Diagnostics;
+begin AddCase(TAddDiagnosticTests) end;
 procedure TLabSuite.Storage;
 begin AddCase(TTrackingTests) end;
 procedure TIssueSuite.Reproduction;
@@ -297,5 +384,7 @@ begin
     RunNativeSuite(TFaultSuite, 'Lab 53E - issue 3 failed flush and retry')
   else if (ParamCount = 1) and (ParamStr(1) = 'batch-diagnostic') then
     RunNativeSuite(TBatchDiagnosticSuite, 'Lab 53E - direct batch diagnostics')
+  else if (ParamCount = 1) and (ParamStr(1) = 'add-diagnostic') then
+    RunNativeSuite(TAddDiagnosticSuite, 'Lab 53E - direct ORM Add diagnostics')
   else ExitCode := 2;
 end.

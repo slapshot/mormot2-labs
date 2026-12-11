@@ -24,3 +24,7 @@ A second strict reproduction uses `issue3-failure` instead of `issue3`: SQLite B
 ## Evidence 2026-12-11
 
 [RESTMEMORY-01G-R1](../../docs/evidence/2026-12-11-restmemory-01g-r1.md): both anomalies reproduced at pin. New opt-in `batch-diagnostic` compares default and boRollbackOnError, candidate NOT RUN.
+
+## R2 / R3 — Explicit-ID insertion
+
+[RESTMEMORY-01G-R2](../../docs/evidence/2026-12-11-restmemory-01g-r2.md): single-operation batch reports a positive ID despite SQL rejection, even with boRollbackOnError. Opt-in `add-diagnostic` isolates direct Add and duplicate ID; NOT RUN.
