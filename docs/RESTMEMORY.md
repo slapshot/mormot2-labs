@@ -81,3 +81,5 @@ Run `bash scripts/qualify-restmemory-patch-a.sh` from the Labs checkout after up
 ## R4B — Verified extended regression
 
 [RESTMEMORY-01G-R4B](evidence/2026-12-11-restmemory-01g-r4b.md): 30/30 suites and 998/998 assertions, zero leaks. Eight-worker parallel build candidate available; speedup not yet measured.
+
+Eight-worker R4B follow-up verified: 30/30 suites, 998/998 assertions, 49 s parallel build wall time; see the linked evidence for timing caveats.

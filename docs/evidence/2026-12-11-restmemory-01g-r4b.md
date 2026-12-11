@@ -15,3 +15,14 @@ All assertion counts match per suite. No detected regressions in selected ORM, t
 The archive is from the sequential gate (no parallel phase timing or build-worker metadata). Compiler time represents approximately 99.93% of the sum of compiler and native suite times, excluding orchestration/process startup/packaging. The eight-worker candidate at e554027 parallelizes independent full builds per revision with isolated compiler cwd and unit/output paths; native suites remain sequential and verify each binary hash. No measured parallel speedup yet. Do not rerun an already qualified regression solely to measure speed unless needed; collect timing on the next appropriate gate. Do not share mutable compiled units across concurrent builds or reuse unverified binaries. Preserve isolation for timing/concurrency experiments.
 
 [Issue #3](https://github.com/slapshot/mormot2-labs/issues/3). Raw logs remain private. No upstream submission yet.
+
+## Eight-worker follow-up — verified 2026-12-11
+
+Archive SHA256 independently matched: `05e92a923bf16ed20306ac1a94d70d36f7c431ce27982dff1570454cca037b1f`. Same Labs, framework revisions, compiler and SQLite library hash as above. Provenance records build_jobs=8, runtime_jobs=1. Gate exit 0; all 30 suites PASS, 998/998 assertions, zero unfreed blocks in all 30 heap reports. All 30 full build logs present.
+
+| Phase wall time (integer seconds, as recorded) | Original | Patch A | Total |
+|---|---:|---:|---:|
+| Parallel compilation | 25 | 24 | 49 |
+| Sequential runtime and checks | 1 | 0 | 1 |
+
+Sum of individual compiler-reported times in the parallel run: 356.7 s (overlapping, not wall time). Compared with the previous sequential sum of 276.7 s, the 49 s build phase gives an indicative 5.65x improvement and 82.3% reduction. This compares different timing definitions and single runs; it is not a controlled repeated speedup benchmark. No cache or shared mutable PPUs involved. Prefer eight workers for independent RESTMemory gate builds on this host; keep configurable and retain sequential timing-sensitive tests. Raw logs remain private.

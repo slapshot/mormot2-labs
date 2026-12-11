@@ -51,3 +51,5 @@ Eseguire `bash scripts/qualify-restmemory-patch-a.sh` dalla checkout dei Labs ag
 ## R4B — Regressione estesa verificata
 
 [RESTMEMORY-01G-R4B](evidence/2026-12-11-restmemory-01g-r4b.it.md): 30/30 suite e 998/998 asserzioni, zero leak. Compilazione parallela a 8 worker disponibile, accelerazione da misurare.
+
+Controprova R4B a otto worker verificata: 30/30 suite, 998/998 asserzioni, wall time compilazione 49 s; vedere le evidenze per i limiti del confronto temporale.
