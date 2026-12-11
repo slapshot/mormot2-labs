@@ -65,3 +65,7 @@ Run strict issue probe separately; see 53E README. Keep raw logs private, captur
 ## R2 / R3 — Explicit-ID insertion
 
 [RESTMEMORY-01G-R2](evidence/2026-12-11-restmemory-01g-r2.md): single-operation batch reports a positive ID despite SQL rejection, even with boRollbackOnError. Opt-in `add-diagnostic` isolates direct Add and duplicate ID; NOT RUN.
+
+## R3 — Direct ORM Add
+
+[RESTMEMORY-01G-R3](evidence/2026-12-11-restmemory-01g-r3.md): forced-ID and duplicate-ID false success reproduced without a batch; patch not yet qualified.

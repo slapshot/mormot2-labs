@@ -35,3 +35,7 @@ Impostare MORMOT_DIR, FPC_BIN e LD_LIBRARY_PATH sui percorsi locali effettivi. L
 ## R2 / R3 — Inserimento con ID esplicito
 
 [RESTMEMORY-01G-R2](evidence/2026-12-11-restmemory-01g-r2.it.md): il batch a singola operazione restituisce ID positivo nonostante il rifiuto SQL, anche con boRollbackOnError. Probe opzionale `add-diagnostic` per isolare Add diretto e ID duplicato; NON ESEGUITO.
+
+## R3 — Add ORM diretto
+
+[RESTMEMORY-01G-R3](evidence/2026-12-11-restmemory-01g-r3.it.md): riprodotto falso successo con ID esplicito e ID duplicato senza batch; patch ancora da qualificare.
