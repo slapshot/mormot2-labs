@@ -77,3 +77,7 @@ Run `bash scripts/qualify-restmemory-patch-a.sh` from the Labs checkout after up
 ## R4 — Verified results
 
 [RESTMEMORY-01G-R4](evidence/2026-12-11-restmemory-01g-r4.md): A/B gate completed exit 0, 98 assertions, ten expected outcomes and zero leaks; Patch A qualified for direct Add and single-operation batch. Broader regression, deletion and retry remain open.
+
+## R4B — Verified extended regression
+
+[RESTMEMORY-01G-R4B](evidence/2026-12-11-restmemory-01g-r4b.md): 30/30 suites and 998/998 assertions, zero leaks. Eight-worker parallel build candidate available; speedup not yet measured.
