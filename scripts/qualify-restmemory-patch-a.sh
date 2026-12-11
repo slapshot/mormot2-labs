@@ -147,7 +147,8 @@ if body.count(old) != 1 or data.count(old) != 1:
     raise SystemExit('Patch anchor mismatch; no write performed')
 p.write_bytes(data[:start] + body.replace(old, new, 1) + data[end:])
 PY
-git -C "$B" diff --check
+# Preserve upstream CRLF and reject real trailing whitespace, not CR at EOL.
+git -C "$B" -c core.whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol diff --check
 [[ "$(git -C "$B" diff --name-only)" == "$SOURCE" ]]
 git -C "$B" diff -- "$SOURCE" | tee "$RUN/patch-a.diff"
 git -C "$B" add -- "$SOURCE"
