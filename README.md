@@ -43,4 +43,4 @@ LAB_SKIP_BUILD=1 bash scripts/test-external.sh
 
 ## RESTMEMORY campaign (Lab 53)
 
-[Audit and plan](docs/RESTMEMORY.md): four candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.
+[Audit and plan](docs/RESTMEMORY.md): five candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.

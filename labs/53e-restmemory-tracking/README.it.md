@@ -11,3 +11,5 @@ bash scripts/test-native.sh 53e-restmemory-tracking
 ```
 Per la riproduzione rigorosa opzionale dell'issue #3, vedere i comandi nella [versione inglese](README.md). Il codice di uscita non zero deve restare un fallimento reale.
 
+
+Il secondo riproduttore opzionale usa `issue3-failure` al posto di `issue3`: trigger SQLite BEFORE INSERT con RAISE(ABORT), rimozione trigger e retry senza altre mutazioni. Il test normale include TrackChangeUpdated su oggetto residente sotto lock. Non simula esito incerto o crash.

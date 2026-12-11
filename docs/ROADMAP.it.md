@@ -12,4 +12,4 @@ Gate headless nativo candidato con riuso del core della control room. Qualificar
 
 ## Campagna RESTMEMORY (Lab 53)
 
-[Audit e piano](RESTMEMORY.it.md): quattro nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.
+[Audit e piano](RESTMEMORY.it.md): cinque nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.

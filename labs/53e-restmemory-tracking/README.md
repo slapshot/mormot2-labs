@@ -18,3 +18,5 @@ run="$(mktemp -d "$root/build/labs/53e-restmemory-tracking/runs/issue3-XXXXXXXX"
 (cd "$run"; HEAPTRC="log=$run/heaptrc.log" timeout 180 "$root/build/labs/53e-restmemory-tracking/53e-restmemory-tracking" issue3) 2>&1 | tee "$run/test.log"
 ```
 Use Bash with `set -o pipefail` to preserve the failure exit status. See [issue #3](https://github.com/slapshot/mormot2-labs/issues/3).
+
+A second strict reproduction uses `issue3-failure` instead of `issue3`: SQLite BEFORE INSERT trigger with RAISE(ABORT), remove trigger, retry without new source mutations. The normal suite additionally exercises direct resident mutation under lock and TrackChangeUpdated. Neither probe covers uncertain commit or crash.

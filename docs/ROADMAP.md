@@ -12,4 +12,4 @@ Candidate native headless gate reusing MVC control room core. Qualify against pi
 
 ## RESTMEMORY campaign (Lab 53)
 
-[Audit and plan](RESTMEMORY.md): four candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.
+[Audit and plan](RESTMEMORY.md): five candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.

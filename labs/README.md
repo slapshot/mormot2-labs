@@ -66,6 +66,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [44-mvc-app-headless](44-mvc-app-headless/README.md) | Native suite (candidate) |
 | [53a-restmemory-crud](53a-restmemory-crud/README.md) | Native suite (candidate) |
 | [53b-restmemory-storage](53b-restmemory-storage/README.md) | Native suite (candidate) |
+| [53c-restmemory-benchmark](53c-restmemory-benchmark/README.md) | Native suite (candidate) |
 | [53d-restmemory-snapshot](53d-restmemory-snapshot/README.md) | Native suite (candidate) |
 | [53e-restmemory-tracking](53e-restmemory-tracking/README.md) | Native suite (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |

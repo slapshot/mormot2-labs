@@ -34,11 +34,11 @@ The TOrm entity is a synthetic persistence record; no domain object or productio
 | 00 | Source audit and upstream test review | Partial |
 | 01A / 53A | CRUD and ownership | Candidate |
 | 01B / 53B | Storage search and identity | Candidate |
-| 01C | Benchmark 1k/10k/100k; lock and memory metrics | Planned |
+| 01C / 53C | Sequential ORM baseline 1k/10k/100k, RSS/HWM; comparative/lock metrics pending | Candidate partial |
 | 01D / 53D | JSON/SynLZ snapshots | Candidate |
 | 01E / 53E | Tracking, normal flush and strict issue probe | Candidate |
 | 01F | Concurrent flush, barriers, one writer | Planned |
-| 01G | Failed send, exception, retry, uncertain commit, ID reuse | Planned |
+| 01G | First strict rejected INSERT/retry probe in 53E; uncertain commit and other faults pending | Candidate partial |
 | 01H | SQLite disk, tmpfs, :memory: comparative baseline | Planned |
 | 02A–D | Group commit, backpressure, journal/replay, hybrid consistency | Conditional |
 | 03A–E | Lifecycle, SIGTERM/SIGKILL, boot ID, atomic snapshots, soak | Planned |
@@ -54,6 +54,6 @@ ACK post-commit is distinct from RAM admission. Group commit preserves post-comm
 export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
 export LAB_SQLITE_MODE=dynamic
 # MORMOT_DIR, FPC_BIN, LD_LIBRARY_PATH are operator-selected existing paths.
-bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53d-restmemory-snapshot 53e-restmemory-tracking
+bash scripts/test-native.sh 53a-restmemory-crud 53b-restmemory-storage 53c-restmemory-benchmark 53d-restmemory-snapshot 53e-restmemory-tracking
 ```
 Run strict issue probe separately; see 53E README. Keep raw logs private, capture exact toolchain, SQLite source ID, run parameters, status, heap trace and SHA256 in local evidence. Current source-only review cannot certify build, runtime or leak status. Book chapter draft follows after native gate, with theory separated from measured evidence.

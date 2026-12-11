@@ -3,7 +3,7 @@ program Lab53eRestMemoryTracking;
 uses
   {$I mormot.uses.inc}
   SysUtils, mormot.core.test, lab.native.runner, mormot.core.base,
-  mormot.orm.base, mormot.orm.core, mormot.orm.storage,
+  mormot.orm.base, mormot.orm.core, mormot.db.core, mormot.db.raw.sqlite3, mormot.orm.storage,
   mormot.rest.memserver, lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
 type
   TTrackingFixture = class
@@ -21,10 +21,19 @@ type
   TTrackingTests = class(TSynTestCase)
   published
     procedure AddUpdateAndNonFinalDelete;
+    procedure DirectDirtyTracking;
   end;
   TIssueTests = class(TSynTestCase)
   published
     procedure LastRowDeletion;
+  end;
+  TFaultTests = class(TSynTestCase)
+  published
+    procedure FailedInsertRetry;
+  end;
+  TFaultSuite = class(TSynTests)
+  published
+    procedure Reproduction;
   end;
   TLabSuite = class(TSynTests)
   published
@@ -35,12 +44,18 @@ type
     procedure Reproduction;
   end;
 constructor TTrackingFixture.Create;
+var V: RawUtf8;
 begin
   inherited Create;
   FTemp := TLabTempDb.Create;
   FModel := TOrmModel.Create([TOrmLabMemoryItem]);
   FTarget := TRestServerDB.Create(FModel, FTemp.Path);
   FTarget.Server.CreateMissingTables;
+  FTarget.DB.Synchronous := smFull;
+  FTarget.DB.Execute('SELECT sqlite_version()', V);
+  WriteLn('SQLITE_VERSION ', V);
+  FTarget.DB.Execute('SELECT sqlite_source_id()', V);
+  WriteLn('SQLITE_SOURCE_ID ', V);
   FMemory := TMemoryFixture.Create;
   // Upstream documents this offset idiom. Field is outside ORM RTTI.
   FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);
@@ -86,6 +101,73 @@ begin
     finally R.Free end;
   finally F.Free end;
 end;
+procedure TTrackingTests.DirectDirtyTracking;
+var F: TTrackingFixture; ID: TID; Index: PtrInt; Resident, Copy: TOrmLabMemoryItem;
+begin
+  F := TTrackingFixture.Create;
+  try
+    ID := F.Memory.Add('direct', 10);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    F.Memory.Storage.StorageLock(True);
+    try
+      Index := F.Memory.Storage.IDToIndex(ID);
+      RequireMemory(Index >= 0, 'Resident index');
+      Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+      Resident.Amount := 123;
+      F.Memory.Storage.TrackChangeUpdated(Resident, ['Amount']);
+    finally F.Memory.Storage.StorageUnlock end;
+    Resident := nil;
+    Copy := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Target.Orm.Retrieve(ID, Copy), 'Before direct flush');
+      Check(Copy.Amount = 10);
+      RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Direct flush');
+      RequireMemory(F.Target.Orm.Retrieve(ID, Copy), 'After direct flush');
+      Check(Copy.Amount = 123);
+    finally Copy.Free end;
+  finally F.Free end;
+end;
+procedure TFaultTests.FailedInsertRetry;
+var F: TTrackingFixture; ID: TID; R: TOrmLabMemoryItem;
+    Ok, Raised: Boolean; N: Int64;
+begin
+  F := TTrackingFixture.Create;
+  try
+    // Deterministic destination rejection, not a power-loss simulation.
+    F.Target.DB.Execute('CREATE TRIGGER LabReject BEFORE INSERT ON LabMemoryItem ' +
+      'BEGIN SELECT RAISE(ABORT, ''lab injected failure''); END');
+    ID := F.Memory.Add('retry', 17);
+    Ok := False;
+    Raised := False;
+    try
+      Ok := F.Memory.Storage.TrackChangesAndFlush;
+    except
+      on E: Exception do
+      begin
+        Raised := True;
+        WriteLn('FLUSH_EXCEPTION ', E.ClassName, ': ', E.Message);
+      end;
+    end;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    WriteLn('ISSUE3_FAILURE returned_success=', Ord(Ok), ' raised=', Ord(Raised),
+      ' target_count=', N);
+    Check(not Ok, 'Destination rejection must not report success');
+    RequireMemory(N = 0, 'Trigger must reject insertion');
+    F.Target.DB.Execute('DROP TRIGGER LabReject');
+    // No new source mutations: this tests whether pending state survived.
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    WriteLn('ISSUE3_RETRY returned_success=', Ord(Ok), ' target_count=', N);
+    Check(Ok, 'Retry succeeds');
+    Check(N = 1, 'Retry must preserve pending insertion');
+    R := TOrmLabMemoryItem.Create;
+    try
+      Ok := F.Target.Orm.Retrieve(ID, R);
+      Check(Ok, 'Exact retried ID');
+      if Ok then Check((R.LabelText = 'retry') and (R.Amount = 17), 'Exact fields');
+    finally R.Free end;
+  finally F.Free end;
+end;
 procedure TIssueTests.LastRowDeletion;
 var F: TTrackingFixture; A,B: TID; R: TOrmLabMemoryItem; Ok: Boolean;
 begin
@@ -118,9 +200,13 @@ procedure TLabSuite.Storage;
 begin AddCase(TTrackingTests) end;
 procedure TIssueSuite.Reproduction;
 begin AddCase(TIssueTests) end;
+procedure TFaultSuite.Reproduction;
+begin AddCase(TFaultTests) end;
 begin
   if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else if (ParamCount = 1) and (ParamStr(1) = 'issue3-failure') then
+    RunNativeSuite(TFaultSuite, 'Lab 53E - issue 3 failed flush and retry')
   else ExitCode := 2;
 end.

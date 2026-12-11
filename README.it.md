@@ -32,4 +32,4 @@ LAB_SKIP_BUILD=1 bash scripts/test-external.sh
 
 ## Campagna RESTMEMORY (Lab 53)
 
-[Audit e piano](docs/RESTMEMORY.it.md): quattro nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.
+[Audit e piano](docs/RESTMEMORY.it.md): cinque nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.

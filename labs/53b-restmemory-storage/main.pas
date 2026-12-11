@@ -29,7 +29,7 @@ begin
       if N >= 0 then
       begin
         Check(F.Storage.Items[N].IDValue = B);
-        Check(F.Storage.Items[N] = F.Storage.Items[N], 'Borrowed identity under lock');
+        Check(TOrmLabMemoryItem(F.Storage.Items[N]).Amount = 20, 'Resident field under lock');
       end;
     finally F.Storage.StorageUnlock end;
     R := TOrmLabMemoryItem(F.Storage.GetOne(A));

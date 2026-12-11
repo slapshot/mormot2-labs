@@ -47,6 +47,7 @@
 44-mvc-app-headless|none
 53a-restmemory-crud|none
 53b-restmemory-storage|none
+53c-restmemory-benchmark|none
 53d-restmemory-snapshot|none
 53e-restmemory-tracking|none
 extensibility-contracts|none

@@ -2,7 +2,7 @@ unit lab.restmemory.fixture;
 {$mode delphi}{$H+}
 interface
 uses
-  SysUtils, mormot.core.base, mormot.orm.base, mormot.orm.core,
+  SysUtils, mormot.core.base, mormot.db.core, mormot.orm.base, mormot.orm.core,
   mormot.orm.storage, mormot.rest.memserver;
 type
   // Synthetic persistence entity, not an application domain object.
