@@ -2,25 +2,59 @@
 # R4: qualify only the forced-ID MainEngineAdd correction.
 # No push, reset, checkout of the operator's main tree, or product access.
 set -Eeuo pipefail
+blue() { printf '\033[1;34m%s\033[0m\n' "$*"; }
+green() { printf '\033[1;32m%s\033[0m\n' "$*"; }
+red() { printf '\033[1;31m%s\033[0m\n' "$*" >&2; }
+die() { red "PREFLIGHT FAIL: $*"; exit 1; }
+trap 'rc=$?; red "R4 ERROR: line $LINENO, exit=$rc, command=$BASH_COMMAND"; exit "$rc"' ERR
+blue '===== RESTMEMORY-01G-R4 PREFLIGHT ====='
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-UPSTREAM="$(realpath "${MORMOT_DIR:-$HOME/MyProjects/Dev-Projects/pascal/mORMot2-upstream}")"
+UPSTREAM="$(realpath -e "${MORMOT_DIR:-$HOME/MyProjects/Dev-Projects/pascal/mORMot2-upstream}")" ||
+  die 'MORMOT_DIR does not resolve to an existing path'
 WORKTREES="${RESTMEMORY_WORKTREES:-$HOME/MyProjects/Dev-Projects/worktrees}"
 BASE=d3eb95d0cfcc80f25f6093781800564858f46117
 LAB=53e-restmemory-tracking
 SOURCE=src/orm/mormot.orm.sqlite3.pas
 EXPECTED_SQLITE='2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1'
-export FPC_BIN="$(command -v "${FPC_BIN:-fpc}")"
-export LD_LIBRARY_PATH="${RESTMEMORY_SQLITE_LIB_DIR:-$HOME/.local/opt/sqlite-3.54.1/lib}"
+FPC_BIN="$(command -v "${FPC_BIN:-fpc}")" || die 'FPC executable not found'
+export FPC_BIN
+SQLITE_DIR="${RESTMEMORY_SQLITE_LIB_DIR:-$HOME/.local/opt/sqlite-3.54.1/lib}"
+export LD_LIBRARY_PATH="$SQLITE_DIR"
 export LAB_SQLITE_MODE=dynamic LAB_BUILD_PROFILE=debug LAB_MEMORY_MANAGER=rtl
-[[ -x "$FPC_BIN" && "$("$FPC_BIN" -iV)" == 3.2.5 ]]
-[[ -f "$LD_LIBRARY_PATH/libsqlite3.so" ]]
-[[ -f "$UPSTREAM/$SOURCE" ]]
-[[ "$(git -C "$UPSTREAM" rev-parse --show-toplevel)" == "$UPSTREAM" ]]
-git -C "$UPSTREAM" diff --quiet HEAD -- src
-git -C "$ROOT" diff --quiet HEAD --
-git -C "$UPSTREAM" var GIT_AUTHOR_IDENT >/dev/null
-git -C "$UPSTREAM" var GIT_COMMITTER_IDENT >/dev/null
+printf 'Labs: %s\nUpstream: %s\nWorktrees: %s\nFPC: %s\nSQLite: %s\n' \
+  "$ROOT" "$UPSTREAM" "$WORKTREES" "$FPC_BIN" "$SQLITE_DIR"
+[[ -x "$FPC_BIN" ]] || die "FPC is not executable: $FPC_BIN"
+VERSION="$("$FPC_BIN" -iV)" || die 'FPC version query failed'
+[[ "$VERSION" == 3.2.5 ]] || die "Expected FPC 3.2.5, found $VERSION"
+green "FPC $VERSION"
+SQLITE_LIB=''
+for lib in libsqlite3.so libsqlite3.so.0; do
+  if [[ -f "$SQLITE_DIR/$lib" ]]; then
+    SQLITE_LIB="$(realpath -e "$SQLITE_DIR/$lib")"
+    break
+  fi
+done
+[[ -n "$SQLITE_LIB" ]] || die "Neither libsqlite3.so nor libsqlite3.so.0 found in $SQLITE_DIR"
+green "SQLite library: $SQLITE_LIB (runtime source ID verified later)"
+[[ -f "$UPSTREAM/$SOURCE" ]] || die "Missing upstream source: $UPSTREAM/$SOURCE"
+TOP="$(git -C "$UPSTREAM" rev-parse --show-toplevel)" || die 'MORMOT_DIR is not a Git checkout'
+[[ "$(realpath -e "$TOP")" == "$UPSTREAM" ]] || die 'MORMOT_DIR must be the checkout root'
+if ! git -C "$UPSTREAM" diff --quiet HEAD -- src; then
+  git -C "$UPSTREAM" status --short -- src
+  die 'Upstream tracked sources differ from HEAD; not modifying them'
+fi
+if ! git -C "$ROOT" diff --quiet HEAD --; then
+  git -C "$ROOT" status --short
+  die 'Labs tracked files differ from HEAD; not modifying them'
+fi
+green 'Tracked source checks passed'
+git -C "$UPSTREAM" var GIT_AUTHOR_IDENT >/dev/null || die 'Git author identity is missing'
+git -C "$UPSTREAM" var GIT_COMMITTER_IDENT >/dev/null || die 'Git committer identity is missing'
+for cmd in python3 timeout tar xz sha256sum; do
+  command -v "$cmd" >/dev/null || die "Missing command: $cmd"
+done
 mkdir -p "$WORKTREES" "$ROOT/build/evidence"
+green 'Preflight PASS'
 RUN="$(mktemp -d "$ROOT/build/evidence/RESTMEMORY-01G-R4-$(date +%Y%m%d-%H%M%S)-XXXXXXXX")"
 W="$(mktemp -d "$WORKTREES/restmemory-r4-XXXXXXXX")"
 CANDIDATE_BRANCH="fix/restmemory-forced-id-${W##*-}"
@@ -28,12 +62,9 @@ A="$W/mormot2-original"
 B="$W/mormot2-patch-a"
 L="$W/labs"
 MISMATCH=0
-blue() { printf '\033[1;34m%s\033[0m\n' "$*"; }
-green() { printf '\033[1;32m%s\033[0m\n' "$*"; }
-red() { printf '\033[1;31m%s\033[0m\n' "$*"; }
 finish() {
   local rc=$?
-  trap - EXIT
+  trap - EXIT ERR
   set +e
   printf '%s\n' "$rc" > "$RUN/gate-exit.txt"
   if tar -cJf "$RUN.tar.xz" -C "$(dirname "$RUN")" "$(basename "$RUN")" &&
@@ -55,7 +86,7 @@ blue '===== R4 PROVENANCE ====='
   printf 'labs=%s\noriginal=%s\nbaseline=%s\nfpc=%s\nsqlite_dir=%s\nworktrees=%s\n' \
     "$(git -C "$ROOT" rev-parse HEAD)" "$(git -C "$UPSTREAM" rev-parse HEAD)" \
     "$BASE" "$("$FPC_BIN" -iV)" "$LD_LIBRARY_PATH" "$W"
-  sha256sum "$(realpath "$LD_LIBRARY_PATH/libsqlite3.so")"
+  sha256sum "$SQLITE_LIB"
 } | tee "$RUN/provenance.log"
 blue '===== ISOLATED CHECKOUTS ====='
 if ! git -C "$UPSTREAM" cat-file -e "$BASE^{commit}" 2>/dev/null; then
