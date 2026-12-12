@@ -7,6 +7,16 @@ uses
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
 type
+  TMaskDiagnosticTests = class(TSynTestCase)
+  published
+    procedure ParseAndIntersect;
+    procedure ExplicitBatchEncoding;
+    procedure ResidentTracking;
+  end;
+  TMaskDiagnosticSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TTrackingFixture = class
   private
     FTemp: TLabTempDb;
@@ -1358,6 +1368,119 @@ procedure TIssueSuite.Reproduction;
 begin AddCase(TIssueTests) end;
 procedure TFaultSuite.Reproduction;
 begin AddCase(TFaultTests) end;
+// Byte-level oracle independent of mORMot FieldBitGet/IsZero.
+procedure ReportMask(const Stage: string; const Bits: TFieldBits);
+var I: Integer; S: string;
+begin
+  S := '';
+  for I := 0 to SizeOf(Bits)-1 do
+    S := S + IntToHex(PByte(PtrUInt(@Bits)+PtrUInt(I))^, 2);
+  WriteLn('MASK ', Stage, ' bytes=', S);
+  Flush(Output);
+end;
+procedure ExpectedAmountMask(out Bits: TFieldBits);
+begin
+  // Synthetic class has LabelText at bit 0 and Amount at bit 1.
+  FillChar(Bits, SizeOf(Bits), 0);
+  PByte(@Bits)^ := 2;
+end;
+procedure TMaskDiagnosticTests.ParseAndIntersect;
+var R: TOrmLabMemoryItem; Bits, Ref, Intersected: TFieldBits; I: Integer;
+begin
+  R := TOrmLabMemoryItem.Create;
+  try
+    ExpectedAmountMask(Ref);
+    for I := 1 to 10 do
+    begin
+      FillChar(Bits, SizeOf(Bits), I*17);
+      R.FillFrom(RawUtf8('{"Amount":123}'), @Bits);
+      ReportMask('parsed', Bits);
+      Check(SysUtils.CompareMem(@Bits, @Ref, SizeOf(Bits)), 'JSON parse exact bitset');
+      Check(R.Amount = 123, 'JSON payload');
+      Intersected := Bits * R.Orm.CopiableFieldsBits;
+      ReportMask('intersected', Intersected);
+      Check(SysUtils.CompareMem(@Intersected, @Ref, SizeOf(Bits)),
+        'Intersection preserves Amount bit');
+    end;
+  finally R.Free end;
+end;
+procedure TMaskDiagnosticTests.ExplicitBatchEncoding;
+var F: TRetryFixture; R: TOrmLabMemoryItem; B: TRestBatch;
+    Bits, Ref: TFieldBits; Data: RawUtf8; I: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    R := TOrmLabMemoryItem.Create;
+    try
+      R.IDValue := 1;
+      R.LabelText := 'fixed';
+      R.Amount := 123;
+      ExpectedAmountMask(Ref);
+      RequireMemory(R.Orm.FieldBitsFromCsv('Amount', Bits), 'Amount RTTI field');
+      ReportMask('csv', Bits);
+      Check(SysUtils.CompareMem(@Bits, @Ref, SizeOf(Bits)), 'CSV exact bitset');
+      for I := 1 to 10 do
+      begin
+        B := TRestBatch.Create(F.Target.Orm, TOrmLabMemoryItem);
+        try
+          Data := '';
+          Check(B.Update(R, Ref, True) = 0, 'Explicit update enqueue');
+          RequireMemory(B.PrepareForSending(Data), 'Serialize');
+          WriteLn('MASK_BATCH ', Data);
+          Flush(Output);
+          Check(Pos('"u02",[1,123]', Data) > 0, 'Exact wire field mask and value');
+        finally B.Free end;
+      end;
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TMaskDiagnosticTests.ResidentTracking;
+var F: TRetryFixture; R, Resident: TOrmLabMemoryItem;
+    Ref, Actual: TFieldBits; I, J: Integer; Index: PtrInt; IDs: TIDDynArray;
+    Ok: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    SetLength(IDs, 10);
+    for I := 0 to High(IDs) do
+      IDs[I] := F.Memory.Add('fixed', I+1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    ExpectedAmountMask(Ref);
+    R := TOrmLabMemoryItem.Create;
+    try
+      for I := 0 to High(IDs) do
+      begin
+        RequireMemory(F.Memory.Server.Orm.Retrieve(IDs[I], R), 'Source retrieve');
+        R.Amount := 1001+I;
+        RequireMemory(F.Memory.Server.Orm.Update(R, RawUtf8('Amount'), True), 'Explicit source update');
+        F.Memory.Storage.StorageLock(False);
+        try
+          Index := F.Memory.Storage.IDToIndex(IDs[I]);
+          RequireMemory(Index >= 0, 'Resident exists');
+          Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+          Actual := Resident.TrackedFields;
+          ReportMask('resident-after-update', Actual);
+          Check(Resident.Amount = 1001+I, 'Exact resident amount');
+          Check(Resident.LabelText = 'fixed', 'Exact resident label');
+          Check(SysUtils.CompareMem(@Actual, @Ref, SizeOf(Actual)), 'Exact resident dirty mask');
+        finally F.Memory.Storage.StorageUnlock end;
+      end;
+      F.Orm.TraceBatch := True;
+      Ok := F.Memory.Storage.TrackChangesAndFlush;
+      Check(Ok, 'Explicit dirty flush');
+      J := 0;
+      for I := 0 to High(IDs) do
+        if F.SqlCount('ID='+Int64ToUtf8(IDs[I])+
+          ' AND Amount='+Int64ToUtf8(1001+I)+' AND LabelText=''fixed''') = 1 then
+          Inc(J);
+      Check(J = Length(IDs), 'Exact destination identities and amounts');
+      Check(F.SqlCount = Length(IDs), 'Exact SQL cardinality');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TMaskDiagnosticSuite.Reproduction;
+begin AddCase(TMaskDiagnosticTests) end;
+
 // Release-only performance experiment. Correctness oracles remain native.
 procedure RunFlushBenchmark(N: Integer; Diagnostic, Observe: Boolean);
 var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
@@ -1513,6 +1636,8 @@ begin
       end;
     end;
   end
+  else if (ParamCount = 1) and (ParamStr(1) = 'mask-diagnostic') then
+    RunNativeSuite(TMaskDiagnosticSuite, 'Lab 53E - dirty mask diagnostics')
   else if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')

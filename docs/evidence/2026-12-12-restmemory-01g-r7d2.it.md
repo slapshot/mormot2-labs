@@ -1,0 +1,3 @@
+# R7D2 — Isolamento maschere e profilo FPC (NON ESEGUITO)
+
+[Protocollo inglese](2026-12-12-restmemory-01g-r7d2.md). AB esatto, O1/O2 con/senza -gh, senza -g/-gl in tutti i casi. Quattro build e otto esecuzioni: carico originale flush-observe e suite nativa mask-diagnostic (84 asserzioni attese). Oracle byte per byte: FillFrom con bitset pre-riempito, intersezione, serializzazione batch con maschera esplicita, stato dirty residente dopo Update Amount esplicito, esito SQL esatto. Non modifica il framework. Nessuna attribuzione al compilatore prima dei risultati; eventuale ulteriore isolamento dei flag debug. Nessun benchmark.

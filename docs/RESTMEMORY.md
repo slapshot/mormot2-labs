@@ -133,3 +133,7 @@ R7C verified: 157/157 assertions, five executions, zero leaks. R7D NOT RUN. [R7D
 ## R7D first attempt failed; R7D1 diagnostic candidate
 
 R7D exit 1 on first AB warmup; candidate not executed. R7D1 NOT RUN. [R7D1](evidence/2026-12-12-restmemory-01g-r7d1.md): `bash scripts/diagnose-restmemory-patch-c1-bench.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+## R7D1 diagnostic result; R7D2 candidate
+
+R7D1: debug 6/6, release 0/6; incorrect masks before destination parsing. R7D2 NOT RUN. [R7D2](evidence/2026-12-12-restmemory-01g-r7d2.md): `bash scripts/diagnose-restmemory-field-masks.sh /path/to/qualified/restmemory-c1-worktrees`.
