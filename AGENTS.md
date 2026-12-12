@@ -24,3 +24,8 @@ Before adopting a named pattern, check primary sources, supersession/deprecation
 ## Build orchestration and closure
 
 Use scripts/benchmark-build.py for independent console builds; four jobs is the conservative measured-host recommendation, not a universal optimum. Keep generated logs private and do not overlap other build/test processes. Runtime benchmarks remain isolated/sequential; regress final parallel binaries independently. Record wall time, worker count, provenance and limitations; do not equate build speedup with runtime speedup. Close increments with evidence, bilingual documentation, explicit open issues and branch consolidation. Preserve historical toolchain references in dated evidence. No new worktree or component unless justified.
+
+
+## Standard Object Pascal condiviso (v0.2)
+
+Prima di modificare o scrivere Object Pascal leggere [FORMATTING](docs/standards/FORMATTING.md) e [NAMING](docs/standards/NAMING.md); consultare gli altri standard solo se pertinenti. [Revisione della fonte](docs/standards/SOURCE.md). Prevalgono contratti, ADR, convenzioni, compatibilità e gate del progetto. Applicare le regole al nuovo codice fin dall'inizio. A fine intervento, se disponibile, eseguire `op-format-check` solo sui file Pascal nuovi o modificati di propria competenza. Il controllo è consultivo; non riformattare sorgenti estranei, dipendenze, fixture o file di altri agenti. Applicare il diff solo se esplicitamente autorizzato; compilare ed eseguire i test ordinari. Se lo strumento manca o è bloccato, segnalarlo senza installarlo né bloccare il lavoro. Le specifiche prevalgono su JCF. Vedi [ADOPTION.md](docs/standards/ADOPTION.md).
