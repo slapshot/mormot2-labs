@@ -88,6 +88,9 @@ begin
   WriteLn('SQLITE_VERSION ', V);
   FTarget.DB.Execute('SELECT sqlite_source_id()', V);
   WriteLn('SQLITE_SOURCE_ID ', V);
+  // TSynTests also writes to the console; do not leave partial provenance
+  // lines buffered while its native reporting emits further output.
+  Flush(Output);
   FMemory := TMemoryFixture.Create;
   // Upstream documents this offset idiom. Field is outside ORM RTTI.
   FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);

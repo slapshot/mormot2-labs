@@ -57,3 +57,7 @@ Controprova R4B a otto worker verificata: 30/30 suite, 998/998 asserzioni, wall 
 ## R5 — Candidato Patch B indipendente (NON ESEGUITO)
 
 `bash scripts/qualify-restmemory-patch-b.sh` crea worktree separati per framework e Labs con la baseline R4 d3eb95d0 e un candidato locale che modifica soltanto mormot.orm.storage.pas. Patch A volutamente assente. Il ritorno anticipato richiede sia memoria vuota sia assenza di cancellazioni pendenti; la scansione vuota non indicizza un array vuoto; in caso di errore BatchSend il logger di classe è fallback se l'interfaccia è nil (difesa non qualificata dai probe di cancellazione riuscita). Invariati retention dello stato dirty, risultati per riga e retry. Due build integrali indipendenti in parallelo; prove native sequenziali. Hash SQLite identico a R4 e source ID verificato in ogni probe. Nuovo probe `empty-deletion`: memoria inizialmente vuota, cancellazione singola e multipla, flush ripetuto e ripopolamento (17 asserzioni previste). Matrice attesa originale -> Patch B: ordinario 11/11 invariato; issue3 3/6 -> 6/6; empty-deletion 13/17 -> 17/17; Add e Batch diretti 12/14 invariati; retry 1/4 invariato. Previsioni da qualificare a runtime. Nessun invio upstream.
+
+## R5 — Evidenza runtime iniziale
+
+[RESTMEMORY-01G-R5](evidence/2026-12-12-restmemory-01g-r5.it.md): matrice nativa interamente confermata, 132 asserzioni, zero leak. Gate exit 1 per interleaving del log source ID; correzione buffering candidata, rilancio necessario.

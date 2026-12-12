@@ -87,3 +87,7 @@ Eight-worker R4B follow-up verified: 30/30 suites, 998/998 assertions, 49 s para
 ## R5 — independent Patch B candidate (NOT RUN)
 
 `bash scripts/qualify-restmemory-patch-b.sh` creates isolated framework and Labs worktrees for the same R4 baseline d3eb95d0 and a local-only candidate touching only mormot.orm.storage.pas. Patch A is deliberately absent. The early return requires both no resident records and no queued deletions; empty traversal avoids indexing an empty array; a nil logging interface falls back to the class logger if batch send reports failure. The latter is defensive and is not qualified by the successful deletion probes. This does not change dirty-state retention, per-row result handling or retry semantics. Two independent full builds run concurrently; native probes run sequentially. R4 SQLite library hash is checked before worktree creation, source ID in each probe. The new `empty-deletion` probe checks fresh empty storage, a sole deletion, multiple pending deletes, repeated empty flush, and repopulation (17 assertions predicted). Expected original -> Patch B: ordinary 11/11 -> 11/11; issue3 3/6 -> 6/6; empty-deletion 13/17 -> 17/17; direct Add and Batch 12/14 each unchanged; failed flush/retry 1/4 unchanged. All predictions pending runtime verification. No upstream submission.
+
+## R5 — Initial runtime evidence
+
+[RESTMEMORY-01G-R5](evidence/2026-12-12-restmemory-01g-r5.md): native matrix confirmed, 132 assertions, zero leaks. Gate exit 1 due to source-ID log interleaving; buffering correction pending rerun.
