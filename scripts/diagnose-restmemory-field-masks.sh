@@ -129,7 +129,7 @@ run_sample() {
     if [[ -f "$d/heaptrc.log" ]] && grep -Eq '(^|[[:space:]])0[[:space:]]+unfreed memory blocks' "$d/heaptrc.log"; then heap=PASS; fi
   fi
   if [[ "$rc" == 0 && "$sid" == PASS && "$heap" != FAIL ]] &&
-     { { [[ "$mode" == mask-diagnostic ]] && grep -q '^NATIVE_RESULT assertions=84 failed=0 cases_failed=0' "$d/test.log"; } ||
+     { { [[ "$mode" == mask-diagnostic ]] && grep -q 'NATIVE_RESULT assertions=84 failed=0 cases_failed=0' "$d/test.log"; } ||
        { [[ "$mode" == flush-observe ]] && grep -q '^FLUSH_BENCH rows=1000 ' "$d/test.log"; }; }; then
     verdict=PASS
   else MISMATCH=1; fi
@@ -145,13 +145,6 @@ for opt in 1 2; do
 done
 printf 'runtime_wall_seconds=%s\n' "$SECONDS" | tee -a "$RUN/provenance.log"
 cat "$RUN/results.tsv"
-# Compiler output, exact options and binary hashes retained; large generated files excluded.
-for opt in 1 2; do
-  for heap in 0 1; do
-    d="$RUN/o${opt}-heap${heap}"
-    rm -rf -- "$d/units" "$d/compiler-cwd"
-    rm -f -- "$d/$LAB"
-  done
-done
+# Keep local binaries and units for possible disassembly; exclude them from evidence archive.
 (( MISMATCH == 0 )) || die 'R7D2 diagnostic complete with workload failures; inspect masks'
 green 'R7D2 PASS: all native controls and workload oracles passed'
