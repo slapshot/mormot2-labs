@@ -42,13 +42,41 @@ type
     function EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
       var Results: TIDDynArray; ExpectedResultsCount: integer): integer; override;
   public
-    Reject: Boolean;
-    RejectCalls, RejectedOperations: Integer;
+    Reject, LoseReply: Boolean;
+    RejectCalls, RejectedOperations, BatchCalls, LostReplies: Integer;
   end;
   TRejectDeleteServer = class(TRestServer)
   public
     constructor Create(aModel: TOrmModel;
       aHandleUserAuthentication: boolean = false); override;
+  end;
+  TRetryFixture = class
+  private
+    FMemory: TMemoryFixture;
+    FTarget: TRejectDeleteServer;
+    FOrm: TRejectDeleteOrm; // borrowed from target
+  public
+    constructor Create;
+    destructor Destroy; override;
+    function SqlCount(const Predicate: RawUtf8 = ''): Int64;
+    property Memory: TMemoryFixture read FMemory;
+    property Orm: TRejectDeleteOrm read FOrm;
+  end;
+  TRetryMixedTests = class(TSynTestCase)
+  published
+    procedure RejectedMixedBatch;
+  end;
+  TRetryMixedSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  TLostReplyTests = class(TSynTestCase)
+  published
+    procedure AppliedButReplyLost;
+  end;
+  TLostReplySuite = class(TSynTests)
+  published
+    procedure Reproduction;
   end;
   TDeleteLoggerTests = class(TSynTestCase)
   published
@@ -323,14 +351,23 @@ begin AddCase(TEmptyDeletionTests) end;
 function TRejectDeleteOrm.EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
   var Results: TIDDynArray; ExpectedResultsCount: integer): integer;
 begin
-  if not Reject then
-    Result := inherited EngineBatchSend(Table, Data, Results, ExpectedResultsCount)
-  else
+  Inc(BatchCalls);
+  if Reject then
   begin
     Inc(RejectCalls);
     RejectedOperations := ExpectedResultsCount;
     Results := nil;
     Result := 503; // injected send failure BEFORE any SQL execution
+  end
+  else
+  begin
+    Result := inherited EngineBatchSend(Table, Data, Results, ExpectedResultsCount);
+    if LoseReply and (Result = 200) then
+    begin
+      Inc(LostReplies);
+      Results := nil;
+      Result := 503; // injected lost acknowledgement AFTER successful execution
+    end;
   end;
 end;
 constructor TRejectDeleteServer.Create(aModel: TOrmModel;
@@ -339,6 +376,114 @@ begin
   inherited Create(aModel, aHandleUserAuthentication);
   TRejectDeleteOrm.Create(Self, TSqlDataBase.Create(SQLITE_MEMORY_DATABASE_NAME), True);
 end;
+constructor TRetryFixture.Create;
+var V: RawUtf8;
+begin
+  inherited Create;
+  FMemory := TMemoryFixture.Create;
+  FTarget := TRejectDeleteServer.CreateWithOwnModel([TOrmLabMemoryItem], False);
+  FTarget.LogClass := TSynLog.Void;
+  FMemory.Server.LogClass := TSynLog.Void;
+  FTarget.Server.CreateMissingTables;
+  FOrm := FTarget.OrmInstance as TRejectDeleteOrm;
+  FOrm.DB.Execute('SELECT sqlite_version()', V);
+  WriteLn('SQLITE_VERSION ', V);
+  FOrm.DB.Execute('SELECT sqlite_source_id()', V);
+  WriteLn('SQLITE_SOURCE_ID ', V);
+  Flush(Output);
+  FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);
+end;
+destructor TRetryFixture.Destroy;
+begin
+  FOrm := nil;
+  FMemory.Free;
+  FTarget.Free;
+  inherited Destroy;
+end;
+function TRetryFixture.SqlCount(const Predicate: RawUtf8): Int64;
+var Q: RawUtf8;
+begin
+  Q := 'SELECT count(*) FROM LabMemoryItem';
+  if Predicate <> '' then Q := Q + ' WHERE ' + Predicate;
+  FOrm.DB.Execute(Q, Result);
+end;
+procedure TRetryMixedTests.RejectedMixedBatch;
+var F: TRetryFixture; A,B,C: TID; R: TOrmLabMemoryItem;
+    OldRows, NewRows: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('existing', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.SqlCount = 2, 'Seed SQL count');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source retrieve');
+      R.Amount := 11;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+    finally R.Free end;
+    C := F.Memory.Add('added', 30); // allocate before deletion to avoid ID reuse
+    RequireMemory((A <> B) and (A <> C) and (B <> C), 'Distinct identities');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Source delete');
+    OldRows := '(ID=' + Int64ToUtf8(A) + ' AND LabelText=''existing'' AND Amount=10)' +
+      ' OR (ID=' + Int64ToUtf8(B) + ' AND LabelText=''removed'' AND Amount=20)';
+    NewRows := '(ID=' + Int64ToUtf8(A) + ' AND LabelText=''existing'' AND Amount=11)' +
+      ' OR (ID=' + Int64ToUtf8(C) + ' AND LabelText=''added'' AND Amount=30)';
+    F.Orm.Reject := True;
+    BeforeCalls := F.Orm.BatchCalls;
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    Check(not Ok, 'Known pre-SQL failure returns False');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'First send attempted');
+    Check(F.Orm.RejectedOperations = 3, 'One add, update and delete');
+    Check(F.SqlCount = 2, 'No SQL effect on rejection');
+    Check(F.SqlCount(OldRows) = 2, 'Exact original SQL state');
+    F.Orm.Reject := False;
+    BeforeCalls := F.Orm.BatchCalls;
+    // No new source mutations: verify retained work, not new dirty flags.
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    Check(Ok, 'Retry returns success');
+    Check(F.Orm.BatchCalls > BeforeCalls, 'Retry must actually submit work');
+    Check(F.SqlCount = 2, 'Exact final row count');
+    Check(F.SqlCount(NewRows) = 2, 'Exact new SQL identity and payload');
+    Check(F.SqlCount('ID=' + Int64ToUtf8(B)) = 0, 'Deleted ID absent');
+    WriteLn('RETRY_MIXED success=', Ord(Ok), ' retry_calls=',
+      F.Orm.BatchCalls - BeforeCalls, ' target_rows=', F.SqlCount,
+      ' old_matching=', F.SqlCount(OldRows), ' new_matching=', F.SqlCount(NewRows));
+    Flush(Output);
+  finally F.Free end;
+end;
+procedure TLostReplyTests.AppliedButReplyLost;
+var F: TRetryFixture; ID: TID; Q: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('reply-lost', 71);
+    Q := 'ID=' + Int64ToUtf8(ID) + ' AND LabelText=''reply-lost'' AND Amount=71';
+    F.Orm.LoseReply := True;
+    BeforeCalls := F.Orm.BatchCalls;
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    Check(not Ok, 'Lost acknowledgement exposed as failure');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'One submission');
+    Check(F.Orm.LostReplies = 1, 'Underlying send succeeded before response loss');
+    Check(F.SqlCount(Q) = 1, 'Exact SQL effect already present');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left active');
+    F.Orm.LoseReply := False;
+    BeforeCalls := F.Orm.BatchCalls;
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    Check(Ok, 'Current second flush returns success');
+    Check(F.SqlCount = 1, 'No duplicate row');
+    Check(F.SqlCount(Q) = 1, 'Exact payload unchanged');
+    // Characterize, do not prescribe, whether a second submission occurred.
+    WriteLn('REPLY_LOST retry_success=', Ord(Ok), ' retry_calls=',
+      F.Orm.BatchCalls - BeforeCalls, ' target_rows=', F.SqlCount);
+    Flush(Output);
+  finally F.Free end;
+end;
+procedure TRetryMixedSuite.Reproduction;
+begin AddCase(TRetryMixedTests) end;
+procedure TLostReplySuite.Reproduction;
+begin AddCase(TLostReplyTests) end;
 procedure TDeleteLoggerTests.RejectedDeleteOnlyBatch;
 var M: TMemoryFixture; Target: TRejectDeleteServer; Orm: TRejectDeleteOrm;
     ID: TID; N: Int64; V: RawUtf8; Ok, Raised: Boolean;
@@ -552,6 +697,10 @@ begin
   if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else if (ParamCount = 1) and (ParamStr(1) = 'retry-mixed') then
+    RunNativeSuite(TRetryMixedSuite, 'Lab 53E - rejected mixed batch retry')
+  else if (ParamCount = 1) and (ParamStr(1) = 'reply-lost') then
+    RunNativeSuite(TLostReplySuite, 'Lab 53E - applied batch lost acknowledgement')
   else if (ParamCount = 1) and (ParamStr(1) = 'delete-logger') then
     RunNativeSuite(TDeleteLoggerSuite, 'Lab 53E - rejected delete-only batch')
   else if (ParamCount = 1) and (ParamStr(1) = 'empty-deletion') then

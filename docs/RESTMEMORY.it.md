@@ -71,3 +71,7 @@ R5 PASS formale verificato; vedere le evidenze collegate. Eseguire `bash scripts
 ## R5C — Fault injection verificata
 
 [RESTMEMORY-01G-R5C](evidence/2026-12-12-restmemory-01g-r5c.it.md): exit 0, 34 asserzioni, quattro esiti attesi, zero leak. Patch B restituisce False senza eccezioni su errore batch iniettato prima di SQL; retry ancora aperto.
+
+## R6A — Contratto retry, candidato
+
+[RESTMEMORY-01G-R6A](evidence/2026-12-12-restmemory-01g-r6a.it.md): NON ESEGUITO; `bash scripts/characterize-restmemory-patch-c.sh /path/to/qualified/restmemory-r5-worktrees`.
