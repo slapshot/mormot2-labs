@@ -93,6 +93,28 @@ type
   published
     procedure Reproduction;
   end;
+  TC1BlockedTests = class(TSynTestCase)
+  published
+    procedure PreSqlRejection;
+    procedure PartialRejection;
+    procedure LostAcknowledgement;
+  end;
+  TC1BlockedSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  {$ifdef LAB_RESTMEMORY_C1}
+  TC1ResolutionTests = class(TSynTestCase)
+  published
+    procedure VerifiedNonApplication;
+    procedure VerifiedApplication;
+    procedure ReconciledPartialApplication;
+  end;
+  TC1ResolutionSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  {$endif}
   TLostReplyTests = class(TSynTestCase)
   published
     procedure AppliedButReplyLost;
@@ -613,6 +635,177 @@ begin
 end;
 procedure TTrackingPartialSuite.Reproduction;
 begin AddCase(TTrackingPartialTests) end;
+procedure TC1BlockedTests.PreSqlRejection;
+var F: TRetryFixture; BeforeCalls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    F.Memory.Add('first', 10);
+    F.Orm.Reject := True;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'First rejection exposed');
+    Check(F.SqlCount = 0, 'No SQL effect');
+    F.Orm.Reject := False;
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Unresolved remains failure');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No blind replay');
+    Check(F.SqlCount = 0, 'No SQL effect while unresolved');
+    F.Memory.Add('second', 20);
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'New work cannot bypass unresolved batch');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'New work not transmitted');
+    Check(F.SqlCount = 0, 'Destination remains empty');
+  finally F.Free end;
+end;
+procedure TC1BlockedTests.PartialRejection;
+var F: TRetryFixture; A,B: TID; R: TOrmLabMemoryItem; BeforeCalls: Integer;
+    OldA, OldB: RawUtf8; Valid: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('kept', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed');
+    OldA := 'ID=' + Int64ToUtf8(A) + ' AND Amount=10';
+    OldB := 'ID=' + Int64ToUtf8(B);
+    F.Orm.DB.Execute('CREATE TRIGGER LabRejectUpdate BEFORE UPDATE ON LabMemoryItem ' +
+      'WHEN NEW.Amount=99 BEGIN SELECT RAISE(ABORT, ''lab reject update''); END');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source retrieve');
+      R.Amount := 99;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+    finally R.Free end;
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Source delete');
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Partial result must fail');
+    Check(F.Orm.LastStatus = 200, 'Transport status');
+    Valid := Length(F.Orm.LastResults) = 2;
+    if Valid then Valid := (F.Orm.LastResults[0] = 200) and
+      (F.Orm.LastResults[1] <> 200);
+    Check(Valid, 'Per-operation results');
+    Check(F.SqlCount(OldA) = 1, 'Old payload remains');
+    Check(F.SqlCount(OldB) = 0, 'Delete applied');
+    F.Orm.DB.Execute('DROP TRIGGER LabRejectUpdate');
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Partial unresolved stays false');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No automatic replay of partial batch');
+    Check(F.SqlCount(OldA) = 1, 'No silent overwrite');
+  finally F.Free end;
+end;
+procedure TC1BlockedTests.LostAcknowledgement;
+var F: TRetryFixture; BeforeCalls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    F.Memory.Add('reply-lost', 71);
+    F.Orm.LoseReply := True;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Lost reply exposed');
+    Check(F.SqlCount('Amount=71') = 1, 'Underlying insert applied');
+    F.Orm.LoseReply := False;
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Unknown outcome remains failure');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No blind duplicate insert');
+    Check(F.SqlCount = 1, 'One SQL row');
+  finally F.Free end;
+end;
+procedure TC1BlockedSuite.Reproduction;
+begin AddCase(TC1BlockedTests) end;
+
+{$ifdef LAB_RESTMEMORY_C1}
+procedure TC1ResolutionTests.VerifiedNonApplication;
+var F: TRetryFixture; ID: TID; R: TOrmLabMemoryItem; Data, Saved: RawUtf8;
+    Gen, Gen2: Int64; BeforeCalls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('first', 10);
+    F.Orm.Reject := True;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Rejected flush');
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'Snapshot available');
+    Check(Gen > 0, 'Positive token');
+    Check(Pos('first', Data) > 0, 'Captured payload');
+    Saved := Data;
+    Data[1] := 'X';
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, Gen2), 'Snapshot still available');
+    Check((Gen = Gen2) and (Data = Saved), 'Caller cannot mutate retained data');
+    Check(F.SqlCount = 0, 'Verified non-application');
+    F.Orm.Reject := False;
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(ID, R), 'Source retrieve');
+      R.Amount := 20;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'New mutation while unresolved');
+    finally R.Free end;
+    Check(not F.Memory.Storage.TrackChangesResolve(Gen + 1, False), 'Wrong token rejected');
+    Check(F.Memory.Storage.TrackChangesResolve(Gen, False), 'Authorize verified non-application');
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Explicit retry succeeds');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'One replay');
+    Check(F.SqlCount('Amount=10') = 1, 'Replay retained old payload');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Later dirty update flushes');
+    Check(F.SqlCount('Amount=20') = 1, 'Newer change preserved');
+    Check(F.SqlCount = 1, 'Exact SQL count');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen2), 'No unresolved snapshot');
+  finally F.Free end;
+end;
+procedure TC1ResolutionTests.VerifiedApplication;
+var F: TRetryFixture; Data: RawUtf8; Gen: Int64; BeforeCalls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    F.Memory.Add('reply-lost', 71);
+    F.Orm.LoseReply := True;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Lost reply');
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'Snapshot available');
+    Check(Pos('reply-lost', Data) > 0, 'Snapshot survives in-place batch parsing');
+    Check(F.SqlCount('Amount=71') = 1, 'Verified application');
+    F.Orm.LoseReply := False;
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Unresolved blocks replay');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No duplicate submission');
+    Check(F.Memory.Storage.TrackChangesResolve(Gen, True), 'Confirm externally verified application');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'No pending changes');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No replay after confirmation');
+    Check(F.SqlCount = 1, 'Exact row count');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'Snapshot released');
+  finally F.Free end;
+end;
+procedure TC1ResolutionTests.ReconciledPartialApplication;
+var F: TRetryFixture; A,B: TID; R: TOrmLabMemoryItem; Gen: Int64;
+    Data: RawUtf8; BeforeCalls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('kept', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed');
+    F.Orm.DB.Execute('CREATE TRIGGER LabRejectUpdate BEFORE UPDATE ON LabMemoryItem ' +
+      'WHEN NEW.Amount=99 BEGIN SELECT RAISE(ABORT, ''lab reject update''); END');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source retrieve');
+      R.Amount := 99;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Source delete');
+      Check(not F.Memory.Storage.TrackChangesAndFlush, 'Partial failure exposed');
+      RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'Partial snapshot retained');
+      Check(F.SqlCount('ID=' + Int64ToUtf8(B)) = 0, 'Delete already applied');
+      Check(F.SqlCount('ID=' + Int64ToUtf8(A) + ' AND Amount=10') = 1, 'Update not applied');
+      F.Orm.DB.Execute('DROP TRIGGER LabRejectUpdate');
+      // Deliberate external reconciliation, not automatic retry.
+      RequireMemory(F.Target.Orm.Update(R), 'Reconcile rejected update');
+      Check(F.SqlCount('ID=' + Int64ToUtf8(A) + ' AND Amount=99') = 1, 'Reconciled exact payload');
+      Check(F.SqlCount = 1, 'Reconciled exact count');
+      BeforeCalls := F.Orm.BatchCalls;
+      Check(F.Memory.Storage.TrackChangesResolve(Gen, True), 'All effects verified');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Resolved batch released');
+      Check(F.Orm.BatchCalls = BeforeCalls, 'No replay of applied delete');
+      Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'No unresolved snapshot');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TC1ResolutionSuite.Reproduction;
+begin AddCase(TC1ResolutionTests) end;
+{$endif}
+
 procedure TLostReplyTests.AppliedButReplyLost;
 var F: TRetryFixture; ID: TID; Q: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
 begin
@@ -857,6 +1050,12 @@ begin
   if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else if (ParamCount = 1) and (ParamStr(1) = 'c1-blocked') then
+    RunNativeSuite(TC1BlockedSuite, 'Lab 53E - fail closed unresolved batch')
+  {$ifdef LAB_RESTMEMORY_C1}
+  else if (ParamCount = 1) and (ParamStr(1) = 'c1-resolve') then
+    RunNativeSuite(TC1ResolutionSuite, 'Lab 53E - explicit verified resolution')
+  {$endif}
   else if (ParamCount = 1) and (ParamStr(1) = 'retry-mixed') then
     RunNativeSuite(TRetryMixedSuite, 'Lab 53E - rejected mixed batch retry')
   else if (ParamCount = 1) and (ParamStr(1) = 'tracking-partial') then

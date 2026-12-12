@@ -113,3 +113,7 @@ R6A verified: 29 assertions, three expected failures, zero leaks. R6B NOT RUN. [
 ## R6B verified; R6C candidate
 
 R6B verified: 32/32, zero leaks. R6C NOT RUN. [R6C](evidence/2026-12-12-restmemory-01g-r6c.md): `bash scripts/characterize-restmemory-patch-c-tracking.sh /path/to/qualified/restmemory-r5-worktrees`.
+
+## R6C verified; R7A candidate
+
+R6C verified: 62 assertions, six expected failures, zero leaks. R7A NOT RUN. [R7A](evidence/2026-12-12-restmemory-01g-r7a.md): `bash scripts/qualify-restmemory-patch-c1.sh /path/to/qualified/restmemory-r5-worktrees`.
