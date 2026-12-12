@@ -24,3 +24,7 @@ Before adopting a named pattern, check primary sources, supersession/deprecation
 ## Build orchestration and closure
 
 Use scripts/benchmark-build.py for independent console builds; four jobs is the conservative measured-host recommendation, not a universal optimum. Keep generated logs private and do not overlap other build/test processes. Runtime benchmarks remain isolated/sequential; regress final parallel binaries independently. Record wall time, worker count, provenance and limitations; do not equate build speedup with runtime speedup. Close increments with evidence, bilingual documentation, explicit open issues and branch consolidation. Preserve historical toolchain references in dated evidence. No new worktree or component unless justified.
+
+## Active campaign handoff
+
+When working on the active RESTMEMORY campaign, read [PROGRESS.md](PROGRESS.md) before editing and follow its next bounded task. Update PROGRESS.md and PROGRESS.it.md after each gate, linking dated evidence instead of duplicating the historical ledger. Preserve failed attempts and distinguish planned, implemented and executed status. Other campaigns must not silently overwrite this active handoff.

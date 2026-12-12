@@ -153,3 +153,7 @@ R7D1 additional reproduction (13:00 archive) verified on Labs 0ce450ad: same AB/
 R7D4 PASS, 744/744 candidate assertions, 24/24 candidate executions, original defects reproduced; no HeapTrc in this run. [R7D5](evidence/2026-12-12-restmemory-01g-r7d5.md): `bash scripts/qualify-restmemory-engine-mask-isolated.sh /path/to/engine-mask-candidates-directory`. After R7D5, [R7D6](evidence/2026-12-12-restmemory-01g-r7d6.md): `bash scripts/benchmark-restmemory-patch-c1-d.sh /path/to/engine-mask-candidates-directory`. Both NOT RUN.
 
 R7D5 first attempt: exit 1 due to two short upstream suites after bad masks; candidates 496/496 and 17/17 executions, all 17 heap traces zero unfreed blocks. Runner R1 distinguishes only the two observed abort signatures; rerun NOT RUN. No framework change.
+
+## R7D5 R1 and R7D6 verified
+
+[R7D5](evidence/2026-12-12-restmemory-01g-r7d5.md) formal PASS, 496/496 candidate assertions, 17/17 candidate executions, 17 HeapTrc zero unfreed blocks. [R7D6](evidence/2026-12-12-restmemory-01g-r7d6.md) 36/36 workloads, 30 measured runs, PASS. See [current progress](../PROGRESS.md) for exact revisions and next R7E task (not implemented/run).
