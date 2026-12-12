@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# R7D5: independent upstream vs D-only qualification, plus combined debug controls.
+# R7D5: independent upstream vs D-only qualification; R1 recognizes two specific observed baseline aborts.
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BASE=d3eb95d0cfcc80f25f6093781800564858f46117
@@ -179,7 +179,14 @@ run_sample() {
     result="$(grep -oE 'NATIVE_RESULT assertions=[0-9]+ failed=[0-9]+ cases_failed=[0-9]+' "$d/test.log" || true)"
     if [[ "$result" =~ ^NATIVE_RESULT\ assertions=([0-9]+)\ failed=([0-9]+)\ cases_failed=([0-9]+)$ ]]; then
       assertions="${BASH_REMATCH[1]}"; fails="${BASH_REMATCH[2]}"
-      if [[ "$assertions" != "$expected" ]]; then verdict=INVALID
+      if [[ "$assertions" != "$expected" ]]; then
+        verdict=INVALID
+        # The original framework may abort the suite after a proven bad dirty
+        # mask. Never accept a short run on a corrected candidate.
+        if bash "$L/scripts/classify-restmemory-baseline-abort.sh" \
+            "$variant" "$mode" "$rc" "$d/test.log"; then
+          verdict=BASELINE_ABORT
+        fi
       elif [[ "$rc" == 0 && "$fails" == 0 ]]; then verdict=PASS
       elif [[ "$rc" != 1 || "$fails" == 0 ]]; then verdict=INVALID; fi
     else verdict=INVALID; fi
@@ -191,9 +198,13 @@ run_sample() {
   [[ "$sid" == PASS && "$heap" != FAIL ]] || verdict=INVALID
   case "$verdict" in
     INVALID) INFRA=1 ;;
+    BASELINE_ABORT)
+      if [[ "$variant" != upstream ]]; then INFRA=1; fi
+      if [[ "$variant" == upstream && "$opt" == release && "$mode" == engine-mask ]]; then BASE_FAIL=1; fi ;;
     FAIL)
       if [[ "$variant" == upstream && "$opt" == release && "$mode" == engine-mask ]]; then BASE_FAIL=1; fi
-      if [[ "$variant" != upstream ]]; then CANDIDATE_FAIL=1; fi ;;
+      if [[ "$variant" != upstream ]]; then CANDIDATE_FAIL=1; fi
+      if [[ "$variant" == upstream && "$mode" == mask-direct ]]; then INFRA=1; fi ;;
   esac
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$variant" "$profile" "$mode" "$rc" "$assertions" "$fails" "$sid" "$heap" "$verdict" >> "$RUN/results.tsv"
   if [[ "$verdict" == PASS ]]; then green "$profile $mode PASS"; else red "$profile $mode $verdict"; tail -n 25 "$d/test.log"; fi
