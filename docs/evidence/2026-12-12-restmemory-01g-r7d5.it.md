@@ -1,0 +1,3 @@
+# R7D5 — Patch D isolata e debug combinato (NON ESEGUITO)
+
+[Protocollo inglese](2026-12-12-restmemory-01g-r7d5.md). Due worktree dal pin upstream d3eb95d0cfcc80f25f6093781800564858f46117, senza A/B/C1: originale e sola D. Cinque build parallele: originale/D debug O1 con HeapTrc e release O2; ABC1D debug. Quattro prove per build (workload 1000 e 113 asserzioni), sul combinato anche ordinario 11 e controlli C1 146. Totale previsto 25 esecuzioni, 722 asserzioni (496 sui candidati), 17 report HeapTrc. PASS richiede riproduzione EngineUpdate in release originale, tutti i controlli candidati, nessun esito invalido, source ID esatti e zero blocchi non liberati nei debug. Nessuna modifica upstream/prodotto. Non è benchmark. Semantica unique e regressione estesa ancora aperte.
