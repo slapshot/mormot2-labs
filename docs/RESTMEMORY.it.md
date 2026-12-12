@@ -115,3 +115,5 @@ R7D2: 290/336, tutte le prove di tracking residente falliscono. R7D3 NON ESEGUIT
 ## R7D3 diagnostic result; R7D4 candidate
 
 R7D3: 507/576, D1/D2 respinte, tracking diretto 72/72. Individuata variabile non inizializzata in EngineUpdate. R7D4 NON ESEGUITO. [R7D4](evidence/2026-12-12-restmemory-01g-r7d4.it.md): `bash scripts/qualify-restmemory-engine-mask.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+Ulteriore riproduzione R7D1 (archivio ore 13:00) verificata su Labs 0ce450ad: stesso difetto AB/ABC1, sei debug PASS e sei release FAIL. Vedere evidenza R7D1; R7D4 ancora da qualificare.
