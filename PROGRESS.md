@@ -1,6 +1,6 @@
 # Active campaign — RESTMEMORY-01G
 
-Updated 2026-12-12 (Europe/Rome) · Branch `feature/lab-restmemory-01` · Current gate R7D6 PASS; R7E pending.
+Updated 2026-12-12 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R7D6 PASS · R7E implemented, preflight verified, full gate NOT RUN.
 
 **Resume here, not from a historical chat.** Read [AGENTS.md](AGENTS.md), this file and only the linked specifications/evidence needed for the task. This is the current-state index; dated evidence and [RESTMEMORY roadmap](docs/RESTMEMORY.md) are the historical ledger. [Italian version](PROGRESS.it.md). Never infer completion from a candidate heading. Record observed outcomes and update both progress files after each gate; preserve failed attempts.
 
@@ -26,12 +26,11 @@ C1 is a candidate API, not an accepted upstream contract. R7A 143/143 candidate 
 - FPC 3.2.5 (binary SHA256 1720852b9415e8db1257310527223fd2868e0c3246f2e4756acfb59e19bcc07b); dynamic SQLite 3.54.1 alt1, library SHA256 99ad85c87b9c2a461a670a1db545ca17b29d9208fe4e2887a5ff6942f2c2e61a. Exact source ID: 2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1. Do not confuse with another official SQLite build.
 - R7D5 and R7D6 archive SHA256 and protocols in linked evidence; raw logs stay local. Framework worktrees are retained. Pass the operator's actual R7D4 directory containing mormot2-abd and mormot2-abc1d, validate exact revisions and clean sources. No absolute private paths in public docs.
 
-## Next bounded task — R7E (NOT IMPLEMENTED / NOT RUN)
+## R7E — implemented, full gate NOT RUN
 
-1. Read the proven scripts/qualify-restmemory-patch-b-regression.sh, scripts/build-labs.sh and scripts/test-native.sh, and the R7D5/6 preflight. Prepare a new R7E runner comparing exact ABD and ABC1D (shared D). Create isolated Labs worktrees pinned to the current branch; use eight parallel independent debug builds, per-lab cwd and FU/FE, no shared PPUs; runtime serial, binary SHA verification, exact FPC/SQLite provenance, expected native assertion counts, HeapTrc, exit codes, tar.xz + SHA256 evidence. Reuse the same 15 native suites per variant as R4B/R5B, and separately retain targeted C1/D probes. Establish exact expected counts from code before run. Do not require old automatic-retry assertions to pass under the new C1 contract; preserve them as historical reproduction. No PASS until workstation execution.
-2. Consider a separate D forum report after checking current upstream and existing discussion. Draft in English BBCode with short title and exact one-line patch, independent D evidence, links, limits. Prior A/B drafts exist; publication/maintainer response not verified here. Do not post or open upstream PR without explicit authorization.
-3. Review C1 API and unresolved limitations before a wider proposal: unique-field copy behavior (possible dirty history loss), reentrant callbacks, configuration changes with pending work, exceptions during capture, many-producer stress, destruction with unresolved batch, result truthfulness in other engines and memory cost. No new abstraction solely for a pattern name. No blind replay of uncertain or partially applied batch; status alone cannot prove non-application. AllApplied=False only after externally verified none applied; True only after complete verification/reconciliation. RAM retention is not durability.
-4. Resume the wider RESTMEMORY roadmap only after tracking qualification decisions; document measured results in technical volume/book using references instead of duplicating raw history. Heartbeat remains on its official pin, no pilot access, deployment or production migration. Keep A/B/D independent for upstream review.
+- [R7E runner](scripts/qualify-restmemory-r7e.py) and [protocol and preflight evidence](docs/evidence/2026-12-12-restmemory-01g-r7e.md). The preflight verified exact ABD/ABC1D and FPC/SQLite provenance. The 15 native suites per variant have 499 expected assertions each, plus 113 D assertions per variant and 146 C1 assertions on ABC1D. Two clean detached Labs worktrees were verified separately during setup validation. R7E compilation and native execution await workstation idle confirmation. Run with eight isolated debug build workers and serial runtime when the host is clear.
+- [D forum draft](docs/evidence/2026-12-12-restmemory-patch-d-forum-draft.md) uses the isolated R7D5 evidence. The source check still found the missing output mask on reviewed Synopse master. Keep A, B and D independently reviewable. The publication and maintainer status of the earlier A/B drafts remains unverified. Publication requires explicit authorization.
+- C1 remains a separate API discussion. [Open issues and resolution rules](docs/evidence/2026-12-12-restmemory-01g-r7e.md). Resume the wider RESTMEMORY roadmap after tracking qualification decisions. Heartbeat remains on its official pin.
 
 ## Working method
 
