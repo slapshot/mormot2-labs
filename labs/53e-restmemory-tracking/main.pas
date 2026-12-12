@@ -2,7 +2,7 @@ program Lab53eRestMemoryTracking;
 {$mode delphi}{$H+}
 uses
   {$I mormot.uses.inc}
-  SysUtils, mormot.core.test, lab.native.runner, mormot.core.base,
+  SysUtils, mormot.core.test, lab.native.runner, mormot.core.base, mormot.core.text,
   mormot.orm.base, mormot.orm.core, mormot.db.core, mormot.db.raw.sqlite3, mormot.orm.storage,
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
