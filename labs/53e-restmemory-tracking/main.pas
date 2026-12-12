@@ -52,6 +52,7 @@ type
     BarrierTimedOut: Boolean;
     RejectCapture, RaiseCapture: Boolean;
     CaptureRejectCalls: Integer;
+    TraceBatch: Boolean; // only enabled for synthetic diagnostic runs
     function RecordCanBeUpdated(Table: TOrmClass; ID: TID;
       Action: TOrmEvent; ErrorMsg: PRawUtf8 = nil): boolean; override;
   end;
@@ -473,7 +474,30 @@ begin
   end
   else
   begin
-    Result := inherited EngineBatchSend(Table, Data, Results, ExpectedResultsCount);
+    if TraceBatch then
+    begin
+      WriteLn('DIAG_BATCH expected=', ExpectedResultsCount, ' bytes=', Length(Data),
+        ' prefix=', Copy(Data, 1, 512));
+      Flush(Output);
+    end;
+    try
+      Result := inherited EngineBatchSend(Table, Data, Results, ExpectedResultsCount);
+    except
+      on E: Exception do
+      begin
+        if TraceBatch then
+        begin
+          WriteLn('DIAG_BATCH_EXCEPTION ', E.ClassName, ': ', E.Message);
+          Flush(Output);
+        end;
+        raise;
+      end;
+    end;
+    if TraceBatch then
+    begin
+      WriteLn('DIAG_BATCH_RESULT status=', Result, ' count=', Length(Results));
+      Flush(Output);
+    end;
     if LoseReply and (Result = 200) then
     begin
       Inc(LostReplies);
@@ -1335,18 +1359,19 @@ begin AddCase(TIssueTests) end;
 procedure TFaultSuite.Reproduction;
 begin AddCase(TFaultTests) end;
 // Release-only performance experiment. Correctness oracles remain native.
-procedure RunFlushBenchmark(N: Integer);
-var M: TMemoryFixture; Target: TRestServerDB; R: TOrmLabMemoryItem;
+procedure RunFlushBenchmark(N: Integer; Diagnostic, Observe: Boolean);
+var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
+    Engine: TRestOrmServerDB;
     I,K: Integer; T0,T1, InsertUs,SparseUs,DenseUs,IdleUs: Int64;
     V: RawUtf8;
   procedure VerifyRows(const Predicate: RawUtf8);
   var Actual: Int64;
   begin
-    Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', Actual);
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem', Actual);
     RequireMemory(Actual=N, 'Exact SQL cardinality');
-    Target.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ' + Predicate, Actual);
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ' + Predicate, Actual);
     RequireMemory(Actual=N, 'Exact SQL identities and payloads');
-    RequireMemory(not Target.DB.TransactionActive, 'No active SQL transaction');
+    RequireMemory(not Engine.DB.TransactionActive, 'No active SQL transaction');
   end;
   procedure MemoryReport(const Phase: string);
   var F: TextFile; S: string;
@@ -1372,13 +1397,24 @@ var M: TMemoryFixture; Target: TRestServerDB; R: TOrmLabMemoryItem;
       RequireMemory(M.Server.Orm.Update(R), 'Source update');
     end;
   end;
-  function MeasureFlush: Int64;
+  function MeasureFlush(const Phase: string): Int64;
   var StartUs, EndUs: Int64; Ok: Boolean;
   begin
     QueryPerformanceMicroSeconds(StartUs);
     Ok := M.Storage.TrackChangesAndFlush;
     QueryPerformanceMicroSeconds(EndUs);
-    RequireMemory(Ok, 'Flush success');
+    if Diagnostic or not Ok then
+    begin
+      WriteLn('DIAG_FLUSH phase=', Phase, ' success=', Ord(Ok),
+        ' elapsed_us=', EndUs-StartUs);
+      if not Ok then
+      begin
+        WriteLn('DIAG_SQL_EXCEPTION ', Engine.StatementLastException);
+        WriteLn('DIAG_TRANSACTION_ACTIVE ', Ord(Engine.DB.TransactionActive));
+      end;
+      Flush(Output);
+    end;
+    RequireMemory(Ok, 'Flush failed: '+Phase);
     Result := EndUs-StartUs;
   end;
 begin
@@ -1386,14 +1422,35 @@ begin
   Target := nil;
   R := nil;
   try
+    if Diagnostic then
+    begin
+      TSynLog.Family.DestinationPath := IncludeTrailingPathDelimiter(GetCurrentDir);
+      TSynLog.Family.CustomFileName := 'flush-diagnostic';
+      TSynLog.Family.Level := LOG_VERBOSE;
+    end;
     M := TMemoryFixture.Create;
-    Target := TRestServerDB.CreateWithOwnModel([TOrmLabMemoryItem], False);
-    Target.LogClass := TSynLog.Void;
-    M.Server.LogClass := TSynLog.Void;
+    if Observe then
+      Target := TRejectDeleteServer.CreateWithOwnModel([TOrmLabMemoryItem], False)
+    else
+      Target := TRestServerDB.CreateWithOwnModel([TOrmLabMemoryItem], False);
+    Engine := Target.OrmInstance as TRestOrmServerDB;
+    if Observe then
+      TRejectDeleteOrm(Engine).TraceBatch := True;
+    if Diagnostic then
+    begin
+      Target.LogClass := TSynLog;
+      M.Server.LogClass := TSynLog;
+      Engine.DB.Log := TSynLog;
+    end
+    else
+    begin
+      Target.LogClass := TSynLog.Void;
+      M.Server.LogClass := TSynLog.Void;
+    end;
     Target.Server.CreateMissingTables;
-    Target.DB.Execute('SELECT sqlite_version()', V);
+    Engine.DB.Execute('SELECT sqlite_version()', V);
     WriteLn('SQLITE_VERSION ', V);
-    Target.DB.Execute('SELECT sqlite_source_id()', V);
+    Engine.DB.Execute('SELECT sqlite_source_id()', V);
     WriteLn('SQLITE_SOURCE_ID ', V);
     Flush(Output);
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
@@ -1403,18 +1460,18 @@ begin
       RequireMemory(M.Add('row-'+Int64ToUtf8(I), I)=I, 'Synthetic sequential ID');
     RequireMemory(M.Storage.Count=N, 'Source cardinality');
     MemoryReport('before_insert');
-    InsertUs := MeasureFlush;
+    InsertUs := MeasureFlush('insert');
     VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
       ' AND LabelText=(''row-'' || ID) AND Amount=ID');
     MemoryReport('after_insert');
     UpdateRows(K,N);
-    SparseUs := MeasureFlush;
+    SparseUs := MeasureFlush('sparse');
     VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
       ' AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID<='+Int64ToUtf8(K)+
       ' THEN ID+'+Int64ToUtf8(N)+' ELSE ID END');
     MemoryReport('after_sparse');
     UpdateRows(N,2*N);
-    DenseUs := MeasureFlush;
+    DenseUs := MeasureFlush('dense');
     VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
       ' AND LabelText=(''row-'' || ID) AND Amount=ID+'+Int64ToUtf8(2*N));
     MemoryReport('after_dense');
@@ -1438,12 +1495,15 @@ end;
 
 var BenchRows: Integer;
 begin
-  if (ParamCount = 2) and (ParamStr(1) = 'flush-bench') and
+  if (ParamCount = 2) and
+     ((ParamStr(1) = 'flush-bench') or (ParamStr(1) = 'flush-diagnose') or
+      (ParamStr(1) = 'flush-observe')) and
      TryStrToInt(ParamStr(2), BenchRows) and
      ((BenchRows=1000) or (BenchRows=10000) or (BenchRows=100000)) then
   begin
     try
-      RunFlushBenchmark(BenchRows);
+      RunFlushBenchmark(BenchRows, ParamStr(1) <> 'flush-bench',
+        ParamStr(1) = 'flush-observe');
       ExitCode := 0;
     except
       on E: Exception do

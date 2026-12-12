@@ -1,0 +1,3 @@
+# R7D1 — Diagnosi fallimento flush sparso (NON ESEGUITO)
+
+R7D si ferma nella baseline. Stessi pin e carico da 1000 record, build debug O1/HeapTrc e release O2 (4 build), tre modalità ciascuna: server normale senza logging, normale con TSynLog verbose, sottoclasse osservatrice con prefix batch, conteggio, status/esiti o eccezione. Dodici esecuzioni anche in caso di fallimento runtime; exit, source ID e heap registrati. Nessun risultato prestazionale: logging/strumentazione perturbano tempi. Fase, ultimo errore SQL e stato transazione riportati; l'ultimo errore può essere vuoto o precedente, confrontare con log/observer. Nessuna modifica framework. R7D bloccato finché non isoliamo la causa. Da eseguire.
