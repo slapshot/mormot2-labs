@@ -93,3 +93,7 @@ Eight-worker R4B follow-up verified: 30/30 suites, 998/998 assertions, 49 s para
 [RESTMEMORY-01G-R5](evidence/2026-12-12-restmemory-01g-r5.md): native matrix confirmed, 132 assertions, zero leaks. Gate exit 1 due to source-ID log interleaving; buffering correction pending rerun.
 
 R5 formal PASS verified; see the linked evidence. Run `bash scripts/qualify-restmemory-patch-b-regression.sh /path/to/completed/restmemory-r5-worktree-directory` for the targeted 15-suite-per-variant regression (default eight build workers). Pending execution.
+
+## R5B — Verified extended regression; R5C candidate
+
+[RESTMEMORY-01G-R5B](evidence/2026-12-12-restmemory-01g-r5b.md): 30/30 suites, 998 assertions, zero leaks, 50 s parallel compilation. R5C: `bash scripts/qualify-restmemory-patch-b-logger.sh /path/to/qualified/restmemory-r5-worktrees` (new targeted fault probe; NOT RUN).

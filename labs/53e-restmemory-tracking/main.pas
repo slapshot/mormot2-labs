@@ -4,7 +4,8 @@ uses
   {$I mormot.uses.inc}
   SysUtils, mormot.core.test, lab.native.runner, mormot.core.base,
   mormot.orm.base, mormot.orm.core, mormot.db.core, mormot.db.raw.sqlite3, mormot.orm.storage,
-  mormot.rest.memserver, lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
+  mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
+  lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
 type
   TTrackingFixture = class
   private
@@ -33,6 +34,27 @@ type
     procedure DeleteAllBeforeFlush;
   end;
   TEmptyDeletionSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  TRejectDeleteOrm = class(TRestOrmServerDB)
+  protected
+    function EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
+      var Results: TIDDynArray; ExpectedResultsCount: integer): integer; override;
+  public
+    Reject: Boolean;
+    RejectCalls, RejectedOperations: Integer;
+  end;
+  TRejectDeleteServer = class(TRestServer)
+  public
+    constructor Create(aModel: TOrmModel;
+      aHandleUserAuthentication: boolean = false); override;
+  end;
+  TDeleteLoggerTests = class(TSynTestCase)
+  published
+    procedure RejectedDeleteOnlyBatch;
+  end;
+  TDeleteLoggerSuite = class(TSynTests)
   published
     procedure Reproduction;
   end;
@@ -298,6 +320,79 @@ begin
 end;
 procedure TEmptyDeletionSuite.Reproduction;
 begin AddCase(TEmptyDeletionTests) end;
+function TRejectDeleteOrm.EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
+  var Results: TIDDynArray; ExpectedResultsCount: integer): integer;
+begin
+  if not Reject then
+    Result := inherited EngineBatchSend(Table, Data, Results, ExpectedResultsCount)
+  else
+  begin
+    Inc(RejectCalls);
+    RejectedOperations := ExpectedResultsCount;
+    Results := nil;
+    Result := 503; // injected send failure BEFORE any SQL execution
+  end;
+end;
+constructor TRejectDeleteServer.Create(aModel: TOrmModel;
+  aHandleUserAuthentication: boolean);
+begin
+  inherited Create(aModel, aHandleUserAuthentication);
+  TRejectDeleteOrm.Create(Self, TSqlDataBase.Create(SQLITE_MEMORY_DATABASE_NAME), True);
+end;
+procedure TDeleteLoggerTests.RejectedDeleteOnlyBatch;
+var M: TMemoryFixture; Target: TRejectDeleteServer; Orm: TRejectDeleteOrm;
+    ID: TID; N: Int64; V: RawUtf8; Ok, Raised: Boolean;
+begin
+  M := TMemoryFixture.Create;
+  Target := nil;
+  try
+    Target := TRejectDeleteServer.CreateWithOwnModel([TOrmLabMemoryItem], False);
+    Target.LogClass := TSynLog.Void;
+    M.Server.LogClass := TSynLog.Void;
+    Target.Server.CreateMissingTables;
+    Orm := Target.OrmInstance as TRejectDeleteOrm;
+    Orm.DB.Execute('SELECT sqlite_version()', V);
+    WriteLn('SQLITE_VERSION ', V);
+    Orm.DB.Execute('SELECT sqlite_source_id()', V);
+    WriteLn('SQLITE_SOURCE_ID ', V);
+    Flush(Output);
+    M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    ID := M.Add('delete-logger', 1);
+    RequireMemory(M.Storage.TrackChangesAndFlush, 'Seed flush');
+    Orm.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    RequireMemory(N = 1, 'Seed SQL count');
+    RequireMemory(M.Server.Orm.Delete(TOrmLabMemoryItem, ID), 'Delete sole row');
+    Check(M.Storage.Count = 0, 'Source empty');
+    Orm.Reject := True;
+    Ok := False;
+    Raised := False;
+    try
+      Ok := M.Storage.TrackChangesAndFlush;
+    except
+      on E: Exception do
+      begin
+        Raised := True;
+        WriteLn('DELETE_LOGGER_EXCEPTION ', E.ClassName, ': ', E.Message);
+      end;
+    end;
+    Orm.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    WriteLn('DELETE_LOGGER success=', Ord(Ok), ' raised=', Ord(Raised),
+      ' calls=', Orm.RejectCalls, ' operations=', Orm.RejectedOperations,
+      ' target_rows=', N);
+    Flush(Output);
+    Check(not Raised, 'Failed delete batch must not raise from logging');
+    Check(not Ok, 'Injected batch failure must return False');
+    Check(Orm.RejectCalls = 1, 'Batch submission actually attempted');
+    Check(Orm.RejectedOperations = 1, 'Exactly one operation submitted');
+    Check(N = 1, 'Rejected batch leaves original SQL row');
+    // Retention and retry are explicitly out of scope (Patch C).
+  finally
+    M.Free; // releases tracked persistence interface before its owning server
+    Target.Free;
+  end;
+end;
+procedure TDeleteLoggerSuite.Reproduction;
+begin AddCase(TDeleteLoggerTests) end;
 procedure TBatchDiagnosticTests.Probe(Strict: Boolean);
 var F: TTrackingFixture; R: TOrmLabMemoryItem; Batch: TRestBatch;
     Results: TIDDynArray; Options: TRestBatchOptions;
@@ -457,6 +552,8 @@ begin
   if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else if (ParamCount = 1) and (ParamStr(1) = 'delete-logger') then
+    RunNativeSuite(TDeleteLoggerSuite, 'Lab 53E - rejected delete-only batch')
   else if (ParamCount = 1) and (ParamStr(1) = 'empty-deletion') then
     RunNativeSuite(TEmptyDeletionSuite, 'Lab 53E - empty storage deletion lifecycle')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3-failure') then
