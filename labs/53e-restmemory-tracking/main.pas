@@ -27,6 +27,15 @@ type
   published
     procedure LastRowDeletion;
   end;
+  TEmptyDeletionTests = class(TSynTestCase)
+  published
+    procedure EmptyAndRepopulate;
+    procedure DeleteAllBeforeFlush;
+  end;
+  TEmptyDeletionSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TFaultTests = class(TSynTestCase)
   published
     procedure FailedInsertRetry;
@@ -221,6 +230,71 @@ begin
     finally R.Free end;
   finally F.Free end;
 end;
+procedure TEmptyDeletionTests.EmptyAndRepopulate;
+var F: TTrackingFixture; ID, NewID: TID; N: Int64; R: TOrmLabMemoryItem;
+    Ok: Boolean;
+begin
+  F := TTrackingFixture.Create;
+  try
+    Check(F.Memory.Storage.Count = 0, 'Fresh source empty');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Fresh empty flush');
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    Check(N = 0, 'Fresh target empty');
+    ID := F.Memory.Add('old', 10);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    RequireMemory(N = 1, 'Seed SQL count');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, ID), 'Delete sole row');
+    Check(F.Memory.Storage.Count = 0, 'Source empty after delete');
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    WriteLn('EMPTY_SINGLE flush_success=', Ord(Ok), ' rows=', N);
+    Check(Ok, 'Deletion flush success');
+    Check(N = 0, 'Sole row absent after flush');
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    Check(Ok, 'Repeated empty flush success');
+    Check(N = 0, 'Repeated flush remains empty');
+    NewID := F.Memory.Add('new', 30);
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Repopulate flush success');
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    Check(N = 1, 'Exactly one new SQL row');
+    R := TOrmLabMemoryItem.Create;
+    try
+      Ok := F.Target.Orm.Retrieve(NewID, R);
+      Check(Ok and (R.LabelText = 'new') and (R.Amount = 30),
+        'Exact new identity and payload, including possible ID reuse');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TEmptyDeletionTests.DeleteAllBeforeFlush;
+var F: TTrackingFixture; A,B,C: TID; N: Int64; Ok: Boolean;
+begin
+  F := TTrackingFixture.Create;
+  try
+    A := F.Memory.Add('first', 10);
+    B := F.Memory.Add('second', 20);
+    C := F.Memory.Add('third', 30);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, A), 'Delete A');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Delete B');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, C), 'Delete C');
+    Check(F.Memory.Storage.Count = 0, 'All source rows removed');
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    Check(N = 3, 'All SQL rows still present before flush');
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    WriteLn('EMPTY_MULTI flush_success=', Ord(Ok), ' rows=', N);
+    Check(Ok, 'Multi-delete flush success');
+    Check(N = 0, 'All SQL rows absent after one flush');
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    F.Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
+    Check(Ok, 'Second multi-delete flush success');
+    Check(N = 0, 'No residual rows');
+  finally F.Free end;
+end;
+procedure TEmptyDeletionSuite.Reproduction;
+begin AddCase(TEmptyDeletionTests) end;
 procedure TBatchDiagnosticTests.Probe(Strict: Boolean);
 var F: TTrackingFixture; R: TOrmLabMemoryItem; Batch: TRestBatch;
     Results: TIDDynArray; Options: TRestBatchOptions;
@@ -380,6 +454,8 @@ begin
   if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
+  else if (ParamCount = 1) and (ParamStr(1) = 'empty-deletion') then
+    RunNativeSuite(TEmptyDeletionSuite, 'Lab 53E - empty storage deletion lifecycle')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3-failure') then
     RunNativeSuite(TFaultSuite, 'Lab 53E - issue 3 failed flush and retry')
   else if (ParamCount = 1) and (ParamStr(1) = 'batch-diagnostic') then
