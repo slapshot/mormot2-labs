@@ -2,7 +2,7 @@ program Lab53eRestMemoryTracking;
 {$mode delphi}{$H+}
 uses
   {$I mormot.uses.inc}
-  SysUtils, Classes, SyncObjs, mormot.core.test, lab.native.runner, mormot.core.base, mormot.core.text,
+  SysUtils, Classes, SyncObjs, mormot.core.os, mormot.core.test, lab.native.runner, mormot.core.base, mormot.core.text,
   mormot.orm.base, mormot.orm.core, mormot.db.core, mormot.db.raw.sqlite3, mormot.orm.storage,
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
@@ -1334,8 +1334,126 @@ procedure TIssueSuite.Reproduction;
 begin AddCase(TIssueTests) end;
 procedure TFaultSuite.Reproduction;
 begin AddCase(TFaultTests) end;
+// Release-only performance experiment. Correctness oracles remain native.
+procedure RunFlushBenchmark(N: Integer);
+var M: TMemoryFixture; Target: TRestServerDB; R: TOrmLabMemoryItem;
+    I,K: Integer; T0,T1, InsertUs,SparseUs,DenseUs,IdleUs: Int64;
+    V: RawUtf8;
+  procedure VerifyRows(const Predicate: RawUtf8);
+  var Actual: Int64;
+  begin
+    Target.DB.Execute('SELECT count(*) FROM LabMemoryItem', Actual);
+    RequireMemory(Actual=N, 'Exact SQL cardinality');
+    Target.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ' + Predicate, Actual);
+    RequireMemory(Actual=N, 'Exact SQL identities and payloads');
+    RequireMemory(not Target.DB.TransactionActive, 'No active SQL transaction');
+  end;
+  procedure MemoryReport(const Phase: string);
+  var F: TextFile; S: string;
+  begin
+    AssignFile(F, '/proc/self/status');
+    Reset(F);
+    try
+      while not Eof(F) do
+      begin
+        ReadLn(F, S);
+        if (Pos('VmRSS:', S)=1) or (Pos('VmHWM:', S)=1) then
+          WriteLn('BENCH_MEMORY ', Phase, ' ', S);
+      end;
+    finally CloseFile(F) end;
+  end;
+  procedure UpdateRows(Count, Offset: Integer);
+  var J: Integer;
+  begin
+    for J := 1 to Count do
+    begin
+      RequireMemory(M.Server.Orm.Retrieve(J, R), 'Source retrieve');
+      R.Amount := Int64(J)+Offset;
+      RequireMemory(M.Server.Orm.Update(R), 'Source update');
+    end;
+  end;
+  function MeasureFlush: Int64;
+  var StartUs, EndUs: Int64; Ok: Boolean;
+  begin
+    QueryPerformanceMicroSeconds(StartUs);
+    Ok := M.Storage.TrackChangesAndFlush;
+    QueryPerformanceMicroSeconds(EndUs);
+    RequireMemory(Ok, 'Flush success');
+    Result := EndUs-StartUs;
+  end;
 begin
-  if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
+  M := nil;
+  Target := nil;
+  R := nil;
+  try
+    M := TMemoryFixture.Create;
+    Target := TRestServerDB.CreateWithOwnModel([TOrmLabMemoryItem], False);
+    Target.LogClass := TSynLog.Void;
+    M.Server.LogClass := TSynLog.Void;
+    Target.Server.CreateMissingTables;
+    Target.DB.Execute('SELECT sqlite_version()', V);
+    WriteLn('SQLITE_VERSION ', V);
+    Target.DB.Execute('SELECT sqlite_source_id()', V);
+    WriteLn('SQLITE_SOURCE_ID ', V);
+    Flush(Output);
+    M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    R := TOrmLabMemoryItem.Create;
+    K := N div 100;
+    for I := 1 to N do
+      RequireMemory(M.Add('row-'+Int64ToUtf8(I), I)=I, 'Synthetic sequential ID');
+    RequireMemory(M.Storage.Count=N, 'Source cardinality');
+    MemoryReport('before_insert');
+    InsertUs := MeasureFlush;
+    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
+      ' AND LabelText=(''row-'' || ID) AND Amount=ID');
+    MemoryReport('after_insert');
+    UpdateRows(K,N);
+    SparseUs := MeasureFlush;
+    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
+      ' AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID<='+Int64ToUtf8(K)+
+      ' THEN ID+'+Int64ToUtf8(N)+' ELSE ID END');
+    MemoryReport('after_sparse');
+    UpdateRows(N,2*N);
+    DenseUs := MeasureFlush;
+    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
+      ' AND LabelText=(''row-'' || ID) AND Amount=ID+'+Int64ToUtf8(2*N));
+    MemoryReport('after_dense');
+    QueryPerformanceMicroSeconds(T0);
+    for I := 1 to 100 do
+      RequireMemory(M.Storage.TrackChangesAndFlush, 'Clean flush success');
+    QueryPerformanceMicroSeconds(T1);
+    IdleUs := T1-T0;
+    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
+      ' AND LabelText=(''row-'' || ID) AND Amount=ID+'+Int64ToUtf8(2*N));
+    MemoryReport('after_idle');
+    WriteLn('FLUSH_BENCH rows=',N,' sparse_rows=',K,' insert_us=',InsertUs,
+      ' sparse_us=',SparseUs,' dense_us=',DenseUs,' idle100_us=',IdleUs);
+    Flush(Output);
+  finally
+    R.Free;
+    M.Free; // tracked destination remains alive until source released
+    Target.Free;
+  end;
+end;
+
+var BenchRows: Integer;
+begin
+  if (ParamCount = 2) and (ParamStr(1) = 'flush-bench') and
+     TryStrToInt(ParamStr(2), BenchRows) and
+     ((BenchRows=1000) or (BenchRows=10000) or (BenchRows=100000)) then
+  begin
+    try
+      RunFlushBenchmark(BenchRows);
+      ExitCode := 0;
+    except
+      on E: Exception do
+      begin
+        WriteLn(StdErr, 'FAIL ', E.ClassName, ': ', E.Message);
+        ExitCode := 1;
+      end;
+    end;
+  end
+  else if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-blocked') then
