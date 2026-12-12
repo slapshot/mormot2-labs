@@ -2,7 +2,7 @@ program Lab53eRestMemoryTracking;
 {$mode delphi}{$H+}
 uses
   {$I mormot.uses.inc}
-  SysUtils, mormot.core.test, lab.native.runner, mormot.core.base, mormot.core.text,
+  SysUtils, Classes, SyncObjs, mormot.core.test, lab.native.runner, mormot.core.base, mormot.core.text,
   mormot.orm.base, mormot.orm.core, mormot.db.core, mormot.db.raw.sqlite3, mormot.orm.storage,
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
@@ -46,6 +46,10 @@ type
     RejectCalls, RejectedOperations, BatchCalls, LostReplies: Integer;
     LastStatus: Integer;
     LastResults: TIDDynArray;
+    // Borrowed test-only barriers, configured before starting a worker,
+    // removed only after joining it.
+    EnteredSend, ReleaseSend: TEvent;
+    BarrierTimedOut: Boolean;
   end;
   TRejectDeleteServer = class(TRestServer)
   public
@@ -104,6 +108,27 @@ type
     procedure Reproduction;
   end;
   {$ifdef LAB_RESTMEMORY_C1}
+  TC1FlushWorker = class(TThread)
+  private
+    FStorage: TRestStorageInMemory;
+  protected
+    procedure Execute; override;
+  public
+    FlushOk, Raised: Boolean;
+    constructor Create(AStorage: TRestStorageInMemory);
+  end;
+  TC1ConcurrentTests = class(TSynTestCase)
+  private
+    procedure Probe(RejectFirst: Boolean);
+  published
+    procedure SuccessfulSend;
+    procedure RejectedSend;
+    procedure RepeatedRejectedReplay;
+  end;
+  TC1ConcurrentSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TC1ResolutionTests = class(TSynTestCase)
   published
     procedure VerifiedNonApplication;
@@ -399,6 +424,18 @@ begin
   Inc(BatchCalls);
   LastResults := nil;
   LastStatus := -1;
+  if EnteredSend <> nil then
+  begin
+    EnteredSend.SetEvent;
+    if ReleaseSend.WaitFor(10000) <> SyncObjs.wrSignaled then
+    begin
+      BarrierTimedOut := True;
+      Results := nil;
+      Result := 503;
+      LastStatus := Result;
+      Exit;
+    end;
+  end;
   if Reject then
   begin
     Inc(RejectCalls);
@@ -710,6 +747,164 @@ procedure TC1BlockedSuite.Reproduction;
 begin AddCase(TC1BlockedTests) end;
 
 {$ifdef LAB_RESTMEMORY_C1}
+constructor TC1FlushWorker.Create(AStorage: TRestStorageInMemory);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FStorage := AStorage;
+end;
+procedure TC1FlushWorker.Execute;
+begin
+  try
+    FlushOk := FStorage.TrackChangesAndFlush;
+  except
+    on E: Exception do Raised := True;
+  end;
+end;
+procedure TC1ConcurrentTests.Probe(RejectFirst: Boolean);
+var F: TRetryFixture; Worker: TC1FlushWorker; Entered, Release: TEvent;
+    A,B,C: TID; Data, QA,QB,QC: RawUtf8;
+    Gen: Int64; BeforeCalls: Integer; Joined: Boolean;
+  procedure SetAmount(Value: Integer);
+  var Rec: TOrmLabMemoryItem;
+  begin
+    Rec := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, Rec), 'Source retrieve A');
+      Rec.Amount := Value;
+      RequireMemory(F.Memory.Server.Orm.Update(Rec), 'Source update A');
+    finally Rec.Free end;
+  end;
+begin
+  F := TRetryFixture.Create;
+  Entered := nil;
+  Release := nil;
+  Worker := nil;
+  Joined := False;
+  try
+    A := F.Memory.Add('existing', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.SqlCount = 2, 'Seed SQL count');
+    QA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''existing'' AND Amount=';
+    QB := 'ID=' + Int64ToUtf8(B);
+    SetAmount(11);
+    Entered := TEvent.Create(nil, True, False, '');
+    Release := TEvent.Create(nil, True, False, '');
+    F.Orm.EnteredSend := Entered;
+    F.Orm.ReleaseSend := Release;
+    F.Orm.Reject := RejectFirst;
+    BeforeCalls := F.Orm.BatchCalls;
+    Worker := TC1FlushWorker.Create(F.Memory.Storage);
+    Worker.Start;
+    try
+      RequireMemory(Entered.WaitFor(10000) = SyncObjs.wrSignaled,
+        'Worker reached actual destination send');
+      // At this barrier the immutable snapshot is captured, SQL not executed.
+      Check(not F.Memory.Storage.TrackChangesAndFlush, 'Overlapping flush rejected');
+      Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen),
+        'In-flight snapshot is not available for resolution');
+      SetAmount(12);
+      C := F.Memory.Add('added-during-send', 30);
+      RequireMemory((C <> A) and (C <> B), 'Distinct identities');
+      QC := 'ID=' + Int64ToUtf8(C) + ' AND LabelText=''added-during-send'' AND Amount=30';
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Concurrent delete B');
+      Check(F.Memory.Storage.Count = 2, 'Source remains usable during destination send');
+    finally
+      Release.SetEvent;
+      Worker.WaitFor;
+      Joined := True;
+      F.Orm.EnteredSend := nil;
+      F.Orm.ReleaseSend := nil;
+    end;
+    Check(not F.Orm.BarrierTimedOut, 'Mutation completed before barrier timeout');
+    Check(not Worker.Raised, 'Worker did not raise');
+    Check(Worker.FlushOk = (not RejectFirst), 'Worker result');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'Only one initial submission');
+    Check(F.SqlCount(QA + Int64ToUtf8(11 - Ord(RejectFirst))) = 1,
+      'Only captured value applied or old value retained');
+    Check(F.SqlCount(QB) = 1, 'Concurrent deletion not sent yet');
+    Check(F.SqlCount(QC) = 0, 'Concurrent addition not sent yet');
+    if RejectFirst then
+    begin
+      RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'Retained batch');
+      Check(Gen > 0, 'Unresolved attempt token');
+      BeforeCalls := F.Orm.BatchCalls;
+      Check(not F.Memory.Storage.TrackChangesAndFlush, 'New changes blocked');
+      Check(F.Orm.BatchCalls = BeforeCalls, 'No blind replay');
+      F.Orm.Reject := False;
+      Check(F.Memory.Storage.TrackChangesResolve(Gen, False), 'Verified non-application');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Authorized replay');
+      Check(F.SqlCount(QA + '11') = 1, 'Retained snapshot value');
+      Check((F.SqlCount(QB) = 1) and (F.SqlCount(QC) = 0),
+        'New add and delete not mixed into replay');
+    end;
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Flush concurrent mutations');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'Exactly one later submission');
+    Check(F.SqlCount(QA + '12') = 1, 'Newer value persisted');
+    Check(F.SqlCount(QB) = 0, 'Concurrent delete persisted');
+    Check(F.SqlCount(QC) = 1, 'Concurrent add persisted');
+    Check(F.SqlCount = 2, 'Exact final SQL cardinality');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'No unresolved batch');
+    WriteLn('C1_CONCURRENT rejected=', Ord(RejectFirst), ' target_rows=', F.SqlCount);
+    Flush(Output);
+  finally
+    // Release before destruction on every exit path.
+    if Release <> nil then Release.SetEvent;
+    if Worker <> nil then
+    begin
+      if not Joined then Worker.WaitFor;
+      Worker.Free;
+    end;
+    F.Orm.EnteredSend := nil;
+    F.Orm.ReleaseSend := nil;
+    Release.Free;
+    Entered.Free;
+    F.Free;
+  end;
+end;
+procedure TC1ConcurrentTests.SuccessfulSend;
+begin Probe(False) end;
+procedure TC1ConcurrentTests.RejectedSend;
+begin Probe(True) end;
+procedure TC1ConcurrentTests.RepeatedRejectedReplay;
+var F: TRetryFixture; G1,G2,G3: Int64; Data, Original: RawUtf8;
+    BeforeCalls: Integer; ID: TID;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('repeated', 42);
+    F.Orm.Reject := True;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'First rejection');
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Original, G1), 'First snapshot');
+    Check(F.SqlCount = 0, 'Verified not applied');
+    Check(F.Memory.Storage.TrackChangesResolve(G1, False), 'Authorize once');
+    Check(not F.Memory.Storage.TrackChangesResolve(G1, False), 'No second authorization');
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'Second rejection');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'Exactly one replay');
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, G2), 'Second snapshot');
+    Check((G2 > G1) and (Data = Original), 'New token, unchanged payload');
+    Check(not F.Memory.Storage.TrackChangesResolve(G1, True), 'Stale token rejected');
+    Check(F.SqlCount = 0, 'Still not applied');
+    BeforeCalls := F.Orm.BatchCalls;
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'No automatic third send');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'No bypass');
+    RequireMemory(F.Memory.Storage.TrackChangesUnresolved(Data, G3), 'Still retained');
+    Check((G3 = G2) and (Data = Original), 'No state change without authorization');
+    F.Orm.Reject := False;
+    Check(F.Memory.Storage.TrackChangesResolve(G2, False), 'Authorize verified retry');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Third send succeeds');
+    Check(F.SqlCount('ID=' + Int64ToUtf8(ID) + ' AND LabelText=''repeated'' AND Amount=42') = 1,
+      'Exact retried payload');
+    Check(F.SqlCount = 1, 'Exactly one row');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, G3), 'Snapshot released');
+  finally F.Free end;
+end;
+procedure TC1ConcurrentSuite.Reproduction;
+begin AddCase(TC1ConcurrentTests) end;
+
 procedure TC1ResolutionTests.VerifiedNonApplication;
 var F: TRetryFixture; ID: TID; R: TOrmLabMemoryItem; Data, Saved: RawUtf8;
     Gen, Gen2: Int64; BeforeCalls: Integer;
@@ -1053,6 +1248,8 @@ begin
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-blocked') then
     RunNativeSuite(TC1BlockedSuite, 'Lab 53E - fail closed unresolved batch')
   {$ifdef LAB_RESTMEMORY_C1}
+  else if (ParamCount = 1) and (ParamStr(1) = 'c1-concurrent') then
+    RunNativeSuite(TC1ConcurrentSuite, 'Lab 53E - concurrent tracking and repeated rejection')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-resolve') then
     RunNativeSuite(TC1ResolutionSuite, 'Lab 53E - explicit verified resolution')
   {$endif}
