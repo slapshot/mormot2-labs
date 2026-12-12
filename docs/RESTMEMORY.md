@@ -137,3 +137,7 @@ R7D exit 1 on first AB warmup; candidate not executed. R7D1 NOT RUN. [R7D1](evid
 ## R7D1 diagnostic result; R7D2 candidate
 
 R7D1: debug 6/6, release 0/6; incorrect masks before destination parsing. R7D2 NOT RUN. [R7D2](evidence/2026-12-12-restmemory-01g-r7d2.md): `bash scripts/diagnose-restmemory-field-masks.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+## R7D2 diagnostic result; R7D3 candidate
+
+R7D2: 290/336, all resident tracking cases fail. R7D3 NOT RUN. [R7D3](evidence/2026-12-12-restmemory-01g-r7d3.md): `bash scripts/diagnose-restmemory-mask-union.sh /path/to/qualified/restmemory-c1-worktrees`.

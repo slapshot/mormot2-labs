@@ -107,3 +107,7 @@ R7D exit 1 sul primo warmup AB; candidato non eseguito. R7D1 NON ESEGUITO. [R7D1
 ## R7D1 diagnostic result; R7D2 candidate
 
 R7D1: debug 6/6, release 0/6; maschere u00/u01/u03 errate nel batch prima del parsing. R7D2 NON ESEGUITO. [R7D2](evidence/2026-12-12-restmemory-01g-r7d2.it.md): `bash scripts/diagnose-restmemory-field-masks.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+## R7D2 diagnostic result; R7D3 candidate
+
+R7D2: 290/336, tutte le prove di tracking residente falliscono. R7D3 NON ESEGUITO. [R7D3](evidence/2026-12-12-restmemory-01g-r7d3.it.md): `bash scripts/diagnose-restmemory-mask-union.sh /path/to/qualified/restmemory-c1-worktrees`.

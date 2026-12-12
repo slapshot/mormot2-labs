@@ -7,6 +7,15 @@ uses
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
 type
+  TMaskDirectTests = class(TSynTestCase)
+  published
+    procedure DirectDirtyUnion;
+    procedure DirectUpdateOne;
+  end;
+  TMaskDirectSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TMaskDiagnosticTests = class(TSynTestCase)
   published
     procedure ParseAndIntersect;
@@ -1384,6 +1393,80 @@ begin
   FillChar(Bits, SizeOf(Bits), 0);
   PByte(@Bits)^ := 2;
 end;
+procedure TMaskDirectTests.DirectDirtyUnion;
+var F: TRetryFixture; ID: TID; Index: PtrInt; R: TOrmLabMemoryItem;
+    Amount, LabelMask, Expected, Actual: TFieldBits;
+  procedure Verify(ByteMask: Byte; const Stage: string);
+  begin
+    FillChar(Expected, SizeOf(Expected), 0);
+    PByte(@Expected)^ := ByteMask;
+    Actual := R.TrackedFields;
+    ReportMask(Stage, Actual);
+    Check(SysUtils.CompareMem(@Actual, @Expected, SizeOf(Actual)), Stage);
+  end;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('original', 1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    ExpectedAmountMask(Amount);
+    FillChar(LabelMask, SizeOf(LabelMask), 0);
+    PByte(@LabelMask)^ := 1;
+    F.Memory.Storage.StorageLock(True);
+    try
+      Index := F.Memory.Storage.IDToIndex(ID);
+      RequireMemory(Index >= 0, 'Resident exists');
+      R := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+      Verify(0, 'direct-clean');
+      R.Amount := 2;
+      F.Memory.Storage.TrackChangeUpdated(R, Amount);
+      Verify(2, 'direct-amount');
+      R.LabelText := 'changed';
+      F.Memory.Storage.TrackChangeUpdated(R, LabelMask);
+      Verify(3, 'direct-union');
+      F.Memory.Storage.TrackChangeUpdated(R, Amount);
+      Verify(3, 'direct-idempotent');
+    finally F.Memory.Storage.StorageUnlock end;
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Direct union flush');
+    Check(F.SqlCount('ID='+Int64ToUtf8(ID)+' AND Amount=2 AND LabelText=''changed''')=1,
+      'Direct union persisted exact payload');
+  finally F.Free end;
+end;
+procedure TMaskDirectTests.DirectUpdateOne;
+var F: TRetryFixture; ID: TID; Index: PtrInt; R, Resident: TOrmLabMemoryItem;
+    Expected, Actual: TFieldBits;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('original', 1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    ExpectedAmountMask(Expected);
+    R := TOrmLabMemoryItem.Create;
+    try
+      R.IDValue := ID;
+      R.Amount := 3;
+      R.LabelText := 'must-not-copy';
+      Check(F.Memory.Storage.UpdateOne(R, Expected, ''), 'Direct UpdateOne');
+      F.Memory.Storage.StorageLock(False);
+      try
+        Index := F.Memory.Storage.IDToIndex(ID);
+        RequireMemory(Index >= 0, 'Resident exists');
+        Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+        Actual := Resident.TrackedFields;
+        ReportMask('updateone-resident', Actual);
+        Check(SysUtils.CompareMem(@Actual, @Expected, SizeOf(Actual)), 'UpdateOne exact dirty mask');
+        Check(Resident.Amount=3, 'UpdateOne resident amount');
+        Check(Resident.LabelText='original', 'UpdateOne preserves unselected field');
+      finally F.Memory.Storage.StorageUnlock end;
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'UpdateOne flush');
+      Check(F.SqlCount('ID='+Int64ToUtf8(ID)+' AND Amount=3 AND LabelText=''original''')=1,
+        'UpdateOne exact SQL payload');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TMaskDirectSuite.Reproduction;
+begin AddCase(TMaskDirectTests) end;
+
 procedure TMaskDiagnosticTests.ParseAndIntersect;
 var R: TOrmLabMemoryItem; Bits, Ref, Intersected: TFieldBits; I: Integer;
 begin
@@ -1636,6 +1719,8 @@ begin
       end;
     end;
   end
+  else if (ParamCount = 1) and (ParamStr(1) = 'mask-direct') then
+    RunNativeSuite(TMaskDirectSuite, 'Lab 53E - direct dirty union and UpdateOne')
   else if (ParamCount = 1) and (ParamStr(1) = 'mask-diagnostic') then
     RunNativeSuite(TMaskDiagnosticSuite, 'Lab 53E - dirty mask diagnostics')
   else if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
