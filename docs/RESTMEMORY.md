@@ -109,3 +109,7 @@ R5 formal PASS verified; see the linked evidence. Run `bash scripts/qualify-rest
 ## R6A verified; R6B candidate
 
 R6A verified: 29 assertions, three expected failures, zero leaks. R6B NOT RUN. [R6B](evidence/2026-12-12-restmemory-01g-r6b.md): `bash scripts/characterize-restmemory-patch-c-transactions.sh /path/to/qualified/restmemory-r5-worktrees`.
+
+## R6B verified; R6C candidate
+
+R6B verified: 32/32, zero leaks. R6C NOT RUN. [R6C](evidence/2026-12-12-restmemory-01g-r6c.md): `bash scripts/characterize-restmemory-patch-c-tracking.sh /path/to/qualified/restmemory-r5-worktrees`.

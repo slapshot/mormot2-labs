@@ -44,6 +44,8 @@ type
   public
     Reject, LoseReply: Boolean;
     RejectCalls, RejectedOperations, BatchCalls, LostReplies: Integer;
+    LastStatus: Integer;
+    LastResults: TIDDynArray;
   end;
   TRejectDeleteServer = class(TRestServer)
   public
@@ -80,6 +82,14 @@ type
     procedure StrictChunkedTransaction;
   end;
   TPartialBatchSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  TTrackingPartialTests = class(TSynTestCase)
+  published
+    procedure RealSqlRejection;
+  end;
+  TTrackingPartialSuite = class(TSynTests)
   published
     procedure Reproduction;
   end;
@@ -365,6 +375,8 @@ function TRejectDeleteOrm.EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
   var Results: TIDDynArray; ExpectedResultsCount: integer): integer;
 begin
   Inc(BatchCalls);
+  LastResults := nil;
+  LastStatus := -1;
   if Reject then
   begin
     Inc(RejectCalls);
@@ -382,6 +394,8 @@ begin
       Result := 503; // injected lost acknowledgement AFTER successful execution
     end;
   end;
+  LastStatus := Result;
+  LastResults := Copy(Results);
 end;
 constructor TRejectDeleteServer.Create(aModel: TOrmModel;
   aHandleUserAuthentication: boolean);
@@ -541,6 +555,64 @@ procedure TPartialBatchTests.StrictChunkedTransaction;
 begin Probe(True, 1) end;
 procedure TPartialBatchSuite.Reproduction;
 begin AddCase(TPartialBatchTests) end;
+procedure TTrackingPartialTests.RealSqlRejection;
+var F: TRetryFixture; A,B: TID; R: TOrmLabMemoryItem;
+    OldA, OldB, NewA: RawUtf8; BeforeCalls,I: Integer;
+    Ok, RowResults: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('kept', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.SqlCount = 2, 'Seed SQL count');
+    OldA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''kept'' AND Amount=10';
+    OldB := 'ID=' + Int64ToUtf8(B) + ' AND LabelText=''removed'' AND Amount=20';
+    NewA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''kept'' AND Amount=99';
+    F.Orm.DB.Execute('CREATE TRIGGER LabRejectUpdate BEFORE UPDATE ON LabMemoryItem ' +
+      'WHEN NEW.Amount=99 BEGIN SELECT RAISE(ABORT, ''lab reject update''); END');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source retrieve');
+      R.Amount := 99;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+    finally R.Free end;
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Source delete');
+    BeforeCalls := F.Orm.BatchCalls;
+    // The real tracking path chooses its own options and encoding.
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    WriteLn('TRACK_PARTIAL success=', Ord(Ok), ' status=', F.Orm.LastStatus,
+      ' results=', Length(F.Orm.LastResults), ' rows=', F.SqlCount,
+      ' kept_old=', F.SqlCount(OldA), ' deleted_present=', F.SqlCount(OldB));
+    for I := 0 to High(F.Orm.LastResults) do
+      WriteLn('TRACK_PARTIAL_RESULT index=', I, ' value=', F.Orm.LastResults[I]);
+    Flush(Output);
+    Check(not Ok, 'Rejected update must not be reported as flush success');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'One batch submitted');
+    Check(F.Orm.LastStatus = 200, 'Characterize current batch transport status');
+    RowResults := Length(F.Orm.LastResults) = 2;
+    if RowResults then
+      RowResults := (F.Orm.LastResults[0] = 200) and (F.Orm.LastResults[1] <> 200);
+    Check(RowResults, 'Destination exposes individual operation results');
+    Check(F.SqlCount(OldA) = 1, 'Original payload preserved');
+    Check(F.SqlCount(OldB) = 0, 'Delete applied');
+    Check(F.SqlCount = 1, 'Exact SQL row count after partial batch');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left active');
+    F.Orm.DB.Execute('DROP TRIGGER LabRejectUpdate');
+    BeforeCalls := F.Orm.BatchCalls;
+    // Do not mutate memory again: only retry retained work.
+    Ok := F.Memory.Storage.TrackChangesAndFlush;
+    WriteLn('TRACK_PARTIAL_RETRY success=', Ord(Ok), ' retry_calls=',
+      F.Orm.BatchCalls - BeforeCalls, ' updated=', F.SqlCount(NewA));
+    Flush(Output);
+    Check(Ok, 'Retry returns success');
+    Check(F.Orm.BatchCalls > BeforeCalls, 'Retry submits pending update');
+    Check(F.SqlCount(NewA) = 1, 'Exact updated payload persisted');
+    Check((F.SqlCount = 1) and (F.SqlCount(OldB) = 0), 'No residual deleted row');
+  finally F.Free end;
+end;
+procedure TTrackingPartialSuite.Reproduction;
+begin AddCase(TTrackingPartialTests) end;
 procedure TLostReplyTests.AppliedButReplyLost;
 var F: TRetryFixture; ID: TID; Q: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
 begin
@@ -787,6 +859,8 @@ begin
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
   else if (ParamCount = 1) and (ParamStr(1) = 'retry-mixed') then
     RunNativeSuite(TRetryMixedSuite, 'Lab 53E - rejected mixed batch retry')
+  else if (ParamCount = 1) and (ParamStr(1) = 'tracking-partial') then
+    RunNativeSuite(TTrackingPartialSuite, 'Lab 53E - real tracking partial failure')
   else if (ParamCount = 1) and (ParamStr(1) = 'partial-batch') then
     RunNativeSuite(TPartialBatchSuite, 'Lab 53E - batch partial failure contract')
   else if (ParamCount = 1) and (ParamStr(1) = 'reply-lost') then
