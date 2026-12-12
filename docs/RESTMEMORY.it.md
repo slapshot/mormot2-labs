@@ -61,3 +61,5 @@ Controprova R4B a otto worker verificata: 30/30 suite, 998/998 asserzioni, wall 
 ## R5 — Evidenza runtime iniziale
 
 [RESTMEMORY-01G-R5](evidence/2026-12-12-restmemory-01g-r5.it.md): matrice nativa interamente confermata, 132 asserzioni, zero leak. Gate exit 1 per interleaving del log source ID; correzione buffering candidata, rilancio necessario.
+
+R5 PASS formale verificato; vedere le evidenze collegate. Eseguire `bash scripts/qualify-restmemory-patch-b-regression.sh /percorso/worktree-restmemory-r5-completato` per la regressione mirata di 15 suite per variante (otto worker predefiniti). Da eseguire.
