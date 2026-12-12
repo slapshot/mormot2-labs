@@ -50,6 +50,10 @@ type
     // removed only after joining it.
     EnteredSend, ReleaseSend: TEvent;
     BarrierTimedOut: Boolean;
+    RejectCapture, RaiseCapture: Boolean;
+    CaptureRejectCalls: Integer;
+    function RecordCanBeUpdated(Table: TOrmClass; ID: TID;
+      Action: TOrmEvent; ErrorMsg: PRawUtf8 = nil): boolean; override;
   end;
   TRejectDeleteServer = class(TRestServer)
   public
@@ -126,6 +130,17 @@ type
     procedure RepeatedRejectedReplay;
   end;
   TC1ConcurrentSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  TC1CaptureTests = class(TSynTestCase)
+  private
+    procedure Probe(RaiseError: Boolean);
+  published
+    procedure RejectedEnqueue;
+    procedure ExceptionDuringEnqueue;
+  end;
+  TC1CaptureSuite = class(TSynTests)
   published
     procedure Reproduction;
   end;
@@ -418,6 +433,19 @@ begin
 end;
 procedure TEmptyDeletionSuite.Reproduction;
 begin AddCase(TEmptyDeletionTests) end;
+function TRejectDeleteOrm.RecordCanBeUpdated(Table: TOrmClass; ID: TID;
+  Action: TOrmEvent; ErrorMsg: PRawUtf8): boolean;
+begin
+  if RejectCapture and (Action = oeUpdate) then
+  begin
+    Inc(CaptureRejectCalls);
+    if RaiseCapture then
+      raise Exception.Create('lab injected capture exception');
+    Result := False;
+  end
+  else
+    Result := inherited RecordCanBeUpdated(Table, ID, Action, ErrorMsg);
+end;
 function TRejectDeleteOrm.EngineBatchSend(Table: TOrmClass; var Data: RawUtf8;
   var Results: TIDDynArray; ExpectedResultsCount: integer): integer;
 begin
@@ -905,6 +933,71 @@ end;
 procedure TC1ConcurrentSuite.Reproduction;
 begin AddCase(TC1ConcurrentTests) end;
 
+procedure TC1CaptureTests.Probe(RaiseError: Boolean);
+var F: TRetryFixture; A,B,C: TID; R: TOrmLabMemoryItem;
+    QA,QB,QC,Data: RawUtf8; Gen: Int64; BeforeCalls: Integer;
+    Ok, Raised: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('existing', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.SqlCount = 2, 'Seed SQL count');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(A, R), 'Source retrieve');
+      R.Amount := 11;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+    finally R.Free end;
+    C := F.Memory.Add('added', 30);
+    RequireMemory((A <> B) and (A <> C) and (B <> C), 'Distinct IDs');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, B), 'Source delete');
+    QA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''existing'' AND Amount=';
+    QB := 'ID=' + Int64ToUtf8(B) + ' AND LabelText=''removed'' AND Amount=20';
+    QC := 'ID=' + Int64ToUtf8(C) + ' AND LabelText=''added'' AND Amount=30';
+    // Capture visits deletes, adds, then updates. Fail at the last phase.
+    F.Orm.RaiseCapture := RaiseError;
+    F.Orm.RejectCapture := True;
+    BeforeCalls := F.Orm.BatchCalls;
+    Raised := False;
+    Ok := False;
+    try
+      Ok := F.Memory.Storage.TrackChangesAndFlush;
+    except
+      on E: Exception do Raised := True;
+    end;
+    Check(not Raised, 'Capture failure must not escape');
+    Check(not Ok, 'Capture failure returns False');
+    Check(F.Orm.CaptureRejectCalls = 1, 'Injected update authorization reached');
+    Check(F.Orm.BatchCalls = BeforeCalls, 'Nothing submitted');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen),
+      'No incomplete serialized batch published');
+    Check(F.SqlCount(QA + '10') = 1, 'Original A');
+    Check(F.SqlCount(QB) = 1, 'Original B');
+    Check(F.SqlCount(QC) = 0, 'No C');
+    Check(F.SqlCount = 2, 'Exact original cardinality');
+    F.Orm.RejectCapture := False;
+    // No new source mutations or explicit resolution: capture never sent.
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Complete recapture succeeds');
+    Check(F.Orm.BatchCalls = BeforeCalls + 1, 'Exactly one later submission');
+    Check(Length(F.Orm.LastResults) = 3, 'All three operations retained');
+    Check(F.SqlCount(QA + '11') = 1, 'Retained update persisted');
+    Check(F.SqlCount('ID=' + Int64ToUtf8(B)) = 0, 'Retained delete persisted');
+    Check(F.SqlCount(QC) = 1, 'Retained add persisted');
+    Check(F.SqlCount = 2, 'Exact final cardinality');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data, Gen), 'No unresolved batch');
+    WriteLn('C1_CAPTURE exception=', Ord(RaiseError), ' target_rows=', F.SqlCount);
+    Flush(Output);
+  finally F.Free end;
+end;
+procedure TC1CaptureTests.RejectedEnqueue;
+begin Probe(False) end;
+procedure TC1CaptureTests.ExceptionDuringEnqueue;
+begin Probe(True) end;
+procedure TC1CaptureSuite.Reproduction;
+begin AddCase(TC1CaptureTests) end;
+
 procedure TC1ResolutionTests.VerifiedNonApplication;
 var F: TRetryFixture; ID: TID; R: TOrmLabMemoryItem; Data, Saved: RawUtf8;
     Gen, Gen2: Int64; BeforeCalls: Integer;
@@ -1250,6 +1343,8 @@ begin
   {$ifdef LAB_RESTMEMORY_C1}
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-concurrent') then
     RunNativeSuite(TC1ConcurrentSuite, 'Lab 53E - concurrent tracking and repeated rejection')
+  else if (ParamCount = 1) and (ParamStr(1) = 'c1-capture') then
+    RunNativeSuite(TC1CaptureSuite, 'Lab 53E - incomplete batch capture')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-resolve') then
     RunNativeSuite(TC1ResolutionSuite, 'Lab 53E - explicit verified resolution')
   {$endif}

@@ -1,0 +1,5 @@
+# R7C — incomplete capture qualification (NOT RUN)
+
+Reuse exact R7A/R7B ABC1 and AB revisions. No framework change. Native test subclass overrides RecordCanBeUpdated only for oeUpdate: return False or raise an injected exception, before SQL. The existing tracking capture builds deletes, adds, then updates, so the final UPDATE rejection occurs after earlier operations have been enqueued. The oracle checks no actual batch submission, no partial snapshot published, exact original SQL state. Remove the fault without changing the source; recapture must send all three operations, with exact final SQL payload/IDs. Two cases, 17 assertions each. Prior R7B probes retained: 123 + 34 = 157 predicted assertions in five executions; one build.
+
+This qualifies a controlled enqueue failure, not arbitrary allocation failures, all possible callbacks or reentrant mutation during capture. Existing destination authorization/cache helpers are still invoked under source lock; no claim of general deadlock freedom. No performance or durability claim. Pending runtime.

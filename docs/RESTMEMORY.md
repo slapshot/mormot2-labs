@@ -121,3 +121,7 @@ R6C verified: 62 assertions, six expected failures, zero leaks. R7A NOT RUN. [R7
 ## R7A verified; R7B candidate
 
 R7A verified: 253 assertions, 17 expected outcomes, zero leaks. R7B NOT RUN. [R7B](evidence/2026-12-12-restmemory-01g-r7b.md): `bash scripts/qualify-restmemory-patch-c1-concurrency.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+## R7B verified; R7C candidate
+
+R7B verified: 123/123 assertions, four executions, zero leaks. R7C NOT RUN. [R7C](evidence/2026-12-12-restmemory-01g-r7c.md): `bash scripts/qualify-restmemory-patch-c1-capture.sh /path/to/qualified/restmemory-c1-worktrees`.
