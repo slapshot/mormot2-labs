@@ -39,3 +39,22 @@ Per Synopse, mantenere indipendenti le riproduzioni A, B e D. R7E confronta i ca
 **Gate completo NON ESEGUITO.** Il preflight di 0,384 s ha verificato Labs `01584317ba1a21e6f808b25120599ac186b039fb`, le revisioni candidate e il toolchain sopra indicati. Un controllo separato ha creato entrambi i worktree Labs detached e puliti al commit indicato. I conteggi previsti sono stati riscontrati con i log R5B e R7D5 conservati. Il parser ha respinto riepiloghi mancanti, duplicati e incoerenti usando il testo dei log conservati. Tempi di compilazione e runtime, asserzioni eseguite e risultati HeapTrc restano da misurare.
 
 Archivio privato di preflight `RESTMEMORY-01G-R7E-20261212-140937-bcxsqesp.tar.xz`, SHA256 verificato `56a5959858592d94e197da62102bd439472b584023a0837503af3b6549615322`, exit gate 2. L’elenco dei processi della sandbox non consente di verificare lo stato dell’altra sessione sulla workstation. Conferma della disponibilità della workstation in attesa.
+
+## Esecuzione — 12 dicembre 2026, 14:27 +01:00 — PASS formale
+
+Archivio finale `RESTMEMORY-01G-R7E-20261212-142702-xkefnsf7.tar.xz`, SHA256 ricalcolato e coincidente `a28d723742087944444ecf8b8a537bb534359ff82beda8b3162a6128bc440932`. Exit gate 0. Entrambi i driver build exit 0; 30/30 compilazioni, 40/40 esecuzioni native, 1370/1370 asserzioni. Verificati i 40 riepiloghi nativi e i 40 report HeapTrc, tutti senza blocchi non liberati. Ordinari ABD e ABC1D 499 ciascuno, probe D 113 ciascuno, C1 146 solo ABC1D. Otto worker indipendenti, runtime seriale, debug O1/g/gl/gh RTL. Compilazione 24,409 + 24,999 = 49,408 s; runtime 2,240 + 2,606 = 4,846 s; totale prima dell'archiviazione 55,331 s. Dodici esecuzioni Lab 53E verificano esplicitamente il source ID SQLite; 28 si basano sul preflight. Sei esecuzioni con riepilogo TSynTests storico non hanno un campo cases_failed indipendente. I blob Git degli orchestratori in ca4125c coincidono con i sorgenti archiviati; il commit successivo non è quello eseguito. Hash e pin esatti nella [versione inglese](2026-12-12-restmemory-01g-r7e.md).
+
+### Storico tentativi
+
+Verificati tutti e sei gli SHA256 rispetto ai file di controllo. Nomi archivi con prefisso RESTMEMORY-01G-R7E-20261212- e suffisso .tar.xz. Log grezzi privati.
+
+| Archive suffix | Exit | SHA256 | Esito |
+|---|---:|---|---|
+| 140937-bcxsqesp | 2 | `56a5959858592d94e197da62102bd439472b584023a0837503af3b6549615322` | Solo preflight |
+| 141552-bq_jcjdc | 1 | `e5d4f0ad5b32cb17d8d79775d8becd8e4efce30dd8760d8894ce6fee6395b1e3` | Provenienza build incompleta; name shadowing Python |
+| 141913-984czdam | 1 | `63ac317506fcae0b5dfd9bcedde9a70a3f21a68ed579dc6e5a7b409e8552e1f2` | Controllo processi interrotto dopo build; identità PID non accertata |
+| 142147-292zmi40 | 1 | `581271b111bda786e148afadc301c5a6a94223762f0ff9b61f732c8e1b8c6d1c` | 38/40 accettate; riepilogo storico Lab 12 respinto |
+| 142315-jwthxdh3 | 1 | `5c8c452ef323e174922bac9f5445300f65cc63ce3e3ae125b9a1866df0cf33ed` | 38/40 accettate; stesso problema riepilogo storico |
+| 142702-xkefnsf7 | 0 | `a28d723742087944444ecf8b8a537bb534359ff82beda8b3162a6128bc440932` | 40/40 PASS |
+
+Isolamento best-effort; controllo processi ristretto alle invocazioni di script, senza prova che il vecchio PID fosse un falso positivo. Correzioni dell'orchestrazione Python e del riepilogo storico Lab 12, nessuna modifica a framework o test Pascal. Nessuna qualifica produttiva, durabilità su disco o SLA. Prossimo passo: segnalazioni indipendenti A/B/D, C1 discussione API separata. Nessun invio upstream senza approvazione.

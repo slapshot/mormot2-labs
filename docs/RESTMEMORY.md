@@ -157,3 +157,7 @@ R7D5 first attempt: exit 1 due to two short upstream suites after bad masks; can
 ## R7D5 R1 and R7D6 verified
 
 [R7D5](evidence/2026-12-12-restmemory-01g-r7d5.md) formal PASS, 496/496 candidate assertions, 17/17 candidate executions, 17 HeapTrc zero unfreed blocks. [R7D6](evidence/2026-12-12-restmemory-01g-r7d6.md) 36/36 workloads, 30 measured runs, PASS. See [current progress](../PROGRESS.md) for exact revisions and next R7E task (not implemented/run).
+
+## R7E verified
+
+[R7E](evidence/2026-12-12-restmemory-01g-r7e.md): 30/30 builds, 40/40 native executions, 1370/1370 assertions, 40 HeapTrc reports zero unfreed blocks, exit 0. Previous orchestration failures retained. See [current progress](../PROGRESS.md) for next upstream report preparation.

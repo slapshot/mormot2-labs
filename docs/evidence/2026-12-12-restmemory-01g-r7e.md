@@ -50,3 +50,30 @@ Use the independent A, B and D reproductions in maintainer reports. R7E compares
 **Full gate NOT RUN.** The 0.384 s preflight verified Labs `01584317ba1a21e6f808b25120599ac186b039fb` and the candidate revisions and toolchain described above. A separate setup validation created both clean detached Labs worktrees at that revision. The planned 1,370 assertions were cross-checked against the retained R5B and R7D5 counts. The parser rejected missing, duplicate and inconsistent summaries using retained log text. Build wall time, runtime wall time, native assertions and HeapTrc results are pending.
 
 Private preflight archive `RESTMEMORY-01G-R7E-20261212-140937-bcxsqesp.tar.xz`, independently verified SHA256 `56a5959858592d94e197da62102bd439472b584023a0837503af3b6549615322`, gate exit 2. The sandbox process list cannot verify that the other workstation session is idle. Host idle confirmation is pending.
+
+## Runtime — 2026-12-12 14:27 +01:00 — formal PASS
+
+Final archive `RESTMEMORY-01G-R7E-20261212-142702-xkefnsf7.tar.xz`. SHA256 independently recomputed and matched `a28d723742087944444ecf8b8a537bb534359ff82beda8b3162a6128bc440932`. Gate exit 0. Both build drivers exit 0; 30/30 builds, 40/40 native executions, 1370/1370 assertions. All 40 native summary logs independently checked; all 40 HeapTrc reports show zero unfreed blocks. Ordinary ABD and ABC1D 499 each; D probes 113 each; C1 probes 146 on ABC1D only. Eight independent compile workers, serial runtime, debug O1/g/gl/gh RTL. Build wall: 24.409 + 24.999 = 49.408 s; runtime 2.240 + 2.606 = 4.846 s; total before archive 55.331 s. Twelve Lab 53E executions verify SQLite source ID explicitly; 28 rely on preflight. Six legacy console runs use the TSynTests success summary, without an independent cases_failed marker. Orchestrator Git blobs at ca4125c match the archived sources; this is not an execution of that later commit.
+
+- Labs source: `01584317ba1a21e6f808b25120599ac186b039fb`
+- ABD: `276b2de765ceab2963494304eb76318c7d8dd7a0`; ABC1D: `150a8b5d70bb199751e053aa021cc53fc5fb8c2d`.
+- FPC 3.2.5 SHA256 `1720852b9415e8db1257310527223fd2868e0c3246f2e4756acfb59e19bcc07b`; ppcx64 SHA256 `cc98884fbf4e26649a7c3910112c1b9cb74f2563a365335686500ce1ee143e13`.
+- SQLite dynamic 3.54.1 alt1 SHA256 `99ad85c87b9c2a461a670a1db545ca17b29d9208fe4e2887a5ff6942f2c2e61a`.
+- Source ID: `2026-10-16 14:45:20 555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1`.
+- `qualify-restmemory-r7e.py` SHA256 `a24866e65a61ea2999019172c8f39c373e53728589755cd5ab3802362459a011`.
+- `benchmark-build.py` SHA256 `64ed0cace28378b09f20649dbd2c9231c918c67858ed72be1bdadb142e5998d4`.
+
+### Attempt history
+
+All six archive checksums independently matched their sidecars. Archive names use prefix RESTMEMORY-01G-R7E-20261212- and suffix .tar.xz. Raw evidence stays private.
+
+| Archive suffix | Exit | SHA256 | Outcome |
+|---|---:|---|---|
+| 140937-bcxsqesp | 2 | `56a5959858592d94e197da62102bd439472b584023a0837503af3b6549615322` | Preflight only |
+| 141552-bq_jcjdc | 1 | `e5d4f0ad5b32cb17d8d79775d8becd8e4efce30dd8760d8894ce6fee6395b1e3` | Incomplete build provenance; Python name shadowing |
+| 141913-984czdam | 1 | `63ac317506fcae0b5dfd9bcedde9a70a3f21a68ed579dc6e5a7b409e8552e1f2` | Process guard interrupted after builds; PID identity not established |
+| 142147-292zmi40 | 1 | `581271b111bda786e148afadc301c5a6a94223762f0ff9b61f732c8e1b8c6d1c` | 38/40 accepted; legacy Lab 12 summary rejected |
+| 142315-jwthxdh3 | 1 | `5c8c452ef323e174922bac9f5445300f65cc63ce3e3ae125b9a1866df0cf33ed` | 38/40 accepted; same legacy summary issue |
+| 142702-xkefnsf7 | 0 | `a28d723742087944444ecf8b8a537bb534359ff82beda8b3162a6128bc440932` | 40/40 PASS |
+
+Process isolation is best-effort; the process guard was narrowed to script invocations, not arbitrary arguments, without proving the old PID was a false positive. Lab 12 legacy summary support and build-name shadowing fixes are orchestration changes, not Pascal test or framework changes. No production readiness, disk durability or performance SLA. Next: independent A/B/D upstream reports; C1 remains a separate API discussion. No upstream submission without owner approval.

@@ -1,6 +1,6 @@
 # Stato corrente — RESTMEMORY-01G
 
-Aggiornato 12 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R7D6 PASS · R7E implementato, preflight verificato, gate completo NON ESEGUITO.
+Aggiornato 12 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R7E PASS · prossima preparazione delle segnalazioni upstream.
 
 **Ripartire da questo documento**, leggendo prima [AGENTS.md](AGENTS.md) e la [versione inglese](PROGRESS.md) (contratto operativo completo e pin esatti). [Roadmap](docs/RESTMEMORY.it.md), [Lab 53E](labs/53e-restmemory-tracking/README.it.md), [issue #3](https://github.com/slapshot/mormot2-labs/issues/3). Le evidenze datate sono il registro storico, non duplicarle. Aggiornare entrambi i file PROGRESS dopo ogni gate; non cancellare tentativi falliti.
 
@@ -14,9 +14,9 @@ Aggiornato 12 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` 
 
 ## Ripartenza operativa
 
-- Repo slapshot/mormot2-labs, feature/lab-restmemory-01. Ultimo Labs eseguito `152a4f9c3dc726a5da04e064de21a21fa2542a80`; i commit documentali successivi non sono esecuzioni.
+- Repo slapshot/mormot2-labs, feature/lab-restmemory-01. Sorgenti Labs eseguiti `01584317ba1a21e6f808b25120599ac186b039fb`; hash orchestratori nelle evidenze R7E, codice pubblicato coincidente con gli script archiviati. I commit successivi non sono esecuzioni.
 - Framework originale `d3eb95d0cfcc80f25f6093781800564858f46117`, ABD `276b2de765ceab2963494304eb76318c7d8dd7a0`, ABC1D `150a8b5d70bb199751e053aa021cc53fc5fb8c2d`, D isolata `51b04758ad0a174cd8ddcfe9c2e069d54a25eb6f`. Worktree locali, non pin upstream. FPC 3.2.5, SQLite dinamica 3.54.1 alt1, hash e source ID in [PROGRESS.md](PROGRESS.md). Usare il percorso reale dei worktree R7D4 conservati, senza ipotizzare directory.
-- **R7E.** [Runner](scripts/qualify-restmemory-r7e.py) e [protocollo con esito del preflight](docs/evidence/2026-12-12-restmemory-01g-r7e.it.md). Revisioni ABD/ABC1D e provenienza FPC/SQLite verificate. Attese 499 asserzioni nelle 15 suite per variante, più 113 D per variante e 146 C1 in ABC1D. Verificata separatamente la creazione di due worktree Labs detached e puliti. Compilazione ed esecuzione restano in attesa di conferma della disponibilità della workstation. Quando libera, usare otto worker debug isolati e runtime seriale.
+- **R7E PASS.** [Runner](scripts/qualify-restmemory-r7e.py) e [protocollo ed evidenza finale](docs/evidence/2026-12-12-restmemory-01g-r7e.it.md): 30/30 build, 40/40 esecuzioni, 1370/1370 asserzioni, 40 HeapTrc senza blocchi non liberati, exit 0. Conservati i tentativi precedenti. Prossimo passo: segnalazioni upstream indipendenti.
 - [Bozza forum D in inglese](docs/evidence/2026-12-12-restmemory-patch-d-forum-draft.md), basata sull’evidenza D isolata di R7D5. La verifica del sorgente sul master Synopse ha riscontrato la mancanza della maschera di output. Mantenere A, B e D indipendenti. Pubblicazione e risposte sulle bozze A/B restano da verificare. L’invio richiede autorizzazione esplicita.
 - C1: approfondire unique/copy, callback reentranti, errori di cattura, produttori multipli, riconfigurazione, distruzione, altri engine. Nessuna garanzia exactly-once o crash durability. Poi riprendere roadmap generale RESTMEMORY (group commit, coda bounded, journal/replay, lifecycle daemon, snapshot atomici, soak, integrazione) e aggiornare volume tecnico/editoriale mediante riferimenti.
 - Heartbeat invariato sul pin ufficiale; nessun intervento sul pilot, nessun merge dev/main o cambio dipendenze senza approvazione.

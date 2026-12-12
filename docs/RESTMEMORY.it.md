@@ -127,3 +127,7 @@ R7D5 primo tentativo: exit 1 per due suite upstream interrotte dopo maschere err
 ## R7D5 R1 e R7D6 verificati
 
 [R7D5](evidence/2026-12-12-restmemory-01g-r7d5.it.md) PASS formale, 496/496 candidati, 17/17 esecuzioni, 17 HeapTrc senza blocchi non liberati. [R7D6](evidence/2026-12-12-restmemory-01g-r7d6.it.md) 36/36 workload, 30 misure, PASS. [Stato corrente](../PROGRESS.it.md), prossimo R7E non implementato/eseguito.
+
+## R7E verificato
+
+[R7E](evidence/2026-12-12-restmemory-01g-r7e.it.md): 30/30 compilazioni, 40/40 esecuzioni native, 1370/1370 asserzioni, 40 HeapTrc senza blocchi non liberati, exit 0. Conservati i precedenti errori di orchestrazione. [Stato corrente](../PROGRESS.it.md): preparazione segnalazioni upstream.
