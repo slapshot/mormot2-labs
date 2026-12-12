@@ -141,3 +141,7 @@ R7D1: debug 6/6, release 0/6; incorrect masks before destination parsing. R7D2 N
 ## R7D2 diagnostic result; R7D3 candidate
 
 R7D2: 290/336, all resident tracking cases fail. R7D3 NOT RUN. [R7D3](evidence/2026-12-12-restmemory-01g-r7d3.md): `bash scripts/diagnose-restmemory-mask-union.sh /path/to/qualified/restmemory-c1-worktrees`.
+
+## R7D3 diagnostic result; R7D4 candidate
+
+R7D3: 507/576, both variants rejected, direct tracking 72/72. Found uninitialized local mask in EngineUpdate. R7D4 NOT RUN. [R7D4](evidence/2026-12-12-restmemory-01g-r7d4.md): `bash scripts/qualify-restmemory-engine-mask.sh /path/to/qualified/restmemory-c1-worktrees`.

@@ -7,6 +7,15 @@ uses
   mormot.rest.memserver, mormot.rest.server, mormot.orm.sqlite3, mormot.core.log,
   lab.restmemory.fixture, lab.temp.db, mormot.db.raw.sqlite3.static, mormot.rest.sqlite3;
 type
+  TEngineMaskTests = class(TSynTestCase)
+  published
+    procedure JsonUpdateAndUnion;
+    procedure UntrackedUpdate;
+  end;
+  TEngineMaskSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TMaskDirectTests = class(TSynTestCase)
   published
     procedure DirectDirtyUnion;
@@ -1393,6 +1402,69 @@ begin
   FillChar(Bits, SizeOf(Bits), 0);
   PByte(@Bits)^ := 2;
 end;
+procedure TEngineMaskTests.JsonUpdateAndUnion;
+var F: TRetryFixture; ID: TID; TableIndex: Integer; Index: PtrInt;
+    Resident: TOrmLabMemoryItem; Expected, Actual: TFieldBits;
+  procedure VerifyMask(ByteMask: Byte);
+  begin
+    F.Memory.Storage.StorageLock(False);
+    try
+      Index := F.Memory.Storage.IDToIndex(ID);
+      RequireMemory(Index >= 0, 'Resident exists');
+      Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+      FillChar(Expected, SizeOf(Expected), 0);
+      PByte(@Expected)^ := ByteMask;
+      Actual := Resident.TrackedFields;
+      ReportMask('engine-update', Actual);
+      Check(SysUtils.CompareMem(@Actual, @Expected, SizeOf(Actual)), 'Exact EngineUpdate dirty mask');
+    finally F.Memory.Storage.StorageUnlock end;
+  end;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('original', 1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    TableIndex := F.Memory.Server.Model.GetTableIndexExisting(TOrmLabMemoryItem);
+    VerifyMask(0);
+    Check(F.Memory.Storage.EngineUpdate(TableIndex, ID, '{"Amount":2}'), 'EngineUpdate Amount');
+    VerifyMask(2);
+    Check(F.Memory.Storage.EngineUpdate(TableIndex, ID, '{"LabelText":"changed"}'), 'EngineUpdate LabelText');
+    VerifyMask(3);
+    Check(F.Memory.Storage.EngineUpdate(TableIndex, ID, '{"Amount":3}'), 'EngineUpdate repeated Amount');
+    VerifyMask(3);
+    Check(F.SqlCount('ID='+Int64ToUtf8(ID)+' AND Amount=1 AND LabelText=''original''')=1,
+      'Destination unchanged before flush');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Flush union of JSON changes');
+    Check(F.SqlCount('ID='+Int64ToUtf8(ID)+' AND Amount=3 AND LabelText=''changed''')=1,
+      'Exact accumulated SQL payload');
+    VerifyMask(0);
+    Check(F.SqlCount=1, 'Exact SQL cardinality');
+  finally F.Free end;
+end;
+procedure TEngineMaskTests.UntrackedUpdate;
+var F: TRetryFixture; ID: TID; R: TOrmLabMemoryItem; TableIndex: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('original', 1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    F.Memory.Storage.TrackChanges(nil, nil);
+    TableIndex := F.Memory.Server.Model.GetTableIndexExisting(TOrmLabMemoryItem);
+    Check(F.Memory.Storage.EngineUpdate(TableIndex, ID, '{"Amount":7}'), 'Untracked EngineUpdate');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(ID, R), 'Source retrieve');
+      Check(R.Amount=7, 'Untracked source updated');
+      Check(R.LabelText='original', 'Unselected source field preserved');
+    finally R.Free end;
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Disabled tracking flush');
+    Check(F.SqlCount('ID='+Int64ToUtf8(ID)+' AND Amount=1 AND LabelText=''original''')=1,
+      'Disabled tracking leaves destination unchanged');
+  finally F.Free end;
+end;
+procedure TEngineMaskSuite.Reproduction;
+begin AddCase(TEngineMaskTests) end;
+
 procedure TMaskDirectTests.DirectDirtyUnion;
 var F: TRetryFixture; ID: TID; Index: PtrInt; R: TOrmLabMemoryItem;
     Amount, LabelMask, Expected, Actual: TFieldBits;
@@ -1719,6 +1791,8 @@ begin
       end;
     end;
   end
+  else if (ParamCount = 1) and (ParamStr(1) = 'engine-mask') then
+    RunNativeSuite(TEngineMaskSuite, 'Lab 53E - EngineUpdate JSON dirty mask')
   else if (ParamCount = 1) and (ParamStr(1) = 'mask-direct') then
     RunNativeSuite(TMaskDirectSuite, 'Lab 53E - direct dirty union and UpdateOne')
   else if (ParamCount = 1) and (ParamStr(1) = 'mask-diagnostic') then
