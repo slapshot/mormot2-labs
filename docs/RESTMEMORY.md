@@ -97,3 +97,7 @@ R5 formal PASS verified; see the linked evidence. Run `bash scripts/qualify-rest
 ## R5B — Verified extended regression; R5C candidate
 
 [RESTMEMORY-01G-R5B](evidence/2026-12-12-restmemory-01g-r5b.md): 30/30 suites, 998 assertions, zero leaks, 50 s parallel compilation. R5C: `bash scripts/qualify-restmemory-patch-b-logger.sh /path/to/qualified/restmemory-r5-worktrees` (new targeted fault probe; NOT RUN).
+
+## R5C — Verified fault injection
+
+[RESTMEMORY-01G-R5C](evidence/2026-12-12-restmemory-01g-r5c.md): exit 0, 34 assertions, four expected outcomes, zero leaks. Patch B returns False without exception on injected pre-SQL batch failure; retry remains open.

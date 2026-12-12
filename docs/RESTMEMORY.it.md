@@ -67,3 +67,7 @@ R5 PASS formale verificato; vedere le evidenze collegate. Eseguire `bash scripts
 ## R5B — Regressione estesa verificata; candidato R5C
 
 [RESTMEMORY-01G-R5B](evidence/2026-12-12-restmemory-01g-r5b.it.md): 30/30 suite, 998 asserzioni, zero leak, 50 s build parallele. R5C: `bash scripts/qualify-restmemory-patch-b-logger.sh /percorso/worktree-restmemory-r5-qualificati` (nuovo probe mirato di errore; NON ESEGUITO).
+
+## R5C — Fault injection verificata
+
+[RESTMEMORY-01G-R5C](evidence/2026-12-12-restmemory-01g-r5c.it.md): exit 0, 34 asserzioni, quattro esiti attesi, zero leak. Patch B restituisce False senza eccezioni su errore batch iniettato prima di SQL; retry ancora aperto.
