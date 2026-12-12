@@ -61,12 +61,25 @@ type
     function SqlCount(const Predicate: RawUtf8 = ''): Int64;
     property Memory: TMemoryFixture read FMemory;
     property Orm: TRejectDeleteOrm read FOrm;
+    property Target: TRejectDeleteServer read FTarget;
   end;
   TRetryMixedTests = class(TSynTestCase)
   published
     procedure RejectedMixedBatch;
   end;
   TRetryMixedSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+  TPartialBatchTests = class(TSynTestCase)
+  private
+    procedure Probe(Strict: Boolean; RowsPerTransaction: Cardinal);
+  published
+    procedure DefaultBatch;
+    procedure StrictSingleTransaction;
+    procedure StrictChunkedTransaction;
+  end;
+  TPartialBatchSuite = class(TSynTests)
   published
     procedure Reproduction;
   end;
@@ -453,6 +466,81 @@ begin
     Flush(Output);
   finally F.Free end;
 end;
+procedure TPartialBatchTests.Probe(Strict: Boolean; RowsPerTransaction: Cardinal);
+var F: TRetryFixture; A,B: TID; R: TOrmLabMemoryItem; Batch: TRestBatch;
+    Options: TRestBatchOptions; Results: TIDDynArray;
+    Status,I: Integer; ExpectDeleted, RowsReported: Boolean;
+    OldA, OldB, NewA: RawUtf8;
+begin
+  F := TRetryFixture.Create;
+  try
+    A := F.Memory.Add('kept', 10);
+    B := F.Memory.Add('removed', 20);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    RequireMemory(F.SqlCount = 2, 'Seed SQL count');
+    // Reject only the proposed update, not the preceding delete.
+    F.Orm.DB.Execute('CREATE TRIGGER LabRejectUpdate BEFORE UPDATE ON LabMemoryItem ' +
+      'WHEN NEW.Amount=99 BEGIN SELECT RAISE(ABORT, ''lab reject update''); END');
+    OldA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''kept'' AND Amount=10';
+    OldB := 'ID=' + Int64ToUtf8(B) + ' AND LabelText=''removed'' AND Amount=20';
+    NewA := 'ID=' + Int64ToUtf8(A) + ' AND LabelText=''kept'' AND Amount=99';
+    // Explicit JSON PUT encoding isolates the MainEngineUpdate path.
+    // The optimized encoding used by tracking will be a separate probe.
+    Options := [boExtendedJson, boNoModelEncoding];
+    if Strict then Include(Options, boRollbackOnError);
+    ExpectDeleted := (not Strict) or (RowsPerTransaction = 1);
+    R := TOrmLabMemoryItem.Create;
+    try
+      R.IDValue := A;
+      R.LabelText := 'kept';
+      R.Amount := 99;
+      Batch := TRestBatch.Create(F.Target.Orm, TOrmLabMemoryItem,
+        RowsPerTransaction, Options);
+      try
+        Batch.Delete(B);
+        Batch.Update(R, ALL_FIELDS, True);
+        RequireMemory(Batch.Count = 2, 'Exactly two operations enqueued');
+        Results := nil;
+        Status := F.Target.Orm.BatchSend(Batch, Results);
+        WriteLn('PARTIAL_BATCH strict=', Ord(Strict), ' chunk=', RowsPerTransaction,
+          ' status=', Status, ' results=', Length(Results),
+          ' rows=', F.SqlCount, ' kept_old=', F.SqlCount(OldA),
+          ' deleted_present=', F.SqlCount(OldB));
+        for I := 0 to High(Results) do
+          WriteLn('PARTIAL_RESULT index=', I, ' value=', Results[I]);
+        Flush(Output);
+        if Strict then
+        begin
+          Check(Status <> 200, 'Strict mode reports error');
+          Check(Length(Results) = 0, 'No returned row results after exception');
+        end
+        else
+        begin
+          Check(Status = 200, 'Default mode reports communication success');
+          RowsReported := Length(Results) = 2;
+          if RowsReported then
+            RowsReported := (Results[0] = 200) and (Results[1] <> 200);
+          Check(RowsReported, 'Default exposes successful delete and rejected update');
+        end;
+        Check(F.SqlCount = 2 - Ord(ExpectDeleted), 'Exact SQL row count');
+        Check(F.SqlCount(OldA) = 1, 'Rejected update preserves original payload');
+        Check(F.SqlCount(OldB) = 1 - Ord(ExpectDeleted), 'Expected deletion outcome');
+        Check(not F.Orm.DB.TransactionActive, 'No transaction left active');
+      finally Batch.Free end;
+      F.Orm.DB.Execute('DROP TRIGGER LabRejectUpdate');
+      RequireMemory(F.Target.Orm.Update(R), 'Positive update control');
+      Check(F.SqlCount(NewA) = 1, 'Exact positive-control payload');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TPartialBatchTests.DefaultBatch;
+begin Probe(False, 10000) end;
+procedure TPartialBatchTests.StrictSingleTransaction;
+begin Probe(True, 10000) end;
+procedure TPartialBatchTests.StrictChunkedTransaction;
+begin Probe(True, 1) end;
+procedure TPartialBatchSuite.Reproduction;
+begin AddCase(TPartialBatchTests) end;
 procedure TLostReplyTests.AppliedButReplyLost;
 var F: TRetryFixture; ID: TID; Q: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
 begin
@@ -699,6 +787,8 @@ begin
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
   else if (ParamCount = 1) and (ParamStr(1) = 'retry-mixed') then
     RunNativeSuite(TRetryMixedSuite, 'Lab 53E - rejected mixed batch retry')
+  else if (ParamCount = 1) and (ParamStr(1) = 'partial-batch') then
+    RunNativeSuite(TPartialBatchSuite, 'Lab 53E - batch partial failure contract')
   else if (ParamCount = 1) and (ParamStr(1) = 'reply-lost') then
     RunNativeSuite(TLostReplySuite, 'Lab 53E - applied batch lost acknowledgement')
   else if (ParamCount = 1) and (ParamStr(1) = 'delete-logger') then

@@ -75,3 +75,7 @@ R5 PASS formale verificato; vedere le evidenze collegate. Eseguire `bash scripts
 ## R6A — Contratto retry, candidato
 
 [RESTMEMORY-01G-R6A](evidence/2026-12-12-restmemory-01g-r6a.it.md): NON ESEGUITO; `bash scripts/characterize-restmemory-patch-c.sh /path/to/qualified/restmemory-r5-worktrees`.
+
+## R6A verified; R6B candidate
+
+R6A verificato: 29 asserzioni, tre fallimenti attesi, zero leak. R6B non eseguito. [R6B](evidence/2026-12-12-restmemory-01g-r6b.it.md): `bash scripts/characterize-restmemory-patch-c-transactions.sh /path/to/qualified/restmemory-r5-worktrees`.
