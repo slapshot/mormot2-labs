@@ -12,5 +12,10 @@ H3 stateful replication: inspect upstream TestMasterSlaveRecordVersion, RecordVe
 H4 distributed analytics: per-node journal from SCALE-01, stable node/event IDs, central pull or push batch with durable ack, unique event constraint and idempotent retry; test duplicate delivery, aggregator restart, network outage, local journal replay and bounded capacity. If too costly use small functional proof only; no custom broker. Local process crash guarantees do not cover permanent disk/VM loss.
 H5 load/failure qualification: run benchmark protocol; kill one test process under load, measure failover, readiness removal and recovery; partition test via controlled connection interruption only; no real Proxmox HA/fencing or storage changes without operator authorization. Document Proxmox HA as separate optional infrastructure test: prerequisites quorum, fencing, storage, capacity; RTO measured; RPO depends on storage. No active-active writers or multi-region in initial scope.
 
+
+## Infrastructure sequencing override
+
+Follow [SCALE-INFRASTRUCTURE](../../docs/research/SCALE-INFRASTRUCTURE.md): local processes first, single-site VMs next, inter-site/WAN and Proxmox HA only as final optional separate campaigns. No HA cluster assumed or required. If H2 hosts are unavailable continue local H3–H5 experiments and mark H2 BLOCKED, never PASS. HAProxy must remain isolated from system services.
+
 ## Deliverables
 HAProxy template, synthetic inventory example, one runner with local and explicit remote modes, native tests for replication logic/ownership, external wire/process reconciliation, bilingual documentation/ledger/evidence. Reuse SCALE-01 runtime and build; no product modifications. Target: demonstrate distribution across nodes with correct results and quantified capacity; report failed or blocked native replication honestly.
