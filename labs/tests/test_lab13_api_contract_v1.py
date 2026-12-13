@@ -13,17 +13,16 @@ import re
 import signal
 import socket
 import subprocess
-import tempfile
 import time
 import unittest
 from contextlib import contextmanager
-from pathlib import Path
 
 from external_support import (
     ROOT,
     binary_path,
     heaptrc_environment,
     heaptrc_report_clean,
+    http_oracle_workspace,
     read_heaptrc,
     request,
 )
@@ -42,8 +41,8 @@ def serve(transport=None, workers=2, option=None):
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
-    with tempfile.TemporaryDirectory(prefix="mormot-lab13-http-") as folder:
-        heap = Path(folder) / "heaptrc.log"
+    with http_oracle_workspace("mormot-lab13-http-") as folder:
+        heap = folder / "heaptrc.log"
         command = [str(BIN), str(port)] + ([] if transport is None else [transport, str(workers)])
         if option is not None:
             command.append(option)
@@ -107,6 +106,7 @@ def serve(transport=None, workers=2, option=None):
                     proc.kill()
                 stdout, stderr = proc.communicate(timeout=5)
             output = stdout + "\n" + stderr
+            (folder / "server.log").write_text(output)
             report = read_heaptrc(heap)
             if proc.returncode != 0:
                 raise AssertionError(

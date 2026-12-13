@@ -1,5 +1,9 @@
 # Roadmap
 
+## Baseline HTTP per lo scaling
+
+HTTP-BASE-01 ha recuperato i Lab 15 e 16 e qualificato il runner loopback condiviso. Le misure costituiscono la baseline per la prossima campagna di scaling. Il registro del laboratorio riporta lo stato del consolidamento Git. [Evidenze](evidence/2026-12-13-http-base-01.it.md) · [Avanzamento](../labs/15-http-benchmark/PROGRESS.md) · [Roadmap scaling](research/SCALE-00.md)
+
 41–43: ricerca/ordinamento, indice ordinato, coda con priorità (sorgenti candidati, NON ESEGUITI).
 
 44: collisioni hash e rehashing; 45: radix tree; 46: Bloom filter; 47: coda concorrente; 48: readers-writers e contesa; 49: skip list e alberi bilanciati; 50: memory pool e località cache; 51: delta compression; 52: archivi e alternative con licenze verificate.

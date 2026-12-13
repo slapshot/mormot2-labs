@@ -20,8 +20,8 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [12-sqlite-persistence](12-sqlite-persistence/README.md) | Native suite |
 | [13-api-contract-v1](13-api-contract-v1/README.md) | Native suite |
 | [14-multiclient](14-multiclient/README.md) | External integration |
-| [15-http-benchmark](15-http-benchmark/README.md) | Benchmark port pending |
-| [16-http-options](16-http-options/README.md) | Benchmark port pending |
+| [15-http-benchmark](15-http-benchmark/README.md) | Qualified loopback transport, worker and allocator comparison |
+| [16-http-options](16-http-options/README.md) | Qualified isolated async option comparison |
 | [17-http-streaming](17-http-streaming/README.md) | External integration |
 | [18-parallel-compute](18-parallel-compute/README.md) | Native suite |
 | [19-bounded-jobs](19-bounded-jobs/README.md) | Native suite |

@@ -12,14 +12,12 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
-from pathlib import Path
 
 from test_lab13_api_contract_v1 import serve
 from external_support import (
     ROOT, binary_path, heaptrc_environment, heaptrc_report_clean, read_heaptrc,
-    request,
+    http_oracle_workspace, request,
 )
 from source_support import uses_of
 
@@ -65,14 +63,15 @@ def run_client(language: str, port: int, mode: str, asset: str | None = None):
         argv = [*node_command(), str(BASE / "client.mts"), *args]
     else:
         raise ValueError(language)
-    with tempfile.TemporaryDirectory(prefix="mormot-lab14-heap-") as folder:
-        heap = Path(folder) / "heaptrc.log"
+    with http_oracle_workspace(f"mormot-lab14-{language.lower()}-") as folder:
+        heap = folder / "heaptrc.log"
         kwargs = {"env": heaptrc_environment(heap)} if language == "PASCAL" else {}
         p = subprocess.run(
             argv, cwd=ROOT, stdin=subprocess.DEVNULL, capture_output=True,
             text=True, timeout=12, check=False, **kwargs,
         )
         out = p.stdout.strip()
+        (folder / "client.log").write_text(p.stdout + "\n" + p.stderr)
         if language == "PASCAL":
             report = read_heaptrc(heap)
             if not heaptrc_report_clean(report):

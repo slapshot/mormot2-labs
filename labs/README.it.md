@@ -20,8 +20,8 @@ Vedi la [qualifica riferita alla revisione](../docs/evidence/2026-12-06-standalo
 | [12-sqlite-persistence](12-sqlite-persistence/README.it.md) | Suite nativa |
 | [13-api-contract-v1](13-api-contract-v1/README.it.md) | Suite nativa |
 | [14-multiclient](14-multiclient/README.it.md) | Integrazione esterna |
-| [15-http-benchmark](15-http-benchmark/README.it.md) | Benchmark da adattare |
-| [16-http-options](16-http-options/README.it.md) | Benchmark da adattare |
+| [15-http-benchmark](15-http-benchmark/README.it.md) | Confronto qualificato in loopback di trasporti, worker e allocatori |
+| [16-http-options](16-http-options/README.it.md) | Confronto qualificato delle singole opzioni async |
 | [17-http-streaming](17-http-streaming/README.it.md) | Integrazione esterna |
 | [18-parallel-compute](18-parallel-compute/README.it.md) | Suite nativa |
 | [19-bounded-jobs](19-bounded-jobs/README.it.md) | Suite nativa |

@@ -24,7 +24,14 @@ case "${LAB_BUILD_PROFILE:-debug}" in
     cmd=("$FPC" -B -MDelphi -O2 -Tlinux -Px86_64 -Se10) ;;
   *) echo "Unsupported build profile" >&2; exit 2 ;;
 esac
-[[ "${LAB_MEMORY_MANAGER:-rtl}" == rtl ]] || { echo "Only RTL allocator is supported by this runner" >&2; exit 2; }
+case "${LAB_BUILD_PROFILE:-debug}:${LAB_MEMORY_MANAGER:-rtl}:$lab" in
+  benchmark:fpcx64mm:13-api-contract-v1)
+    out="$ROOT/build/benchmarks/mm/fpcx64mm/$lab"
+    cmd+=(-dFPC_X64MM -Xm) ;;
+  benchmark:rtl:13-api-contract-v1) cmd+=(-Xm) ;;
+  *:rtl:*) ;;
+  *) echo "fpcx64mm is supported only for the Lab 13 Linux x86_64 benchmark build" >&2; exit 2 ;;
+esac
 if [[ "$lab" == 44-mvc-app-headless ]]; then
   # Rebuild the isolated lab without stale compiled units.
   rm -rf -- "$out/units"
@@ -42,6 +49,9 @@ if [[ "$lab" == 44-mvc-app-headless ]]; then
   cmd+=("-Fu$ROOT/labs/mvc-control-room")
 fi
 cmd+=("-Fu$ROOT/labs/$lab" "-Fu$ROOT/labs/support" "-Fl$MORMOT_DIR/static/x86_64-linux" "-FU$out/units" "-FE$out" "-o$out/$lab" "$ROOT/labs/$lab/main.pas")
+printf 'Compiler command:'
+printf ' %q' "${cmd[@]}"
+printf '\n'
 "${cmd[@]}"
 
 if [[ "$lab" == 44-mvc-app-headless ]]; then

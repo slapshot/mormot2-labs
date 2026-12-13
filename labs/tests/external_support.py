@@ -1,12 +1,28 @@
 """External process helpers. No production paths or external network access."""
 import os
 import re
+import tempfile
+from contextlib import contextmanager
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 
 def binary_path(lab):
     return ROOT / "build" / "labs" / lab / lab
+
+
+@contextmanager
+def http_oracle_workspace(prefix):
+    evidence = os.environ.get("LAB_HTTP_ORACLE_EVIDENCE")
+    if evidence:
+        parent = Path(evidence).resolve()
+        if not parent.is_relative_to((ROOT / "build" / "evidence").resolve()):
+            raise ValueError("LAB_HTTP_ORACLE_EVIDENCE must be within build/evidence")
+        parent.mkdir(parents=True, exist_ok=True)
+        yield Path(tempfile.mkdtemp(prefix=prefix, dir=parent))
+    else:
+        with tempfile.TemporaryDirectory(prefix=prefix) as folder:
+            yield Path(folder)
 
 def heaptrc_environment(log_path):
     env = os.environ.copy()

@@ -22,6 +22,7 @@ def main():
     parser.add_argument('--jobs', nargs='+', type=int, default=[1, 4, 8, 12])
     parser.add_argument('--repeat', type=int, default=1)
     parser.add_argument('--color', choices=['auto', 'always', 'never'], default='auto')
+    parser.add_argument('labs', nargs='*', help='Build only these lab directories')
     args = parser.parse_args()
     if args.repeat < 1 or any(n < 1 for n in args.jobs) or len(set(args.jobs)) != len(args.jobs):
         parser.error('positive, distinct job counts and positive repeat required')
@@ -45,6 +46,10 @@ def main():
         raise RuntimeError('Tracked mORMot2 changes: stop')
     env['LAB_MORMOT_SHA'] = revision
     labs = sorted(p.parent.name for p in (ROOT / 'labs').glob('*/main.pas'))
+    if args.labs:
+        if len(set(args.labs)) != len(args.labs) or set(args.labs) - set(labs):
+            parser.error('expected distinct existing lab directories')
+        labs = args.labs
     if not labs:
         raise RuntimeError('No labs found')
     evidence = ROOT / 'build' / 'evidence'
