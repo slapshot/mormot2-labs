@@ -287,7 +287,7 @@ begin
     Check((Row.Code = 'l123') and (Row.Seq = 1) and (Row.Occurred = 10));
     // Dequeue alone does not release admission capacity.
     Check(not Q.Submit(Code, 12, Seq));
-    Q.Complete(1);
+    Q.Complete(1, 10, 3);
     Check(Q.Submit(Code, 12, Seq));
     Check(Seq = 3);
     Q.Close;
@@ -296,12 +296,15 @@ begin
     Check((Row.Code = 'l456') and (Row.Seq = 2));
     Check(Q.PopUntil(Row, 0) = cpRow);
     Check((Row.Code = 'l999') and (Row.Seq = 3));
-    Q.Complete(2);
+    Q.Complete(2, 20, 7);
     Check(Q.PopUntil(Row, 0) = cpStopped);
     S := Q.Snapshot;
     Check((S.Accepted = 3) and (S.Committed = 3) and (S.Rejected = 3));
     Check((S.Peak = 2) and (S.Pending = 0) and (S.Queued = 0));
     Check((S.Unconfirmed = 0) and not S.Failed);
+    Check((S.BatchMax = 2) and (S.Batches = 2));
+    Check((S.AppendUs = 30) and (S.AppendMaxUs = 20));
+    Check((S.ApplyUs = 10) and (S.ApplyMaxUs = 7));
   finally Q.Free end;
 end;
 
@@ -371,6 +374,7 @@ var
   Id: RawUtf8;
   N: Int64;
   Phase: Integer;
+  S: TClickStats;
 begin
   // Phase 0 rolls back append; phase 1 commits append but fails before ACK.
   for Phase := 0 to 1 do
@@ -382,6 +386,9 @@ begin
         Check(not E.Submit('l1', 42, Id), 'No ACK for failed/unconfirmed append');
         Check(Id = '');
         Check(not E.Stop);
+        S := E.Snapshot;
+        Check((S.WaitFailed = 1) and (S.WaitConfirmed = 0) and (S.WaitTimeout = 0));
+        Check(S.DurableSeq = 0);
       finally E.Free end;
       Db := TSqlDataBase.Create(Temp.Path);
       try
@@ -398,6 +405,11 @@ begin
         Check(E.Submit('l2', 43, Id));
         Check(Id = '2:1');
         Check(E.Stop);
+        S := E.Snapshot;
+        Check((S.DurableSeq = 1) and (S.WaitConfirmed = 1));
+        Check((S.WaitFailed = 0) and (S.WaitTimeout = 0));
+        Check((S.WaitUs >= S.WaitMaxUs) and (S.BatchMax = 1));
+        Check((S.AppendUs >= S.AppendMaxUs) and (S.ApplyUs >= S.ApplyMaxUs));
       finally E.Free end;
       Db := TSqlDataBase.Create(Temp.Path);
       try

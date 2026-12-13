@@ -398,6 +398,13 @@ def sample_process(pid):
                 break
     except (OSError, ValueError, IndexError):
         pass
+    try:
+        for line in Path(f"/proc/{pid}/io").read_text().splitlines():
+            field, _, value = line.partition(":")
+            if field in ("read_bytes", "write_bytes", "rchar", "wchar"):
+                result[field] = int(value.strip())
+    except (OSError, ValueError):
+        pass
     return result
 
 
@@ -841,6 +848,78 @@ def durable_smoke(binary, report, profile):
     return result
 
 
+def observability_smoke(binary, report, profile):
+    """Bounded functional check of D1 telemetry, not a capacity measurement."""
+    results = {}
+    for mode in ("off", "async", "durable"):
+        directory = report / f"observe-{profile}-{mode}"
+        directory.mkdir()
+        click_db = None if mode == "off" else directory / "clicks.db"
+        started = time.monotonic()
+        samples = []
+        with Server(binary, directory / "server", profile=profile,
+                    mode="resident", count=10000, workers=4,
+                    db=directory / "links.db", click_db=click_db,
+                    click_capacity=64, click_mode=mode) as server:
+            ready_seconds = time.monotonic() - started
+            before = expect(server.port, "/metrics", 200).decode("ascii")
+            (directory / "metrics-before.txt").write_text(before)
+            def sample():
+                samples.append({"elapsed_seconds": time.monotonic() - started,
+                                "server": sample_process(server.proc.pid)})
+            sample()
+            try:
+                if mode == "off":
+                    for i in range(1, 33):
+                        expect(server.port, f"/r/l{i}", 302, location=fixture_target(i))
+                    require("click_" not in before, "OFF exposes analytics metrics")
+                    accepted, rejected = {}, 0
+                else:
+                    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+                        future = pool.submit(click_wave, server, 100)
+                        while not future.done():
+                            sample()
+                            time.sleep(0.1)
+                        accepted, rejected = future.result()
+                sample()
+                after = expect(server.port, "/metrics", 200).decode("ascii")
+                (directory / "metrics-after.txt").write_text(after)
+            finally:
+                (directory / "procfs.json").write_text(json.dumps(samples) + "\n")
+        row = {"startup_to_ready_seconds": ready_seconds,
+               "http_302": 32 if mode == "off" else len(accepted),
+               "http_503": rejected, "samples": len(samples)}
+        if click_db is not None:
+            stored, runs = stored_clicks(click_db)
+            require(stored == accepted and runs == [1], "D1 SQL/HTTP identity mismatch")
+            stats = final_click_stats(server, accepted, rejected, 64)
+            for total, maximum in (("append_us", "append_max_us"),
+                                   ("apply_us", "apply_max_us"),
+                                   ("wait_us", "wait_max_us")):
+                require(stats["click_" + total] >= stats["click_" + maximum] >= 0,
+                        "D1 invalid timing aggregates")
+            require(1 <= stats["click_batch_max"] <= 128 and
+                    stats["click_batch_max"] <= len(accepted) and
+                    stats["click_batch_max"] * stats["click_batches"] >= len(accepted),
+                    "D1 invalid batch maximum")
+            require(stats["click_wait_failed"] == stats["click_wait_timeout"] == 0,
+                    "Unexpected wait failure in D1 controlled wave")
+            if mode == "durable":
+                require(stats["click_wait_confirmed"] == len(accepted) and
+                        stats["click_durable_seq"] == len(accepted),
+                        "D1 durable confirmation mismatch")
+                require(not journal_rows(click_db), "D1 journal not drained")
+            else:
+                require(all(stats["click_" + name] == 0 for name in
+                            ("durable_seq", "wait_confirmed", "wait_us", "wait_max_us",
+                             "apply_us", "apply_max_us")), "ASYNC durable telemetry nonzero")
+            row["final_metrics"] = stats
+        results[mode] = row
+        print(f"PASS D1 telemetry {profile}/{mode}: {row['http_302']} redirects, "
+              f"{rejected} refused", flush=True)
+    return results
+
+
 def archive(report):
     target = report.with_suffix(".tar.xz")
     with tarfile.open(target, "w:xz") as tar:
@@ -857,7 +936,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -865,7 +944,8 @@ def main():
             args.client_threads <= args.connections <= 4096, "Invalid load budget")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01C2" if args.profile == "durable" else
+    campaign = ("SCALE-01D1" if args.profile == "observability" else
+                "SCALE-01C2" if args.profile == "durable" else
                 "SCALE-01C1" if args.profile == "analytics" else
                 "SCALE-01B" if args.profile in ("concurrency", "lock-screen") else "SCALE-01A")
     report = Path(tempfile.mkdtemp(prefix=f"{campaign}-{args.profile}-{timestamp}-",
@@ -915,6 +995,9 @@ def main():
                 result["durable"] = {p: durable_smoke(binaries[p], report, p)
                                      for p in ("rtl", "server")}
                 result["V3_durable"] = "PASS: local process-crash/replay scope only"
+            if campaign == "SCALE-01D1":
+                result["observability"] = {p: observability_smoke(binaries[p], report, p)
+                                           for p in ("rtl", "server")}
             result["status"] = f"PASS: local functional {campaign} only"
             rc = 0
             if args.profile == "screen" and not screening(binaries, report, args, result):

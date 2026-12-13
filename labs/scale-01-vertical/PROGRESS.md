@@ -39,3 +39,8 @@ Independent review: source 71ac6cf6997feae08480efcd1f4fc471c65614a7, archive SHA
 ## Documentation closure — 13 December 2026
 
 Technical KB and book draft synchronized with A–C2, including exploratory limits and process-crash scope. Cross-repository documentation closure is now required in AGENTS.md. No raw evidence published. Next: SCALE-01D; no new tests or product changes in this documentation commit.
+
+
+## SCALE-01D1 — Observability candidate / NOT RUN
+
+[Contract](OBSERVABILITY.md) / [IT](OBSERVABILITY.it.md). Per-run watermark, wait outcomes and timing aggregates, batch maximum, procfs I/O and independent bounded telemetry gate: `python3 scripts/qualify-scale-01.py --profile observability`. Existing C2 semantics and polling control retained. Capacity, lock timing, isolated recovery and D2–D5 remain NOT RUN. KB and advanced-volume evidence update pending execution.

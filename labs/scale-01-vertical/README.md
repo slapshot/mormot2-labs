@@ -41,3 +41,6 @@ Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs nat
 ## SCALE-01C2 — verified local functional PASS
 
 [Durable journal](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 reported functional PASS. C2 verified: 579/579 assertions, zero HeapTrc outstanding blocks, 400/400 acknowledged events preserved per allocator after process crash, four controlled windows. [Evidence](../../docs/evidence/2026-12-13-scale-01c2.md). Capacity NOT RUN. Separate fixture schema v2; process crash model, not disk loss.
+
+
+SCALE-01D1 candidate (NOT RUN): [observability contract and gate](OBSERVABILITY.md). No capacity results yet.

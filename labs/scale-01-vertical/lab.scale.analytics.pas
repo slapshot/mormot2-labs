@@ -21,6 +21,10 @@ type
   TClickPop = (cpRow, cpTimeout, cpStopped);
   TClickStats = record
     Accepted, Committed, Rejected, Unconfirmed, Batches: Int64;
+    DurableSeq, WaitConfirmed, WaitFailed, WaitTimeout: Int64;
+    WaitUs, WaitMaxUs, AppendUs, ApplyUs: Int64;
+    AppendMaxUs, ApplyMaxUs: Int64;
+    BatchMax: Integer;
     Pending, Queued, Peak: Integer;
     Closed, Failed: Boolean;
   end;
@@ -32,7 +36,7 @@ type
     FReadable: TEvent;
     FQueue: TSynQueue;
     FCapacity: Integer;
-    FNextSeq, FDurableSeq: Int64;
+    FNextSeq: Int64;
     FStats: TClickStats;
     procedure UpdateEvent;
   public
@@ -42,7 +46,7 @@ type
     function PopUntil(out Row: TClickEvent; DeadlineUs: Int64): TClickPop;
     procedure ConfirmDurable(Seq: Int64);
     function WaitDurable(Seq: Int64): Boolean;
-    procedure Complete(Count: Integer);
+    procedure Complete(Count: Integer; AppendUs: Int64 = 0; ApplyUs: Int64 = 0);
     procedure Close;
     procedure Fail;
     procedure Abandon;
@@ -216,32 +220,57 @@ procedure TClickBuffer.ConfirmDurable(Seq: Int64);
 begin
   FGate.Acquire;
   try
-    Require((Seq > FDurableSeq) and (Seq <= FNextSeq), 'Invalid durable watermark');
-    FDurableSeq := Seq;
+    Require((Seq > FStats.DurableSeq) and (Seq <= FNextSeq), 'Invalid durable watermark');
+    FStats.DurableSeq := Seq;
   finally FGate.Release end;
 end;
 
 function TClickBuffer.WaitDurable(Seq: Int64): Boolean;
 var
-  Deadline, NowUs: Int64;
+  Started, Deadline, NowUs: Int64;
+  procedure RecordWait(var Counter: Int64);
+  var
+    Elapsed: Int64;
+  begin
+    // Caller owns FGate; one update per completed waiter, not per poll.
+    QueryPerformanceMicroSeconds(Elapsed);
+    Elapsed := Elapsed - Started;
+    Inc(Counter);
+    Inc(FStats.WaitUs, Elapsed);
+    if Elapsed > FStats.WaitMaxUs then FStats.WaitMaxUs := Elapsed;
+  end;
 begin
   // Bounded wait without retaining a queue lock or borrowing a record.
   // Simple polling control, deliberately not the final optimized wait strategy.
-  QueryPerformanceMicroSeconds(Deadline);
-  Inc(Deadline, 5000000);
+  QueryPerformanceMicroSeconds(Started);
+  Deadline := Started + 5000000;
   repeat
     FGate.Acquire;
     try
-      if Seq <= FDurableSeq then Exit(True);
-      if FStats.Failed then Exit(False);
+      if Seq <= FStats.DurableSeq then
+      begin
+        RecordWait(FStats.WaitConfirmed);
+        Exit(True);
+      end;
+      if FStats.Failed then
+      begin
+        RecordWait(FStats.WaitFailed);
+        Exit(False);
+      end;
     finally FGate.Release end;
     QueryPerformanceMicroSeconds(NowUs);
-    if NowUs >= Deadline then Exit(False);
+    if NowUs >= Deadline then
+    begin
+      FGate.Acquire;
+      try RecordWait(FStats.WaitTimeout);
+      finally FGate.Release end;
+      Exit(False);
+    end;
     Sleep(1);
   until False;
 end;
 
-procedure TClickBuffer.Complete(Count: Integer);
+procedure TClickBuffer.Complete(Count: Integer; AppendUs, ApplyUs: Int64);
 begin
   FGate.Acquire;
   try
@@ -250,6 +279,11 @@ begin
     Dec(FStats.Pending, Count);
     Inc(FStats.Committed, Count);
     Inc(FStats.Batches);
+    Inc(FStats.AppendUs, AppendUs);
+    Inc(FStats.ApplyUs, ApplyUs);
+    if AppendUs > FStats.AppendMaxUs then FStats.AppendMaxUs := AppendUs;
+    if ApplyUs > FStats.ApplyMaxUs then FStats.ApplyMaxUs := ApplyUs;
+    if Count > FStats.BatchMax then FStats.BatchMax := Count;
   finally FGate.Release end;
 end;
 
@@ -449,7 +483,7 @@ var
   Rows: TClickEvents;
   Row: TClickEvent;
   Count, I: Integer;
-  Deadline: Int64;
+  Deadline, Started, Finished, AppendUs, ApplyUs: Int64;
   Pop: TClickPop;
 begin
   try
@@ -471,7 +505,11 @@ begin
         Inc(Count);
       end;
       // No queue/admission lock during SQLite operations.
+      QueryPerformanceMicroSeconds(Started);
       FStore.CommitBatch(Rows, Count, FInjectRollback);
+      QueryPerformanceMicroSeconds(Finished);
+      AppendUs := Finished - Started;
+      ApplyUs := 0;
       if FDurable then
       begin
         // Commit returned, but ACK has not yet been authorized.
@@ -480,10 +518,13 @@ begin
         CrashWindow(1);
         FBuffer.ConfirmDurable(Rows[Count - 1].Seq);
         CrashWindow(2);
+        QueryPerformanceMicroSeconds(Started);
         FStore.ReplayJournal;
+        QueryPerformanceMicroSeconds(Finished);
+        ApplyUs := Finished - Started;
       end;
       // Retain admission capacity until application/removal commits.
-      FBuffer.Complete(Count);
+      FBuffer.Complete(Count, AppendUs, ApplyUs);
       for I := 0 to Count - 1 do Rows[I] := Default(TClickEvent);
     until False;
   except
@@ -568,6 +609,17 @@ begin
     'click_queued ' + IntToStr(S.Queued) + #10 +
     'click_peak ' + IntToStr(S.Peak) + #10 +
     'click_batches ' + IntToStr(S.Batches) + #10 +
+    'click_durable_seq ' + IntToStr(S.DurableSeq) + #10 +
+    'click_wait_confirmed ' + IntToStr(S.WaitConfirmed) + #10 +
+    'click_wait_failed ' + IntToStr(S.WaitFailed) + #10 +
+    'click_wait_timeout ' + IntToStr(S.WaitTimeout) + #10 +
+    'click_wait_us ' + IntToStr(S.WaitUs) + #10 +
+    'click_wait_max_us ' + IntToStr(S.WaitMaxUs) + #10 +
+    'click_append_us ' + IntToStr(S.AppendUs) + #10 +
+    'click_append_max_us ' + IntToStr(S.AppendMaxUs) + #10 +
+    'click_apply_us ' + IntToStr(S.ApplyUs) + #10 +
+    'click_apply_max_us ' + IntToStr(S.ApplyMaxUs) + #10 +
+    'click_batch_max ' + IntToStr(S.BatchMax) + #10 +
     'click_failed ' + IntToStr(Ord(S.Failed)) + #10);
 end;
 

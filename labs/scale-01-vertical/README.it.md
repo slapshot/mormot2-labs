@@ -32,3 +32,6 @@ Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../.
 ## SCALE-01C2 — PASS funzionale locale verificato
 
 [Journal durevole](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 PASS riferito. C2 verificato: 579/579 asserzioni, HeapTrc zero, 400/400 ACK preservati per allocatore dopo crash del processo e quattro finestre controllate. [Evidenze](../../docs/evidence/2026-12-13-scale-01c2.it.md). Capacità NON ESEGUITA. Schema fixture v2 separato; modello crash processo, non perdita del disco.
+
+
+SCALE-01D1 candidato (NON ESEGUITO): [contratto e gate di osservabilità](OBSERVABILITY.it.md). Nessun risultato di capacità.
