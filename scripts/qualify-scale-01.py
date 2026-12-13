@@ -921,16 +921,31 @@ def observability_smoke(binary, report, profile):
 
 
 def archive(report):
-    target = report.with_suffix(".tar.xz")
-    with tarfile.open(target, "w:xz") as tar:
-        tar.add(report, arcname=report.name)
-    with tarfile.open(target, "r:xz") as tar:
-        names = tar.getnames()
-        require(f"{report.name}/result.json" in names, "Archive missing result")
-    checksum = digest(target)
-    target.with_suffix(target.suffix + ".sha256").write_text(
-        f"{checksum}  {target.name}\n")
-    require(digest(target) == checksum, "Archive digest mismatch")
+    """Stage in the same directory, validate, publish without clobbering."""
+    target = report.parent / (report.name + ".tar.xz")
+    checksum_path = target.with_suffix(target.suffix + ".sha256")
+    require(not target.exists() and not checksum_path.exists(), "Evidence already exists")
+    # Keep the original report on every failure. Unique staging directory avoids
+    # exposing a partially written final archive to readers.
+    with tempfile.TemporaryDirectory(prefix=".scale-evidence-", dir=report.parent) as stage:
+        temporary = Path(stage) / target.name
+        temporary_checksum = Path(stage) / checksum_path.name
+        with tarfile.open(temporary, "w:xz") as tar:
+            tar.add(report, arcname=report.name)
+        with tarfile.open(temporary, "r:xz") as tar:
+            member = tar.extractfile(f"{report.name}/result.json")
+            require(member is not None, "Archive missing result")
+            with member:
+                require(member.read() == (report / "result.json").read_bytes(),
+                        "Archive result mismatch")
+            tar.getmembers()
+        checksum = digest(temporary)
+        temporary_checksum.write_text(f"{checksum}  {target.name}\n")
+        # Hard links publish complete files atomically, without replacement.
+        # If the second publication fails the original report and archive remain.
+        os.link(temporary, target)
+        require(digest(target) == checksum, "Published archive digest mismatch")
+        os.link(temporary_checksum, checksum_path)
     print(f"EVIDENCE {target}\nSHA256 {checksum}", flush=True)
 
 

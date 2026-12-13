@@ -44,3 +44,6 @@ Technical KB and book draft synchronized with A–C2, including exploratory limi
 ## SCALE-01D1 — Observability candidate / NOT RUN
 
 [Contract](OBSERVABILITY.md) / [IT](OBSERVABILITY.it.md). Per-run watermark, wait outcomes and timing aggregates, batch maximum, procfs I/O and independent bounded telemetry gate: `python3 scripts/qualify-scale-01.py --profile observability`. Existing C2 semantics and polling control retained. Capacity, lock timing, isolated recovery and D2–D5 remain NOT RUN. KB and advanced-volume evidence update pending execution.
+
+
+D1 verified local functional PASS at 1928f80: [evidence](../../docs/evidence/2026-12-13-scale-01d1.md). 624/624, zero HeapTrc outstanding, six telemetry trials, recovered archive independently checked. No capacity qualification. Archive publication fix candidate, D2 next. KB and manuscript follow-up tracked separately.

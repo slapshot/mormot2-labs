@@ -35,3 +35,6 @@ Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../.
 
 
 SCALE-01D1 candidato (NON ESEGUITO): [contratto e gate di osservabilità](OBSERVABILITY.it.md). Nessun risultato di capacità.
+
+
+D1 PASS funzionale locale, [evidenza recuperata verificata](../../docs/evidence/2026-12-13-scale-01d1.it.md). Capacità NON ESEGUITA.

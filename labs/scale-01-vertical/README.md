@@ -44,3 +44,6 @@ Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs nat
 
 
 SCALE-01D1 candidate (NOT RUN): [observability contract and gate](OBSERVABILITY.md). No capacity results yet.
+
+
+D1 local functional PASS, [verified recovered evidence](../../docs/evidence/2026-12-13-scale-01d1.md). Capacity NOT RUN.
