@@ -1,0 +1,18 @@
+# SCALE-01 — Scalabilità verticale
+
+[English](README.md) · [Specifica](SPEC.md) · [Protocollo](BENCHMARK.md) · [Registro](PROGRESS.md)
+
+## SCALE-01A — sorgenti candidati, NON ESEGUITO
+
+Primo incremento: server HTTP sincrono/asincrono, più listener async con hsoReusePort, indice residente mORMot2 e lookup SQLite indicizzato. Un solo catalogo condiviso fra listener, accessi serializzati da una sezione critica per stabilire una baseline conservativa. Modalità memory immutabile; resident ricostruita da SQLite WAL/FULL; sqlite con una connessione e query parametrizzate. Le mutazioni persistenti sono pubblicate dopo commit e prima di HTTP 204; eventuali eccezioni rendono il catalogo non-ready fino al riavvio. Non equivale ancora a una coda single-writer asincrona né a un cluster.
+
+Solo loopback, fixture sintetiche e destinazioni https://example.invalid/. Endpoint /health, /ready, /plain, /r/{code}, /metrics. POST /links accetta quattro campi ASCII separati da tab: codice, destinazione sintetica, scadenza Unix (0 = mai), attivo (0/1); upsert 204. In memory risponde 409. I contatori indicano risoluzioni/mutazioni interne, non consegne HTTP o analytics. Nessun accesso a servizi reali.
+
+```bash
+python3 scripts/qualify-scale-01.py --profile smoke
+python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-threads 2
+```
+
+Impostare MORMOT_DIR, FPC_BIN 3.2.5 e opzionalmente LAB_MORMOT_SHA. Smoke: build separate RTL debug/HeapTrc, RTL release, SERVER release, suite native, oracle HTTP, letture concorrenti, listener multipli, commit/pubblicazione, crash dopo ACK e riapertura con oracle SQLite. Screen opzionale: wrk con verifica Lua delle risposte, plaintext/chiave fissa, closed-loop locale, 18 prove da 10 s warmup + 20 s misura. Non misura ancora capacità sostenuta a ciclo aperto o distribuzioni uniformi/Zipf. Se manca wrk, nessuna installazione automatica.
+
+Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. Nessuna prova eseguita dal redattore remoto: FPC non disponibile. Restano aperti coda writer, journal analytics ASYNC/DURABLE, fault in-flight, carico misto prestazionale, generatore indipendente, VM e capacità sostenuta. Non modificare i prodotti.

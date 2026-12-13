@@ -1,0 +1,574 @@
+#!/usr/bin/env python3
+"""SCALE-01A: local functional gate and optional bounded fixed-key screening.
+
+No remote hosts, no installs, no Git mutation. The runner is deliberately not
+an open-loop capacity test or an analytics/journal qualification.
+"""
+import argparse
+import concurrent.futures
+import contextlib
+import csv
+import datetime
+import fcntl
+import hashlib
+import http.client
+import json
+import os
+from pathlib import Path
+import platform
+import random
+import re
+import shutil
+import signal
+import socket
+import sqlite3
+import subprocess
+import sys
+import tarfile
+import tempfile
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+LAB = "scale-01-vertical"
+EVIDENCE = ROOT / "build" / "evidence"
+LUA = ROOT / "labs" / LAB / "validate.lua"
+TARGET = "https://example.invalid/"
+PREFIX = "SCALE_RESULT"
+USED_PORTS = set()
+
+
+def require(condition, message):
+    if not condition:
+        raise RuntimeError(message)
+
+
+def digest(path):
+    with open(path, "rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def capture(*args):
+    return subprocess.check_output(args, cwd=ROOT, text=True, timeout=30).strip()
+
+
+def execute(args, log, *, env=None, cwd=ROOT, timeout=240):
+    args = [str(x) for x in args]
+    print("\033[34m" + " ".join(args) + "\033[0m", flush=True)
+    with log.open("w") as out:
+        out.write("COMMAND " + json.dumps(args) + "\n")
+        out.flush()
+        result = subprocess.run(args, cwd=cwd, env=env, stdout=out,
+                                stderr=subprocess.STDOUT, timeout=timeout)
+        out.write(f"\nEXIT {result.returncode}\n")
+    require(result.returncode == 0, f"Command failed: {log}")
+    return log.read_text(errors="replace")
+
+
+def build(report, profile, env):
+    debug = profile == "debug"
+    directory = ROOT / "build" / ("labs" if debug else "benchmarks")
+    if profile == "server":
+        directory = directory / "mm" / "server"
+    binary = directory / LAB / LAB
+    map_file = binary.with_suffix(".map")
+    binary.unlink(missing_ok=True)
+    map_file.unlink(missing_ok=True)
+    build_env = dict(env, LAB_BUILD_PROFILE="debug" if debug else "benchmark",
+                     LAB_MEMORY_MANAGER="rtl" if debug else profile)
+    execute(["bash", ROOT / "scripts/build-labs.sh", LAB],
+            report / f"build-{profile}.log", env=build_env)
+    require(binary.is_file() and os.access(binary, os.X_OK), "Missing executable")
+    if not debug:
+        require(map_file.is_file(), f"Missing link map: {profile}")
+        shutil.copyfile(map_file, report / f"{profile}.map")
+        symbols = []
+        for line in map_file.read_text(errors="replace").splitlines():
+            match = re.fullmatch(r"\s*(0x[0-9a-fA-F]+)\s+(\S+)$", line)
+            if match and int(match[1], 16):
+                symbols.append(match[2].upper())
+        native = any(s.startswith("MORMOT.CORE.FPCX64MM_$$_INIT$") for s in symbols)
+        libc = any(s.startswith("MORMOT.CORE.FPCLIBCMM_$$_INIT$") for s in symbols)
+        require(native == (profile == "server") and not libc,
+                f"{profile}: allocator initializer mismatch")
+        require(not any("HEAPTRC_" in s for s in symbols), "HeapTrc linked in release")
+        prefix = ("MORMOT.CORE.FPCX64MM_$$__" if native else "SYSTEM_$$_SYS")
+        for operation in ("GETMEM$", "FREEMEM$"):
+            require(any(s.startswith(prefix + operation) for s in symbols),
+                    f"{profile}: allocator function missing from map: {operation}")
+    return binary
+
+
+def native_suite(binary, report, profile, env):
+    directory = report / f"native-{profile}"
+    directory.mkdir()
+    heap = directory / "heaptrc.log"
+    test_env = dict(env)
+    if profile == "debug":
+        test_env["HEAPTRC"] = f"log={heap}"
+    else:
+        test_env.pop("HEAPTRC", None)
+    log = execute([binary], directory / "native.log", env=test_env,
+                  cwd=directory, timeout=180)
+    result = re.search(
+        r"^NATIVE_RESULT assertions=([1-9]\d*) failed=0 cases_failed=0\s*$",
+        log, re.MULTILINE)
+    require(result and "All tests passed successfully." in log,
+            f"Native suite failed: {profile}")
+    if profile == "debug":
+        require(heap.is_file() and re.search(r"\b0\s+unfreed memory blocks",
+                                              heap.read_text()), "HeapTrc gate failed")
+    return int(result[1])
+
+
+def free_port():
+    for _ in range(100):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            port = sock.getsockname()[1]
+        if port not in USED_PORTS:
+            USED_PORTS.add(port)
+            return port
+    raise RuntimeError("No unused loopback port")
+
+
+def request(port, path, method="GET", body=None, conn=None):
+    owned = conn is None
+    if owned:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    try:
+        conn.request(method, path, body=body)
+        response = conn.getresponse()
+        return response.status, response.getheader("Location"), response.read()
+    finally:
+        if owned:
+            conn.close()
+
+
+def expect(port, path, status, *, location=None, body=None, method="GET", payload=None,
+           conn=None):
+    actual, target, content = request(port, path, method, payload, conn)
+    require(actual == status, f"{method} {path}: expected {status}, got {actual}")
+    if location is not None:
+        require(target == location, f"{path}: unexpected Location {target!r}")
+    if body is not None:
+        require(content == body, f"{path}: unexpected response body")
+    return content
+
+
+def fixture_target(index):
+    return f"{TARGET}v1/{index}"
+
+
+def mutation(code, target, expiry=0, active=1):
+    return f"{code}\t{target}\t{expiry}\t{active}".encode("ascii")
+
+
+class Server:
+    """Owns exactly one child process, all its listeners and the private log."""
+
+    def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
+                 workers=2, transport="async", option="baseline", db=None,
+                 reopen=False):
+        self.binary = binary
+        self.directory = directory
+        self.profile = profile
+        self.port = free_port()
+        self.mode = mode
+        self.count = count
+        self.db = str(db) if db is not None else "-"
+        self.command = [str(binary), "serve", str(self.port), str(listeners),
+                        str(workers), mode, str(count), self.db,
+                        "reopen" if reopen else "new", option, transport]
+        self.proc = None
+        self.output = None
+        self.killed = False
+        self.log = directory / "server.log"
+
+    def __enter__(self):
+        self.directory.mkdir(parents=True, exist_ok=False)
+        (self.directory / "command.json").write_text(json.dumps(self.command) + "\n")
+        self.output = self.log.open("w")
+        try:
+            self.proc = subprocess.Popen(self.command, cwd=self.directory,
+                                         stdin=subprocess.PIPE, stdout=self.output,
+                                         stderr=subprocess.STDOUT, start_new_session=True)
+            deadline = time.monotonic() + 90
+            marker = f"READY scale-01 {self.port} "
+            while time.monotonic() < deadline:
+                require(self.proc.poll() is None, f"Server exited: {self.log}")
+                log = self.log.read_text(errors="replace")
+                if marker in log:
+                    expected = "ALLOCATOR SERVER " if self.profile == "server" else "ALLOCATOR RTL"
+                    require(expected in log, "Runtime allocator flag mismatch")
+                    expect(self.port, "/health", 200, body=b"alive")
+                    expect(self.port, "/ready", 200, body=b"ready")
+                    return self
+                time.sleep(0.05)
+            raise RuntimeError(f"Readiness timeout: {self.log}")
+        except BaseException:
+            self.stop(force=True)
+            raise
+
+    def crash(self):
+        require(self.proc is not None and self.proc.poll() is None, "No server to crash")
+        self.killed = True
+        self.proc.kill()
+        self.proc.wait(timeout=10)
+        require(self.proc.returncode == -signal.SIGKILL, "Unexpected crash status")
+
+    def stop(self, force=False):
+        if self.proc is None:
+            if self.output is not None:
+                self.output.close()
+            return
+        try:
+            if self.proc.poll() is None:
+                if force:
+                    self.proc.kill()
+                else:
+                    try:
+                        self.proc.stdin.write(b"\n")
+                        self.proc.stdin.flush()
+                    except BrokenPipeError:
+                        pass
+                try:
+                    self.proc.wait(timeout=15)
+                except subprocess.TimeoutExpired:
+                    self.proc.kill()
+                    self.proc.wait(timeout=10)
+                    if not force:
+                        raise RuntimeError(f"Server failed to drain: {self.log}")
+            if not force and not self.killed:
+                require(self.proc.returncode == 0, f"Server shutdown failed: {self.log}")
+        finally:
+            self.proc.stdin.close()
+            self.output.close()
+
+    def __exit__(self, kind, value, trace):
+        self.stop(force=kind is not None)
+        return False
+
+
+def wire_basics(server, count):
+    port = server.port
+    expect(port, "/plain", 200, body=b"scale-01")
+    expect(port, "/r/l1", 302, location=fixture_target(1))
+    expect(port, f"/r/l{count}", 302, location=fixture_target(count))
+    expect(port, "/r/missing", 404)
+    expect(port, "/r/UPPER", 400)
+    expect(port, "/r/", 400)
+    expect(port, "/unknown", 404)
+    expect(port, "/plain", 405, method="POST")
+    expect(port, "/links", 400, method="POST", payload=b"bad")
+    expect(port, "/links", 400, method="POST",
+           payload=mutation("l1", "https://other.invalid/a"))
+
+
+def parallel_reads(server, count, seed):
+    """Independent deterministic per-request oracle, not a capacity benchmark."""
+    def worker(number):
+        rng = random.Random(seed + number)
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", server.port, timeout=5)) as conn:
+            for _ in range(100):
+                index = rng.randint(1, count)
+                expect(server.port, f"/r/l{index}", 302,
+                       location=fixture_target(index), conn=conn)
+        return 100
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        return sum(pool.map(worker, range(8)))
+
+
+def concurrent_publication(server, count):
+    # Readers hit a stable key and the changing key; post-ack checks use a
+    # fresh HTTP request. Old or new is legal only for overlapping reads.
+    port = server.port
+    barrier = threading.Barrier(5, timeout=10)
+    old, new = fixture_target(1), TARGET + "changed"
+    def reader():
+        barrier.wait()
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", port, timeout=5)) as conn:
+            for _ in range(100):
+                status, target, _ = request(port, "/r/l1", conn=conn)
+                require(status == 302 and target in (old, new), "Concurrent stale/invalid row")
+                expect(port, f"/r/l{count}", 302,
+                       location=fixture_target(count), conn=conn)
+        return 200
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        futures = [pool.submit(reader) for _ in range(4)]
+        barrier.wait()
+        for i in range(10):
+            target = new if i % 2 == 0 else old
+            expect(port, "/links", 204, method="POST", payload=mutation("l1", target))
+            expect(port, "/r/l1", 302, location=target)
+        for future in futures:
+            future.result(timeout=60)
+    expect(port, "/links", 204, method="POST", payload=mutation("l1", new))
+    expect(port, "/r/l1", 302, location=new)
+
+
+def persistent_wire(binary, directory, profile, mode, count):
+    directory.mkdir()
+    db = directory / "fixture.db"
+    with Server(binary, directory / "initial", profile=profile, mode=mode,
+                count=count, db=db) as server:
+        wire_basics(server, count)
+        concurrent_publication(server, count)
+        expect(server.port, "/links", 204, method="POST",
+               payload=mutation("l2", fixture_target(2), active=0))
+        expect(server.port, "/r/l2", 404)
+        expect(server.port, "/links", 204, method="POST",
+               payload=mutation("expired", TARGET + "expired", expiry=1))
+        expect(server.port, "/r/expired", 404)
+        expect(server.port, "/links", 204, method="POST",
+               payload=mutation("new", TARGET + "new"))
+        expect(server.port, "/r/new", 302, location=TARGET + "new")
+        server.crash()  # only this owned child, after acknowledgement
+    with Server(binary, directory / "reopened", profile=profile, mode=mode,
+                count=count, db=db, reopen=True) as server:
+        expect(server.port, "/r/l1", 302, location=TARGET + "changed")
+        expect(server.port, "/r/l2", 404)
+        expect(server.port, "/r/expired", 404)
+        expect(server.port, "/r/new", 302, location=TARGET + "new")
+        expect(server.port, "/ready", 200, body=b"ready")
+        metrics = expect(server.port, "/metrics", 200).decode("ascii")
+        require(f"links {count + 2}\n" in metrics, "Duplicate or missing stored identity")
+    # Independent SQLite oracle only after Pascal connection has closed.
+    with contextlib.closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+        require(conn.execute("PRAGMA integrity_check").fetchone() == ("ok",),
+                "SQLite integrity check failed")
+        rows = dict((code, (target, expires, active)) for code, target, expires, active
+                    in conn.execute("SELECT code,target,expires,active FROM links "
+                                    "WHERE code IN ('l1','l2','new','expired')"))
+        require(rows == {
+            "l1": (TARGET + "changed", 0, 1),
+            "l2": (fixture_target(2), 0, 0),
+            "new": (TARGET + "new", 0, 1),
+            "expired": (TARGET + "expired", 1, 1),
+        }, "Independent SQL state mismatch")
+        require(conn.execute("SELECT count(*) FROM links").fetchone()[0] == count + 2,
+                "Unexpected SQL row count")
+    return {"mode": mode, "crash_after_ack": "PASS", "sql_oracle": "PASS"}
+
+
+def smoke(binary, report, profile):
+    directory = report / f"wire-{profile}"
+    directory.mkdir()
+    count = 10000
+    rows = []
+    for listeners, workers in ((1, 2), (2, 2), (4, 1)):
+        with Server(binary, directory / f"memory-{listeners}x{workers}",
+                    profile=profile, mode="memory", count=count,
+                    listeners=listeners, workers=workers) as server:
+            wire_basics(server, count)
+            expect(server.port, "/links", 409, method="POST",
+                   payload=mutation("l1", TARGET + "changed"))
+            rows.append({"mode": "memory", "listeners": listeners, "workers": workers,
+                         "oracle_reads": parallel_reads(server, count, 1701)})
+    for mode in ("resident", "sqlite"):
+        rows.append(persistent_wire(binary, directory / mode, profile, mode, count))
+    (directory / "wire.json").write_text(json.dumps(rows, indent=2) + "\n")
+    return rows
+
+
+def sample_process(pid):
+    result = {}
+    try:
+        for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+            field, _, value = line.partition(":")
+            if field in ("VmRSS", "VmHWM", "Threads"):
+                result[field] = int(value.split()[0])
+        stat = Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()
+        result["cpu_seconds"] = (int(stat[11]) + int(stat[12])) / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError):
+        return None
+    try:
+        for line in Path(f"/proc/{pid}/smaps_rollup").read_text().splitlines():
+            if line.startswith("Pss:"):
+                result["Pss"] = int(line.split()[1])
+                break
+    except (OSError, ValueError, IndexError):
+        pass
+    return result
+
+
+def wrk_trial(server, wrk, directory, seconds, connections, threads, path):
+    status = 200 if path == "/plain" else 302
+    value = "scale-01" if status == 200 else fixture_target(1)
+    args = [wrk, "-t", str(threads), "-c", str(connections), "-d", f"{seconds}s",
+            "--latency", "--timeout", "5s", "-s", str(LUA),
+            f"http://127.0.0.1:{server.port}{path}", "--", str(status), value]
+    directory.mkdir()
+    (directory / "command.json").write_text(json.dumps(args) + "\n")
+    start = time.monotonic()
+    cpu_before = os.times()
+    samples = []
+    with (directory / "wrk.log").open("w") as output:
+        proc = subprocess.Popen(args, stdout=output, stderr=subprocess.STDOUT)
+        try:
+            while proc.poll() is None:
+                require(time.monotonic() - start < seconds + 20, "wrk timeout")
+                require(server.proc.poll() is None, "Server exited during load")
+                samples.append({"elapsed": time.monotonic() - start,
+                                "server": sample_process(server.proc.pid),
+                                "client": sample_process(proc.pid)})
+                time.sleep(0.25)
+            require(proc.returncode == 0, "wrk exited with error")
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.wait(timeout=10)
+            (directory / "procfs.json").write_text(json.dumps(samples) + "\n")
+    cpu_after = os.times()
+    log = (directory / "wrk.log").read_text(errors="replace")
+    matches = re.findall(r"^SCALE_RESULT (.+)$", log, re.MULTILINE)
+    require(len(matches) == 1, "Missing/duplicate wrk Lua oracle result")
+    fields = matches[0].split()
+    require(len(fields) == 12, "Invalid wrk Lua result")
+    n, checked, wrong, connect, read, write, http_status, timeout = map(int, fields[:8])
+    elapsed, p50, p95, p99 = map(float, fields[8:])
+    require(n > 0 and n == checked and wrong == 0 and
+            connect + read + write + http_status + timeout == 0 and elapsed > 0,
+            "wrk accounting or semantic error")
+    server_samples = [x["server"] for x in samples if x["server"]]
+    require(len(server_samples) >= 2, "Insufficient procfs samples")
+    client_cpu = (cpu_after.children_user + cpu_after.children_system -
+                  cpu_before.children_user - cpu_before.children_system)
+    server_cpu = server_samples[-1]["cpu_seconds"] - server_samples[0]["cpu_seconds"]
+    def peak(field):
+        values = [x[field] for x in server_samples if field in x]
+        return max(values) if values else None
+    return {"responses": n, "checked": checked, "errors": 0, "seconds": elapsed,
+            "correct_rps": n / elapsed, "p50_ms": p50 / 1000, "p95_ms": p95 / 1000,
+            "p99_ms": p99 / 1000, "client_cpu_seconds": client_cpu,
+            "server_cpu_sampled_seconds": server_cpu, "rss_peak_kib": peak("VmRSS"),
+            "hwm_kib": peak("VmHWM"), "pss_sampled_peak_kib": peak("Pss"),
+            "threads_sampled_peak": peak("Threads")}
+
+
+def screening(binaries, report, args, result):
+    wrk = shutil.which("wrk")
+    if wrk is None:
+        result["screen"] = "BLOCKED: wrk not installed; no installation attempted"
+        return False
+    # Same connection count, fixed hot key. Do not rank as open-loop capacity.
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                          capture_output=True, timeout=10).stdout
+    rows = result.setdefault("screen_rows", [])
+    configs = [(1, 4, "baseline", "async"), (2, 2, "baseline", "async"),
+               (4, 1, "baseline", "async")]
+    trials = [(c, endpoint) for c in configs for endpoint in ("/plain", "/r/l1")]
+    trials.extend([((1, 4, "smooth", "async"), "/r/l1"),
+                   ((1, 4, "affinity", "async"), "/r/l1"),
+                   ((1, 4, "baseline", "sync"), "/r/l1")])
+    count = 50000
+    for number, (config, path) in enumerate(trials):
+        listeners, workers, option, transport = config
+        # Alternate profile order to reduce simple thermal/order bias.
+        profiles = ("rtl", "server") if number % 2 == 0 else ("server", "rtl")
+        for profile in profiles:
+            directory = report / f"screen-{len(rows):02d}-{profile}"
+            with Server(binaries[profile], directory, profile=profile, mode="memory",
+                        count=count, listeners=listeners, workers=workers,
+                        transport=transport, option=option) as server:
+                wire_basics(server, count)
+                wrk_trial(server, wrk, directory / "warmup", 10,
+                          args.connections, args.client_threads, path)
+                metrics = wrk_trial(server, wrk, directory / "measured", 20,
+                                    args.connections, args.client_threads, path)
+                wire_basics(server, count)
+                row = dict(metrics, profile=profile, listeners=listeners, workers=workers,
+                           option=option, transport=transport, endpoint=path,
+                           connections=args.connections, client_threads=args.client_threads,
+                           count=count, load="closed-loop-local-fixed-key")
+                rows.append(row)
+                (report / "screen.json").write_text(json.dumps(rows, indent=2) + "\n")
+                with (report / "screen.csv").open("w", newline="") as out:
+                    writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                print(f"\033[32mPASS screening {profile} {config} {path}: "
+                      f"{row['correct_rps']:.0f} RPS\033[0m", flush=True)
+    result["screen"] = "PASS: local fixed-key screening only; not saturation"
+    return True
+
+
+def archive(report):
+    target = report.with_suffix(".tar.xz")
+    with tarfile.open(target, "w:xz") as tar:
+        tar.add(report, arcname=report.name)
+    with tarfile.open(target, "r:xz") as tar:
+        names = tar.getnames()
+        require(f"{report.name}/result.json" in names, "Archive missing result")
+    checksum = digest(target)
+    target.with_suffix(target.suffix + ".sha256").write_text(
+        f"{checksum}  {target.name}\n")
+    require(digest(target) == checksum, "Archive digest mismatch")
+    print(f"EVIDENCE {target}\nSHA256 {checksum}", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=("smoke", "screen"), default="smoke")
+    parser.add_argument("--connections", type=int, default=64)
+    parser.add_argument("--client-threads", type=int, default=2)
+    args = parser.parse_args()
+    require(1 <= args.client_threads <= 16 and
+            args.client_threads <= args.connections <= 4096, "Invalid load budget")
+    EVIDENCE.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    report = Path(tempfile.mkdtemp(prefix=f"SCALE-01A-{args.profile}-{timestamp}-",
+                                   dir=EVIDENCE))
+    result = {"campaign": "SCALE-01A", "profile": args.profile,
+              "status": "NOT RUN", "V3_analytics": "NOT RUN / not implemented",
+              "V4_capacity": "NOT RUN / not qualified",
+              "native": {}, "wire": {}, "binaries": {}}
+    rc = 1
+    try:
+        with (EVIDENCE / "parallel-build.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            require(not capture("git", "status", "--porcelain"), "Working tree not clean")
+            env = dict(os.environ)
+            upstream = Path(env["MORMOT_DIR"]).resolve()
+            revision = capture("git", "-C", str(upstream), "rev-parse", "HEAD")
+            require(not capture("git", "-C", str(upstream), "status", "--porcelain",
+                                "--untracked-files=no"), "Upstream modified")
+            require(env.get("LAB_MORMOT_SHA", revision) == revision, "Pin mismatch")
+            env["LAB_MORMOT_SHA"] = revision
+            env["LAB_SQLITE_MODE"] = "dynamic"
+            result.update({"labs_sha": capture("git", "rev-parse", "HEAD"),
+                           "mormot_sha": revision,
+                           "fpc": capture(env.get("FPC_BIN", "fpc"), "-iV"),
+                           "kernel": platform.release(), "machine": platform.machine(),
+                           "cpu_affinity": sorted(os.sched_getaffinity(0)),
+                           "sqlite_oracle_version": sqlite3.sqlite_version})
+            require(result["fpc"] == "3.2.5", "Expected FPC 3.2.5")
+            binaries = {}
+            for profile in ("debug", "rtl", "server"):
+                binary = build(report, profile, env)
+                binaries[profile] = binary
+                result["binaries"][profile] = digest(binary)
+                result["native"][profile] = native_suite(binary, report, profile, env)
+            # Same release binaries are used for independent wire and screening.
+            for profile in ("rtl", "server"):
+                result["wire"][profile] = smoke(binaries[profile], report, profile)
+            result["status"] = "PASS: local functional SCALE-01A only"
+            rc = 0
+            if args.profile == "screen" and not screening(binaries, report, args, result):
+                rc = 3
+    except BaseException as exc:
+        result["status"] = "FAIL or BLOCKED"
+        result["error"] = repr(exc)
+        print(f"\033[31m{result['error']}\033[0m", file=sys.stderr)
+        rc = 1
+    finally:
+        (report / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        archive(report)
+        print(json.dumps(result, indent=2), flush=True)
+    return rc
+
+
+if __name__ == "__main__":
+    sys.exit(main())

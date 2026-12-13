@@ -1,0 +1,27 @@
+# SCALE-01 — Vertical scaling
+
+[Italiano](README.it.md) · [Specification](SPEC.md) · [Benchmark](BENCHMARK.md) · [Ledger](PROGRESS.md)
+
+## SCALE-01A: candidate implementation, NOT RUN
+
+The first increment is intentionally gated before adding analytics. It reuses the Lab 13 HTTP composition pattern, the Lab 30/30B mORMot2 dictionary and explicit ownership, and the Lab 23b/23b2 SQLite configuration and raw prepared requests. The prior HTTP and allocator campaigns remain authoritative for their own scopes.
+
+- TScaleHttp adapts the wire contract; TScaleCatalog owns consistency, persistence and readiness; TScaleIndex owns the dictionary and managed row values.
+- memory mode builds a synthetic immutable catalog; resident mode rebuilds the index from local SQLite WAL/FULL; sqlite mode uses the indexed SQL lookup on a single connection.
+- A single critical section serializes catalog access and mutation. A committed upsert is published before its 204 response; any exception makes the catalog not-ready until restart. This is a conservative control baseline, not an optimal concurrent reader design or a separate single-writer queue.
+- The HTTP listener(s) use the same controller and catalog; async multiple listeners use hsoReusePort, not multiple processes. Loopback only. No TLS, production authentication, or remote exposure.
+- GET /health, /ready, /plain, /r/{code}, /metrics. GET /r/{code} returns 302 with exact Location for an active unexpired mapping, 404 for absent/revoked/expired, 400 for malformed codes, 503 if unavailable. POST /links accepts fixture-only ASCII tab-separated code, synthetic target, expiry in Unix seconds (0 = never), active (0/1). Upsert is 204; memory mode refuses mutation with 409. Limit 1M mappings. No redirects are followed.
+- Metrics count resolved/missed lookups and successful mutations, not delivered HTTP responses or click analytics.
+
+## Run locally
+
+Set MORMOT_DIR to a clean official checkout, FPC_BIN to FPC 3.2.5 and optionally LAB_MORMOT_SHA. Run from the repository root:
+
+```bash
+python3 scripts/qualify-scale-01.py --profile smoke
+python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-threads 2
+```
+
+Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs native suites and independent HTTP checks, listener configurations 1x2/2x2/4x1, parallel deterministic reads, persistent mutation/revocation/expiry, crash after acknowledged write and reopen with independent SQL checks. Screening adds optional wrk with Lua response oracle, fixed key/plaintext, local closed-loop, 10s warmup/20s measured, 18 trials; no claim of saturation or uniform/Zipf capacity. If wrk is absent, screening is blocked without installation. Evidence always goes to build/evidence/SCALE-01A-*.tar.xz and .sha256. Do not run simultaneously with other workloads. The runner requires a clean committed source tree.
+
+No compiler/runtime available to the remote author. All native, wire, allocator and benchmark results are pending actual execution. Analytics OFF only; ASYNC/DURABLE, bounded journal and writer queue, fault during in-flight commit, load ramp, external generator/VM and V4 capacity remain open. No product dependency change.

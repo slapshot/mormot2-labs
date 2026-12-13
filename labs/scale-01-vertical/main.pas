@@ -1,0 +1,278 @@
+program LabScale01;
+
+{$mode delphi}{$H+}
+
+uses
+  {$I mormot.uses.inc}
+  SysUtils, Classes, mormot.core.base, mormot.core.test,
+  mormot.net.http, mormot.net.server, mormot.net.async,
+  mormot.db.raw.sqlite3.static, lab.native.runner, lab.temp.db,
+  lab.scale.contracts, lab.scale.catalog, lab.scale.http;
+
+type
+  TScaleTests = class(TSynTestCase)
+  published
+    procedure Validation;
+    procedure ResidentIndex;
+    procedure CatalogParityAndRestart;
+    procedure ConcurrentPublication;
+  end;
+
+  TScaleSuite = class(TSynTests)
+  published
+    procedure Scale;
+  end;
+
+  TReadProbe = class(TThread)
+  private
+    FCatalog: TScaleCatalog;
+    FFailed: Boolean;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(Catalog: TScaleCatalog);
+    property Failed: Boolean read FFailed;
+  end;
+
+constructor TReadProbe.Create(Catalog: TScaleCatalog);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FCatalog := Catalog;
+end;
+
+procedure TReadProbe.Execute;
+var
+  I: Integer;
+  Target: RawUtf8;
+begin
+  try
+    for I := 1 to 2000 do
+      if (FCatalog.Resolve('l1', 1, Target) <> loFound) or
+        ((Target <> 'https://example.invalid/v1/1') and
+         (Target <> 'https://example.invalid/changed')) then
+      begin
+        FFailed := True;
+        Exit;
+      end;
+  except
+    FFailed := True;
+  end;
+end;
+
+procedure TScaleTests.Validation;
+var
+  Code: RawUtf8;
+  V: TLinkValue;
+begin
+  Check(ValidCode('l1'));
+  Check(not ValidCode(''));
+  Check(not ValidCode('a/b'));
+  Check(not ValidCode('ABC'));
+  Check(ParseMutation('l1'#9'https://example.invalid/new'#9'10'#9'1', Code, V));
+  Check((Code = 'l1') and (V.Expires = 10) and V.Active);
+  Check(not ParseMutation('l1'#9'https://example.invalid/a'#13#10'b'#9'0'#9'1', Code, V));
+  Check(not ParseMutation('l1'#9'https://other.invalid/a'#9'0'#9'1', Code, V));
+  Check(not ParseMutation('l1'#9'https://example.invalid/a'#9'-1'#9'1', Code, V));
+  Check(not ParseMutation('l1'#9'https://example.invalid/a'#9'0'#9'1'#9'1', Code, V));
+end;
+
+procedure TScaleTests.ResidentIndex;
+var
+  Index: TScaleIndex;
+  V, Old: TLinkValue;
+begin
+  Index := TScaleIndex.Create(1);
+  try
+    Index.Put('l1', FixtureValue(1));
+    Index.Put('l2', FixtureValue(2));
+    Check(Index.Count = 2);
+    Check(Index.Find('l1', Old));
+    V := FixtureValue(3);
+    Index.Put('l1', V);
+    Check(Index.Count = 2, 'Upsert cannot duplicate identity');
+    Check(Index.Find('l1', V));
+    Check(V.Target = 'https://example.invalid/v1/3');
+    Check(Old.Target = 'https://example.invalid/v1/1', 'Copy survives publication');
+    Check(not Index.Find('missing', V));
+  finally Index.Free end;
+end;
+
+procedure TScaleTests.CatalogParityAndRestart;
+var
+  Temp: TLabTempDb;
+  Catalog: TScaleCatalog;
+  Mode: TScaleMode;
+  V: TLinkValue;
+  Target: RawUtf8;
+begin
+  Catalog := TScaleCatalog.Create(scMemory, 10, '-', False);
+  try
+    Check(Catalog.Resolve('l1', 1, Target) = loFound);
+    Check(Target = 'https://example.invalid/v1/1');
+    Check(Catalog.Mutate('l1', FixtureValue(2)) = loReadOnly);
+  finally Catalog.Free end;
+  for Mode := scResident to scSqlite do
+  begin
+    Temp := TLabTempDb.Create;
+    try
+      Catalog := TScaleCatalog.Create(Mode, 10, Temp.Path, False);
+      try
+        Check(Catalog.Ready);
+        Check(Catalog.Resolve('l10', 1, Target) = loFound);
+        Check(Target = 'https://example.invalid/v1/10');
+        Check(Catalog.Resolve('missing', 1, Target) = loMissing);
+        V := FixtureValue(2);
+        V.Expires := 10;
+        Check(Catalog.Mutate('l1', V) = loUpdated);
+        Check(Catalog.Resolve('l1', 9, Target) = loFound);
+        Check(Target = V.Target);
+        Check(Catalog.Resolve('l1', 10, Target) = loMissing);
+        V.Active := False;
+        Check(Catalog.Mutate('l2', V) = loUpdated);
+        Check(Catalog.Resolve('l2', 1, Target) = loMissing);
+        Check(Catalog.Mutate('new', FixtureValue(3)) = loUpdated);
+      finally Catalog.Free end;
+      Catalog := TScaleCatalog.Create(Mode, 10, Temp.Path, True);
+      try
+        Check(Catalog.Resolve('l1', 9, Target) = loFound);
+        Check(Target = 'https://example.invalid/v1/2');
+        Check(Catalog.Resolve('l1', 10, Target) = loMissing);
+        Check(Catalog.Resolve('l2', 1, Target) = loMissing);
+        Check(Catalog.Resolve('new', 1, Target) = loFound);
+        Check(Target = 'https://example.invalid/v1/3');
+      finally Catalog.Free end;
+      Check(Temp.Cleanup);
+    finally Temp.Free end;
+  end;
+end;
+
+procedure TScaleTests.ConcurrentPublication;
+var
+  Temp: TLabTempDb;
+  Catalog: TScaleCatalog;
+  A, B: TReadProbe;
+  V: TLinkValue;
+  Target: RawUtf8;
+begin
+  Temp := TLabTempDb.Create;
+  try
+    Catalog := TScaleCatalog.Create(scResident, 10, Temp.Path, False);
+    A := nil;
+    B := nil;
+    try
+      A := TReadProbe.Create(Catalog);
+      A.Start;
+      B := TReadProbe.Create(Catalog);
+      B.Start;
+      V := FixtureValue(1);
+      V.Target := 'https://example.invalid/changed';
+      Check(Catalog.Mutate('l1', V) = loUpdated);
+      A.WaitFor;
+      B.WaitFor;
+      Check(not A.Failed);
+      Check(not B.Failed);
+      Check(Catalog.Resolve('l1', 1, Target) = loFound);
+      Check(Target = V.Target, 'Read after commit/publication');
+    finally
+      // TThread.Destroy joins; readers have a finite iteration budget.
+      B.Free;
+      A.Free;
+      Catalog.Free;
+    end;
+    Check(Temp.Cleanup);
+  finally Temp.Free end;
+end;
+
+procedure TScaleSuite.Scale;
+begin
+  AddCase(TScaleTests);
+end;
+
+function Serve: Integer;
+var
+  Port, Listeners, Workers, Count, I: Integer;
+  Mode: TScaleMode;
+  OptionName, Transport, Command, Action: string;
+  Options: THttpServerOptions;
+  Catalog: TScaleCatalog;
+  Controller: TScaleHttp;
+  Servers: array of THttpServerSocketGeneric;
+  ServerClass: THttpServerSocketGenericClass;
+  Address: RawUtf8;
+begin
+  Result := 2;
+  if (ParamCount <> 10) or (ParamStr(1) <> 'serve') then Exit;
+  if not TryStrToInt(ParamStr(2), Port) or
+    not TryStrToInt(ParamStr(3), Listeners) or
+    not TryStrToInt(ParamStr(4), Workers) or
+    not TryStrToInt(ParamStr(6), Count) then Exit;
+  if (Port < 1024) or (Port > 65535) or (Listeners < 1) or (Listeners > 4) or
+     (Workers < 1) or (Workers > 16) or (Workers * Listeners > 16) or
+     (Count < 1) or (Count > SCALE_MAX_LINKS) then Exit;
+  if ParamStr(5) = 'memory' then Mode := scMemory
+  else if ParamStr(5) = 'resident' then Mode := scResident
+  else if ParamStr(5) = 'sqlite' then Mode := scSqlite
+  else Exit;
+  Action := ParamStr(8);
+  if (Action <> 'new') and (Action <> 'reopen') then Exit;
+  OptionName := ParamStr(9);
+  Transport := ParamStr(10);
+  Options := [];
+  if OptionName = 'smooth' then Include(Options, hsoThreadSmooting)
+  else if OptionName = 'affinity' then Include(Options, hsoThreadCpuAffinity)
+  else if OptionName <> 'baseline' then Exit;
+  if Transport = 'async' then ServerClass := THttpAsyncServer
+  else if (Transport = 'sync') and (Listeners = 1) and (Options = []) then
+    ServerClass := THttpServer
+  else Exit;
+  if Listeners > 1 then Include(Options, hsoReusePort);
+  Catalog := nil;
+  Controller := nil;
+  try
+    try
+      Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen');
+      Catalog.ReportStorage;
+      Controller := TScaleHttp.Create(Catalog);
+      Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
+      SetLength(Servers, Listeners);
+      for I := 0 to High(Servers) do
+      begin
+        Servers[I] := ServerClass.Create(Address, nil, nil, 'scale-01',
+          Workers, 30000, Options);
+        Servers[I].MaximumAllowedContentLength := 1024;
+        Servers[I].OnRequest := Controller.Handle;
+        Servers[I].WaitStarted(10);
+      end;
+      {$ifdef FPC_X64MM}
+      WriteLn('ALLOCATOR ', Trim(FPCMM_FLAGS));
+      {$else}
+      WriteLn('ALLOCATOR RTL');
+      {$endif}
+      WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
+      Flush(Output);
+      ReadLn(Command);
+      Result := 0;
+    finally
+      for I := High(Servers) downto 0 do Servers[I].Free;
+      Controller.Free;
+      Catalog.Free;
+    end;
+  except
+    on E: Exception do
+    begin
+      WriteLn(StdErr, 'FAIL ', E.ClassName, ': ', E.Message);
+      Result := 1;
+    end;
+  end;
+end;
+
+begin
+  if ParamCount = 0 then RunNativeSuite(TScaleSuite, 'SCALE-01 - native catalog')
+  else
+  begin
+    ExitCode := Serve;
+    if ExitCode = 2 then
+      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async');
+  end;
+end.

@@ -29,6 +29,10 @@ case "${LAB_BUILD_PROFILE:-debug}:${LAB_MEMORY_MANAGER:-rtl}:$lab" in
     out="$ROOT/build/benchmarks/mm/fpcx64mm/$lab"
     cmd+=(-dFPC_X64MM -Xm) ;;
   benchmark:rtl:13-api-contract-v1) cmd+=(-Xm) ;;
+  benchmark:rtl:scale-01-vertical) cmd+=(-Xm) ;;
+  benchmark:server:scale-01-vertical)
+    out="$ROOT/build/benchmarks/mm/server/$lab"
+    cmd+=(-dFPC_X64MM -Xm) ;;
   debug:rtl:24-memory-allocators|benchmark:rtl:24-memory-allocators) cmd+=(-Xm) ;;
   benchmark:server:24-memory-allocators|benchmark:boost:24-memory-allocators|benchmark:libc:24-memory-allocators|benchmark:server-leaks:24-memory-allocators)
     manager="$LAB_MEMORY_MANAGER"

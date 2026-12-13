@@ -72,3 +72,5 @@ Vedi la [qualifica riferita alla revisione](../docs/evidence/2026-12-06-standalo
 | [unit-boundaries](unit-boundaries/README.it.md) | Suite nativa |
 
 Vedi [stato migrazione](../docs/MIGRATION.it.md).
+
+[SCALE-01 — Scalabilità verticale](scale-01-vertical/README.it.md): sorgenti candidati, da qualificare.

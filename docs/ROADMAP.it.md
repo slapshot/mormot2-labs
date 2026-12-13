@@ -15,3 +15,7 @@ Non duplicare Lab 18–24, 30 e 31. Prima verificare il codice upstream pinned. 
 ## Lab 44 — Isolamento MVC-App
 
 Gate headless nativo candidato con riuso del core della control room. Qualificare al pin; poi valutare parità adapter di persistenza ed eventi tipizzati soltanto ai confini necessari.
+
+## SCALE-01 — Primo incremento candidato
+
+HTTP e catalogo residente/SQLite con mutazioni serializzate e ricostruzione all’avvio. Test nativi e runner esterno da eseguire; journal analytics e capacità sostenuta restano aperti. [Registro](../labs/scale-01-vertical/PROGRESS.md).

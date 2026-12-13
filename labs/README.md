@@ -72,3 +72,5 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [unit-boundaries](unit-boundaries/README.md) | Native suite |
 
 See [migration status](../docs/MIGRATION.md).
+
+[SCALE-01 — Vertical scalability](scale-01-vertical/README.md): candidate source, NOT RUN.
