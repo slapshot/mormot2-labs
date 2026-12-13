@@ -47,3 +47,7 @@ Sono pubblici il capitolo campione e il [caso di studio sulla compilazione paral
 Metodo: problema, invarianti, architettura, sorgenti e revisione registrata, prova positiva/negativa, misura, limiti, esercizi e riferimenti. Nessun log grezzo o dato di infrastruttura privata. Le misure del libro devono riferirsi al commit realmente verificato, non alla semplice importazione del sorgente.
 
 Gli esercizi correnti utilizzano checkout ufficiale mORMot2 pulito e SQLite dinamico; registrare le revisioni effettive anziché imporre il vecchio pin. Le evidenze storiche conservano la toolchain originale.
+
+## Ricerca avanzata (pianificata)
+
+[HTTP-BASE-01](../../labs/15-http-benchmark/SPEC.md) recupera i benchmark dei Lab 15/16 prima di [SCALE-01/02](../research/SCALE-00.md). Temi futuri: tuning HTTP, allocatori, scalabilità verticale, load balancing, replica ORM, consistenza e durabilità. Nessun risultato ancora misurato; il volume avanzato è un possibile progetto editoriale separato, non un libro pubblicato. Mantenere distinti i fondamenti.
