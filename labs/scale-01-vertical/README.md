@@ -28,4 +28,4 @@ Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs nat
 
 ## Next control: storage lookup
 
-`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` adds 12 serial matched trials for MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 and 256 connections, 1x4 async, 50k links and the same fixed key. The new orchestration has not yet been executed. It retains native/wire tests and does not change Pascal sources. No claim of actual lock contention or saturation; database paths are owned fixtures.
+`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` adds 12 serial matched trials for MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 and 256 connections, 1x4 async, 50k links and the same fixed key. The orchestration passed its functional and response checks. [Exploratory results](../../docs/evidence/2026-12-13-scale-01a-compare.md): concurrent desktop CPU load reported; no definitive performance ranking. It retains native/wire tests and does not change Pascal sources. No claim of actual lock contention or saturation; database paths are owned fixtures.

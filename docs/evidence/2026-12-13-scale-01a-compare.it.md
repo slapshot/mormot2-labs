@@ -1,0 +1,9 @@
+# SCALE-01A — confronto storage esplorativo, 13 dicembre 2026
+
+[Report completo, tabella e provenienza](2026-12-13-scale-01a-compare.md). Commit 6f8a0f47, upstream 18b2c462, FPC 3.2.5, SQLite 3.54.1 alt1. SHA256 verificato: 268194f71980fd8f3b9186c24fc6d7fa21436382efd4b34e9788c5fcf56c8472.
+
+PASS funzionale: tre build, 186/186 asserzioni, HeapTrc zero, 4800 letture concorrenti deterministiche, quattro prove crash dopo ACK/reopen con oracle SQLite. 12 misure, 52.328.137 risposte corrette più 26.154.446 in warm-up, zero errori nei 24 log wrk. **Prestazioni esplorative, non definitive:** l'operatore segnala altre attività CPU concorrenti sui desktop della workstation. Intensità, temperatura, frequenza e occupazione complessiva non registrate; una misura per cella, niente isolamento. Lo stesso limite va considerato nello screening locale precedente finché non ne sia accertato l'isolamento.
+
+50k link, chiave fissa, loopback closed-loop, 64/256 connessioni, 2 thread client, async 1x4. RESIDENT osservato al 93,1–100,3% del throughput MEMORY, 2,13–2,27 volte SQLITE diretto, che usa una connessione serializzata e prepara/esegue la query per richiesta. A 256 connessioni SERVER: MEMORY 267.838 req/s, RESIDENT 249.468 (p99 1,192 ms, RSS 22,36 MiB), SQLITE 116.986 (p99 3,701 ms, RSS 13,94 MiB). Nessuna conclusione causale sulle piccole differenze, sui lock o sulla capacità di SQLite ottimizzato. SERVER ha RSS campionato inferiore in tutte le sei coppie.
+
+Conservare il catalogo residente come candidato; qualificare nuovi contratti concorrenti separatamente e confrontare sincronizzazione baseline/alternativa con distribuzioni chiavi e mutazioni. Per la campagna definitiva usare host isolato, ripetizioni, misure host e generatore indipendente. Journal ASYNC/DURABLE e capacità sostenuta restano aperti. Nessun cambio produttivo.

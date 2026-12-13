@@ -19,4 +19,4 @@ Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../.
 
 ## Prossimo confronto storage
 
-`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` aggiunge 12 prove seriali matched per MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 e 256 connessioni, async 1x4, 50k link e stessa chiave. Nuovo runner candidato non ancora eseguito; nessuna modifica Pascal. Non dimostra ancora contesa o saturazione.
+`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` aggiunge 12 prove seriali matched per MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 e 256 connessioni, async 1x4, 50k link e stessa chiave. Runner eseguito con esito funzionale PASS; [risultati esplorativi](../../docs/evidence/2026-12-13-scale-01a-compare.it.md), altre attività CPU sui desktop della workstation. Nessuna classifica prestazionale definitiva; nessuna modifica Pascal. Non dimostra ancora contesa o saturazione.
