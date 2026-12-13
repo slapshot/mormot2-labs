@@ -5,3 +5,7 @@ Allocazioni/refill e lifetime oggetti bounded; test nativi di checksum e contegg
 Build: `bash scripts/build-labs.sh 24-memory-allocators`. Status: candidate, NOT RUN in this repository.
 
 [English](README.md)
+
+## Approfondimento
+
+[MM-REQUAL-01](REQUALIFICATION.md) — recupero pianificato della matrice storica degli allocatori, ownership cross-thread e churn prolungato, a partire dalla nuova baseline HTTP dei Lab 15/16. Nuovo gate non eseguito.
