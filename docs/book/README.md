@@ -47,3 +47,7 @@ The sample chapter and the [parallel build case study](en/06-01-parallel-builds.
 Method: problem, invariants, architecture, source and recorded revision, positive/negative tests, measurement, limitations, exercises and references. No raw logs or private infrastructure data. Measurements must refer to the revision actually verified, not a source import.
 
 Current exercises use a clean official mORMot2 checkout and dynamic SQLite; record actual revisions rather than require an old pin. Historical evidence retains its original toolchain.
+
+## Advanced research (planned)
+
+[HTTP-BASE-01](../../labs/15-http-benchmark/SPEC.md) recovers Lab 15/16 benchmarks before [SCALE-01/02](../research/SCALE-00.md). Future topics: HTTP tuning, allocator comparisons, vertical scaling, load balancing, ORM replication, consistency and durability. No measurements yet; advanced volume is a possible separate editorial project, not a published book. Keep fundamental chapters distinct.
