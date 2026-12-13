@@ -11,3 +11,6 @@ Status: planned. Same dataset, workload, protocol and revision for horizontal co
 
 ## Acceptance and reporting
 Correctness: zero false 404/incorrect Location for stable active mappings; acknowledged mutations visible to subsequent requests; no unexplained errors; no memory leak in native debug suite; replay/ack reconciliation with no lost acknowledged durable events in tested crash model. ASYNC reports all deliberate drops and remaining queued work. Report status counts, p50/p95/p99 (include errors separately), offered/completed RPS, CPU/core, RSS, bytes/event, disk I/O, queue high-water, backlog slope, recovery time. For screening define provisional SLO p95 <= 10.5 ms, p99 <= 25 ms, unexpected errors <= 0.1%, no growing backlog; correctness failures always fail. Use stable highest rate meeting SLO across repeats; targets 5k/20k/50k/100k RPS are milestones, never promised or required. Record uncertainty, raw local CSV/JSON and sanitized aggregate evidence. Do not publish private host names/IPs. Use best supported configuration as SCALE-02 baseline.
+
+
+D2 concrete candidate: [closed-loop capacity screening protocol](CAPACITY-SCREEN.md). This is a fixed-key exploratory screen, not the offered-rate finalist gate.

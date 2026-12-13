@@ -38,3 +38,6 @@ SCALE-01D1 candidato (NON ESEGUITO): [contratto e gate di osservabilità](OBSERV
 
 
 D1 PASS funzionale locale, [evidenza recuperata verificata](../../docs/evidence/2026-12-13-scale-01d1.it.md). Capacità NON ESEGUITA.
+
+
+D2 candidato: [screening capacità](CAPACITY-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. NON ESEGUITO.

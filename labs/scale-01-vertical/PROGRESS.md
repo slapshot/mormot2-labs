@@ -47,3 +47,8 @@ Technical KB and book draft synchronized with A–C2, including exploratory limi
 
 
 D1 verified local functional PASS at 1928f80: [evidence](../../docs/evidence/2026-12-13-scale-01d1.md). 624/624, zero HeapTrc outstanding, six telemetry trials, recovered archive independently checked. No capacity qualification. Archive publication fix candidate, D2 next. KB and manuscript follow-up tracked separately.
+
+
+## SCALE-01D2 — Capacity screening candidate / NOT RUN
+
+[Protocol](CAPACITY-SCREEN.md) / [IT](CAPACITY-SCREEN.it.md). 12 serial fixed-key closed-loop cells, overload-aware oracle, telemetry and aggregate SQL drain checks; no new Pascal logic. `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. No capacity qualification. D1 evidence retained; KB and manuscript D2 evidence updates pending execution.

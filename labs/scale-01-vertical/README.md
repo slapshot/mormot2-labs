@@ -47,3 +47,6 @@ SCALE-01D1 candidate (NOT RUN): [observability contract and gate](OBSERVABILITY.
 
 
 D1 local functional PASS, [verified recovered evidence](../../docs/evidence/2026-12-13-scale-01d1.md). Capacity NOT RUN.
+
+
+D2 candidate: [capacity screening](CAPACITY-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. NOT RUN.
