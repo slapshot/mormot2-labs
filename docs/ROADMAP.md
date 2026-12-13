@@ -16,6 +16,6 @@ Avoid duplication of historical Labs 18–24, 30 and 31. First inspect the pinne
 
 Candidate native headless gate reusing MVC control room core. Qualify against pinned toolchain; then consider persistence adapter parity and typed events only where needed.
 
-## SCALE-01 — First candidate increment
+## SCALE-01 — local functional baseline qualified through C2
 
-HTTP and resident/SQLite catalog with serialized mutations and restart rebuild. Native tests and external runner pending execution; analytics journal and sustainable capacity remain open. [Ledger](../labs/scale-01-vertical/PROGRESS.md).
+HTTP/resident catalog, concurrent read model, ASYNC and DURABLE analytics and process-crash recovery. [Verified C2 evidence](evidence/2026-12-13-scale-01c2.md). A screening/storage comparison exploratory, not capacity. Next SCALE-01D (controlled performance and remaining failure scope), then SCALE-02 native ORM replication and multi-node qualification. [Ledger](../labs/scale-01-vertical/PROGRESS.md).

@@ -13,3 +13,7 @@ Status: CANDIDATE / NOT RUN. Preserve OFF/ASYNC as controls. C1 reported 507 ass
 - Upstream raw SQLite transaction, statement reuse, TSynQueue and prior Labs 23c2/24 reused. No new broker or consensus. Native ORM TRecordVersion replication already specified in SCALE-02 H3; SQL direct journal does not automatically feed it.
 
 Run `python3 scripts/qualify-scale-01.py --profile durable`. Includes A/B/C1 regressions, DEBUG RTL HeapTrc, release RTL/SERVER, independent HTTP/SQLite and owned-process crash windows. Evidence SCALE-01C2-*.tar.xz and checksum. No throughput benchmark. V3 still has link writer queue and retention work; V4 and multi-VM pending.
+
+## Qualification update — 13 December 2026
+
+See [verified SCALE-01C2 evidence](../../docs/evidence/2026-12-13-scale-01c2.md). C2 executed the relevant local regressions and durable crash/replay checks; historical candidate statements above describe the initial proposal, not current gate status. Performance, additional storage failure cases and distribution remain open.

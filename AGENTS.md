@@ -24,3 +24,7 @@ Before adopting a named pattern, check primary sources, supersession/deprecation
 ## Build orchestration and closure
 
 Use scripts/benchmark-build.py for independent console builds; four jobs is the conservative measured-host recommendation, not a universal optimum. Keep generated logs private and do not overlap other build/test processes. Runtime benchmarks remain isolated/sequential; regress final parallel binaries independently. Record wall time, worker count, provenance and limitations; do not equate build speedup with runtime speedup. Close increments with evidence, bilingual documentation, explicit open issues and branch consolidation. Preserve historical toolchain references in dated evidence. No new worktree or component unless justified.
+
+## Continuous documentation closure
+
+For each meaningful increment, consolidate the bilingual lab documentation, evidence/ledger and applicable roadmap, then update the corresponding technical knowledge card and the private manuscript/advanced-volume draft. Use existing documentation structures; avoid duplicate prose. Separate executed test evidence, operator-reported results, exploratory measurements and planned work. Link to exact source/evidence revisions; never promote an unqualified benchmark or planned feature to PASS. Record the documentation follow-up status if cross-repository access is unavailable. Do not copy raw archives or private source into the public Labs tree, and do not publish or merge the book without explicit approval.

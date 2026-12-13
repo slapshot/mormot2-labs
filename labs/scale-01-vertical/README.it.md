@@ -15,20 +15,20 @@ python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-t
 
 Impostare MORMOT_DIR, FPC_BIN 3.2.5 e opzionalmente LAB_MORMOT_SHA. Smoke: build separate RTL debug/HeapTrc, RTL release, SERVER release, suite native, oracle HTTP, letture concorrenti, listener multipli, commit/pubblicazione, crash dopo ACK e riapertura con oracle SQLite. Screen opzionale: wrk con verifica Lua delle risposte, plaintext/chiave fissa, closed-loop locale, 18 prove da 10 s warmup + 20 s misura. Non misura ancora capacità sostenuta a ciclo aperto o distribuzioni uniformi/Zipf. Se manca wrk, nessuna installazione automatica.
 
-Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../../docs/evidence/2026-12-13-scale-01a.it.md): 186 asserzioni native, HeapTrc zero, 95.130.394 risposte corrette misurate. Sorgente qualificato 45861e15. Restano aperti coda writer, journal analytics ASYNC/DURABLE, fault in-flight, carico misto prestazionale, generatore indipendente, VM e capacità sostenuta. Non modificare i prodotti.
+Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../../docs/evidence/2026-12-13-scale-01a.it.md): 186 asserzioni native, HeapTrc zero, 95.130.394 risposte corrette misurate. Sorgente qualificato 45861e15. Campagna A storica con analytics OFF. C1/C2 hanno poi qualificato ASYNC/DURABLE nello scope locale. Restano aperti coda writer link, ulteriori guasti storage, carico misto, generatore indipendente, VM e capacità sostenuta. Non modificare i prodotti.
 
 ## Prossimo confronto storage
 
 `python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` aggiunge 12 prove seriali matched per MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 e 256 connessioni, async 1x4, 50k link e stessa chiave. Runner eseguito con esito funzionale PASS; [risultati esplorativi](../../docs/evidence/2026-12-13-scale-01a-compare.it.md), altre attività CPU sui desktop della workstation. Nessuna classifica prestazionale definitiva; nessuna modifica Pascal. Non dimostra ancora contesa o saturazione.
 
-## SCALE-01B candidato
+## SCALE-01B — regressioni funzionali incluse in C2
 
-[Contratto di concorrenza](CONCURRENCY.md). Default `critical`; argomento finale CLI `rw` per resident/memory. Prima `python3 scripts/qualify-scale-01.py --profile concurrency`; dopo review funzionale opzionale `--profile lock-screen --connections 256 --client-threads 2`. Evidence SCALE-01B-*.tar.xz e checksum. Candidato NON ESEGUITO; risultati SCALE-01A riferiti ai commit precedenti.
+[Contratto di concorrenza](CONCURRENCY.md). Default `critical`; argomento finale CLI `rw` per resident/memory. Prima `python3 scripts/qualify-scale-01.py --profile concurrency`; dopo review funzionale opzionale `--profile lock-screen --connections 256 --client-threads 2`. Evidence SCALE-01B-*.tar.xz e checksum. Gate originale PASS riferito, regressioni verificate in C2; confronto prestazionale lock aperto. Risultati SCALE-01A riferiti ai commit precedenti.
 
-## SCALE-01C1 candidato
+## SCALE-01C1 — ASYNC
 
-[Contratto analytics ASYNC](ANALYTICS.md). Coda nativa bounded di record managed, singolo writer batch e SQLite separato. HTTP 302 conferma ammissione RAM, non durabilità; saturazione 503. `python3 scripts/qualify-scale-01.py --profile analytics` verifica funzionalità e produce evidence SCALE-01C1-*.tar.xz. Candidato NON ESEGUITO; DURABLE e replay ancora aperti.
+[Contratto analytics ASYNC](ANALYTICS.md). Coda nativa bounded di record managed, singolo writer batch e SQLite separato. HTTP 302 conferma ammissione RAM, non durabilità; saturazione 503. `python3 scripts/qualify-scale-01.py --profile analytics` verifica funzionalità e produce evidence SCALE-01C1-*.tar.xz. Gate originale PASS riferito; regressioni ASYNC e perdita ammessa dopo crash verificate in C2.
 
-## SCALE-01C2 candidato
+## SCALE-01C2 — PASS funzionale locale verificato
 
-[Journal durevole](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 PASS riferito. C2 NON ESEGUITO. Schema fixture v2 separato; modello crash processo, non perdita del disco.
+[Journal durevole](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 PASS riferito. C2 verificato: 579/579 asserzioni, HeapTrc zero, 400/400 ACK preservati per allocatore dopo crash del processo e quattro finestre controllate. [Evidenze](../../docs/evidence/2026-12-13-scale-01c2.it.md). Capacità NON ESEGUITA. Schema fixture v2 separato; modello crash processo, non perdita del disco.

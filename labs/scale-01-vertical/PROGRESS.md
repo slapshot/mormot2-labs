@@ -13,7 +13,7 @@ Next: SCALE-01D controlled capacity engineering. Preserve qualified baselines; c
 
 Source references at prior qualified pin: [TFB raw](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/ex/techempower-bench/raw.pas), [IKeyValue](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/core/mormot.core.collections.pas), [TSqlDataBase / TSqlRequest](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/db/mormot.db.raw.sqlite3.pas), [HTTP request context](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/net/mormot.net.http.pas). Reused API patterns from Labs 13, 23b/23b2, 30/30B; no third-party code import.
 
-## SCALE-01B — concurrent resident read model (CANDIDATE / NOT RUN)
+## SCALE-01B — concurrent resident read model (historical candidate contract)
 
 [Contract and protocol](CONCURRENCY.md). Keep critical as default; optional RW candidate uses a writer gate across SQL and native TRWLightLock only around index operations/publication. Native tests include failure after commit before publish, exact hit accounting, and recovery. Runner `--profile concurrency` is functional; `--profile lock-screen` is optional exploratory A/B. No allocator or product policy change. No performance ranking or contention claim.
 
@@ -21,7 +21,7 @@ Source references at prior qualified pin: [TFB raw](https://github.com/synopse/m
 
 Operator runner summary at 630cfcb68b9acec7ddfd5e2da052b78b6e1886e1: exit 0, 3 builds, 276/276 assertions, HeapTrc gate, 8000 deterministic concurrent reads, six crash-after-ack/reopen and independent SQL scenarios. Archive SCALE-01B-concurrency-20261213T181230Z-rkxwgvjd.tar.xz, reported SHA256 923e9c3488dabddbc7d46ae4cfb9c6507a448a1c081dbe0baa0ac42e84a6ae35; independent archive review deferred. No lock benchmark or production choice.
 
-## SCALE-01C1 candidate / NOT RUN
+## SCALE-01C1 — historical candidate contract
 
 [Analytics contract](ANALYTICS.md): ASYNC RAM admission, managed record FIFO, bound including in-flight, worker batches and separate SQLite WAL/FULL. Native rollback/drain/ownership and independent HTTP/SQL oracle. OFF remains default. Run `python3 scripts/qualify-scale-01.py --profile analytics`. DURABLE, replay, sink idempotency and capacity remain open. No product changes.
 
@@ -35,3 +35,7 @@ Operator output d0f62e81adf8371f0e6cc7e254f14b12f5475736: three builds, 507/507 
 
 
 Independent review: source 71ac6cf6997feae08480efcd1f4fc471c65614a7, archive SHA256 recomputed `8cbdaad960b10ae183b0edf53684b0c4799d95cde511d14100eb7b7e416f6da3`. 579/579 assertions, 10265/10265 debug allocations freed. Both allocators: 400/400 acknowledged events survive ordinary crash; four controlled pre/post-ACK crash windows pass, archived SQLite sink and journal reconciled. [Evidence](../../docs/evidence/2026-12-13-scale-01c2.md). Capacity NOT RUN; no power-loss or storage-loss claim. Earlier B/C1 archives not independently inspected, but regression coverage executed and verified in C2.
+
+## Documentation closure — 13 December 2026
+
+Technical KB and book draft synchronized with A–C2, including exploratory limits and process-crash scope. Cross-repository documentation closure is now required in AGENTS.md. No raw evidence published. Next: SCALE-01D; no new tests or product changes in this documentation commit.

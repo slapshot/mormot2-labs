@@ -25,3 +25,7 @@ Run `python3 scripts/qualify-scale-01.py --profile analytics`. C2 must implement
 ## C2 extension
 
 The ASYNC contract above is unchanged. C1 operator output reports PASS. See [DURABLE.md](DURABLE.md) for the new candidate; no automatic equivalence between ASYNC and DURABLE.
+
+## Qualification update — 13 December 2026
+
+See [verified SCALE-01C2 evidence](../../docs/evidence/2026-12-13-scale-01c2.md). C2 executed the relevant local regressions and durable crash/replay checks; historical candidate statements above describe the initial proposal, not current gate status. Performance, additional storage failure cases and distribution remain open.

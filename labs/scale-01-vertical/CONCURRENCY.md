@@ -25,3 +25,7 @@ Functional: native DEBUG RTL HeapTrc, RTL/SERVER release, existing regressions p
 Optional exploratory A/B: same binary, 50k RESIDENT links, fixed l1, RTL/SERVER, critical/RW, 64/256 connections, async 1x4, one run per cell, 10 s warmup / 20 s measured, existing wrk Lua response oracle. `--profile lock-screen --connections 256 --client-threads 2`. No lock wait instrumentation, no claim of causal contention or superiority. Uniform/skewed timed distributions, mixed writes, repeated trials, independent generator and isolated host are deferred to controlled qualification. Do not select production policy from single trials on busy desktop. Evidence under build/evidence/SCALE-01B-*.tar.xz + SHA256.
 
 Decision: use TRWLightLock rather than reader-preferred TOSRWLightLock or upgrade-capable TRWLock because candidate has short reads/publication, no upgrade requirement and prefers pending writers. Keep blocking writer mutex over SQL. Not lock-free; not a new general synchronization abstraction.
+
+## Qualification update — 13 December 2026
+
+See [verified SCALE-01C2 evidence](../../docs/evidence/2026-12-13-scale-01c2.md). C2 executed the relevant local regressions and durable crash/replay checks; historical candidate statements above describe the initial proposal, not current gate status. Performance, additional storage failure cases and distribution remain open.

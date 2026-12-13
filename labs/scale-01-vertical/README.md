@@ -24,20 +24,20 @@ python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-t
 
 Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs native suites and independent HTTP checks, listener configurations 1x2/2x2/4x1, parallel deterministic reads, persistent mutation/revocation/expiry, crash after acknowledged write and reopen with independent SQL checks. Screening adds optional wrk with Lua response oracle, fixed key/plaintext, local closed-loop, 10s warmup/20s measured, 18 trials; no claim of saturation or uniform/Zipf capacity. If wrk is absent, screening is blocked without installation. Evidence always goes to build/evidence/SCALE-01A-*.tar.xz and .sha256. Do not run simultaneously with other workloads. The runner requires a clean committed source tree.
 
-[Verified local screening evidence](../../docs/evidence/2026-12-13-scale-01a.md): 186 native assertions, HeapTrc zero, 95,130,394 measured correct responses. Tested source 45861e15. Analytics OFF only; ASYNC/DURABLE, bounded journal and writer queue, fault during in-flight commit, load ramp, external generator/VM and V4 capacity remain open. No product dependency change.
+[Verified local screening evidence](../../docs/evidence/2026-12-13-scale-01a.md): 186 native assertions, HeapTrc zero, 95,130,394 measured correct responses. Tested source 45861e15. Historical A campaign used analytics OFF only. C1/C2 subsequently qualified local ASYNC/DURABLE; link writer queue, additional storage faults, load ramp, independent generator/VM and V4 capacity remain open. No product dependency change.
 
 ## Next control: storage lookup
 
 `python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` adds 12 serial matched trials for MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 and 256 connections, 1x4 async, 50k links and the same fixed key. The orchestration passed its functional and response checks. [Exploratory results](../../docs/evidence/2026-12-13-scale-01a-compare.md): concurrent desktop CPU load reported; no definitive performance ranking. It retains native/wire tests and does not change Pascal sources. No claim of actual lock contention or saturation; database paths are owned fixtures.
 
-## SCALE-01B candidate
+## SCALE-01B — functional regression included in C2
 
-[Concurrency contract](CONCURRENCY.md). Default `critical`; optional final CLI argument `rw` for resident/memory only. Run `python3 scripts/qualify-scale-01.py --profile concurrency` first. Optional `--profile lock-screen --connections 256 --client-threads 2` after functional review. Evidence SCALE-01B-*.tar.xz and checksum. New candidate NOT RUN; prior SCALE-01A results belong to earlier commits.
+[Concurrency contract](CONCURRENCY.md). Default `critical`; optional final CLI argument `rw` for resident/memory only. Run `python3 scripts/qualify-scale-01.py --profile concurrency` first. Optional `--profile lock-screen --connections 256 --client-threads 2` after functional review. Evidence SCALE-01B-*.tar.xz and checksum. Original gate reported PASS; C2 verified regressions. Lock-performance comparison remains open. Prior SCALE-01A results belong to earlier commits.
 
-## SCALE-01C1 candidate
+## SCALE-01C1 — ASYNC
 
-[Async analytics contract](ANALYTICS.md). Optional ASYNC click recording with bounded native record queue, single batch writer and independent SQLite DB. 302 acknowledges admission, not durability. `python3 scripts/qualify-scale-01.py --profile analytics` runs functional checks only. Evidence SCALE-01C1-*.tar.xz. Candidate NOT RUN; DURABLE and replay pending.
+[Async analytics contract](ANALYTICS.md). Optional ASYNC click recording with bounded native record queue, single batch writer and independent SQLite DB. 302 acknowledges admission, not durability. `python3 scripts/qualify-scale-01.py --profile analytics` runs functional checks only. Evidence SCALE-01C1-*.tar.xz. Original gate reported PASS; C2 verified ASYNC regressions and expected process-crash loss.
 
-## SCALE-01C2 candidate
+## SCALE-01C2 — verified local functional PASS
 
-[Durable journal](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 reported functional PASS. C2 candidate NOT RUN. Separate fixture schema v2; process crash model, not disk loss.
+[Durable journal](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 reported functional PASS. C2 verified: 579/579 assertions, zero HeapTrc outstanding blocks, 400/400 acknowledged events preserved per allocator after process crash, four controlled windows. [Evidence](../../docs/evidence/2026-12-13-scale-01c2.md). Capacity NOT RUN. Separate fixture schema v2; process crash model, not disk loss.

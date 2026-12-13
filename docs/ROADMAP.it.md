@@ -16,6 +16,6 @@ Non duplicare Lab 18–24, 30 e 31. Prima verificare il codice upstream pinned. 
 
 Gate headless nativo candidato con riuso del core della control room. Qualificare al pin; poi valutare parità adapter di persistenza ed eventi tipizzati soltanto ai confini necessari.
 
-## SCALE-01 — Primo incremento candidato
+## SCALE-01 — baseline funzionale locale qualificata fino a C2
 
-HTTP e catalogo residente/SQLite con mutazioni serializzate e ricostruzione all’avvio. Test nativi e runner esterno da eseguire; journal analytics e capacità sostenuta restano aperti. [Registro](../labs/scale-01-vertical/PROGRESS.md).
+HTTP/catalogo residente, letture concorrenti, analytics ASYNC/DURABLE e recovery dopo crash del processo. [Evidenze C2 verificate](evidence/2026-12-13-scale-01c2.it.md). Screening e confronto storage A esplorativi, non capacità sostenuta. Prossimo SCALE-01D (prestazioni controllate e guasti residui), poi SCALE-02 replica ORM nativa e qualificazione multi-nodo. [Registro](../labs/scale-01-vertical/PROGRESS.md).
