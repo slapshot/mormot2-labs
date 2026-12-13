@@ -2,7 +2,7 @@
 
 [English](README.md) · [Specifica](SPEC.md) · [Protocollo](BENCHMARK.md) · [Registro](PROGRESS.md)
 
-## SCALE-01A — sorgenti candidati, NON ESEGUITO
+## SCALE-01A — qualificazione funzionale e screening locale PASS
 
 Primo incremento: server HTTP sincrono/asincrono, più listener async con hsoReusePort, indice residente mORMot2 e lookup SQLite indicizzato. Un solo catalogo condiviso fra listener, accessi serializzati da una sezione critica per stabilire una baseline conservativa. Modalità memory immutabile; resident ricostruita da SQLite WAL/FULL; sqlite con una connessione e query parametrizzate. Le mutazioni persistenti sono pubblicate dopo commit e prima di HTTP 204; eventuali eccezioni rendono il catalogo non-ready fino al riavvio. Non equivale ancora a una coda single-writer asincrona né a un cluster.
 
@@ -15,4 +15,8 @@ python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-t
 
 Impostare MORMOT_DIR, FPC_BIN 3.2.5 e opzionalmente LAB_MORMOT_SHA. Smoke: build separate RTL debug/HeapTrc, RTL release, SERVER release, suite native, oracle HTTP, letture concorrenti, listener multipli, commit/pubblicazione, crash dopo ACK e riapertura con oracle SQLite. Screen opzionale: wrk con verifica Lua delle risposte, plaintext/chiave fissa, closed-loop locale, 18 prove da 10 s warmup + 20 s misura. Non misura ancora capacità sostenuta a ciclo aperto o distribuzioni uniformi/Zipf. Se manca wrk, nessuna installazione automatica.
 
-Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. Nessuna prova eseguita dal redattore remoto: FPC non disponibile. Restano aperti coda writer, journal analytics ASYNC/DURABLE, fault in-flight, carico misto prestazionale, generatore indipendente, VM e capacità sostenuta. Non modificare i prodotti.
+Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../../docs/evidence/2026-12-13-scale-01a.it.md): 186 asserzioni native, HeapTrc zero, 95.130.394 risposte corrette misurate. Sorgente qualificato 45861e15. Restano aperti coda writer, journal analytics ASYNC/DURABLE, fault in-flight, carico misto prestazionale, generatore indipendente, VM e capacità sostenuta. Non modificare i prodotti.
+
+## Prossimo confronto storage
+
+`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` aggiunge 12 prove seriali matched per MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 e 256 connessioni, async 1x4, 50k link e stessa chiave. Nuovo runner candidato non ancora eseguito; nessuna modifica Pascal. Non dimostra ancora contesa o saturazione.

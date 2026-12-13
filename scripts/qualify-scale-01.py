@@ -495,6 +495,53 @@ def screening(binaries, report, args, result):
     return True
 
 
+
+def compare_storage(binaries, report, args, result):
+    """Matched fixed-key control: isolate persistence lookup path before refactoring."""
+    wrk = shutil.which("wrk")
+    if wrk is None:
+        result["compare"] = "BLOCKED: wrk not installed"
+        return False
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                          capture_output=True, timeout=10).stdout
+    rows = result.setdefault("compare_rows", [])
+    count = 50000
+    # 64 connections is the historical control. The requested budget adds
+    # a higher-concurrency measurement without changing the server topology.
+    for connections in sorted({64, args.connections}):
+        for mode in ("memory", "resident", "sqlite"):
+            profiles = ("rtl", "server") if len(rows) % 4 == 0 else ("server", "rtl")
+            for profile in profiles:
+                directory = report / f"compare-{len(rows):02d}-{mode}-{profile}"
+                # Database stays in the owned report directory, outside the
+                # Server subdirectory that Server.__enter__ creates itself.
+                directory.mkdir()
+                db = None if mode == "memory" else directory / "fixture.db"
+                with Server(binaries[profile], directory / "server",
+                            profile=profile, mode=mode, count=count, db=db,
+                            listeners=1, workers=4) as server:
+                    wire_basics(server, count)
+                    wrk_trial(server, wrk, directory / "warmup", 10,
+                              connections, args.client_threads, "/r/l1")
+                    metrics = wrk_trial(server, wrk, directory / "measured", 20,
+                                        connections, args.client_threads, "/r/l1")
+                    wire_basics(server, count)
+                row = dict(metrics, profile=profile, mode=mode, listeners=1, workers=4,
+                           option="baseline", transport="async", endpoint="/r/l1",
+                           connections=connections, client_threads=args.client_threads,
+                           count=count, load="closed-loop-local-fixed-key")
+                rows.append(row)
+                (report / "compare.json").write_text(json.dumps(rows, indent=2) + "\n")
+                with (report / "compare.csv").open("w", newline="") as out:
+                    writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                print(f"\033[32mPASS comparison {mode} {profile} c={connections}: "
+                      f"{row['correct_rps']:.0f} RPS\033[0m", flush=True)
+    result["compare"] = "PASS: local fixed-key storage comparison only"
+    return True
+
+
 def archive(report):
     target = report.with_suffix(".tar.xz")
     with tarfile.open(target, "w:xz") as tar:
@@ -511,7 +558,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -557,6 +604,8 @@ def main():
             result["status"] = "PASS: local functional SCALE-01A only"
             rc = 0
             if args.profile == "screen" and not screening(binaries, report, args, result):
+                rc = 3
+            if args.profile == "compare" and not compare_storage(binaries, report, args, result):
                 rc = 3
     except BaseException as exc:
         result["status"] = "FAIL or BLOCKED"

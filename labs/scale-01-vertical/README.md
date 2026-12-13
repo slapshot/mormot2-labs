@@ -2,7 +2,7 @@
 
 [Italiano](README.it.md) · [Specification](SPEC.md) · [Benchmark](BENCHMARK.md) · [Ledger](PROGRESS.md)
 
-## SCALE-01A: candidate implementation, NOT RUN
+## SCALE-01A: local functional and screening PASS
 
 The first increment is intentionally gated before adding analytics. It reuses the Lab 13 HTTP composition pattern, the Lab 30/30B mORMot2 dictionary and explicit ownership, and the Lab 23b/23b2 SQLite configuration and raw prepared requests. The prior HTTP and allocator campaigns remain authoritative for their own scopes.
 
@@ -24,4 +24,8 @@ python3 scripts/qualify-scale-01.py --profile screen --connections 64 --client-t
 
 Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs native suites and independent HTTP checks, listener configurations 1x2/2x2/4x1, parallel deterministic reads, persistent mutation/revocation/expiry, crash after acknowledged write and reopen with independent SQL checks. Screening adds optional wrk with Lua response oracle, fixed key/plaintext, local closed-loop, 10s warmup/20s measured, 18 trials; no claim of saturation or uniform/Zipf capacity. If wrk is absent, screening is blocked without installation. Evidence always goes to build/evidence/SCALE-01A-*.tar.xz and .sha256. Do not run simultaneously with other workloads. The runner requires a clean committed source tree.
 
-No compiler/runtime available to the remote author. All native, wire, allocator and benchmark results are pending actual execution. Analytics OFF only; ASYNC/DURABLE, bounded journal and writer queue, fault during in-flight commit, load ramp, external generator/VM and V4 capacity remain open. No product dependency change.
+[Verified local screening evidence](../../docs/evidence/2026-12-13-scale-01a.md): 186 native assertions, HeapTrc zero, 95,130,394 measured correct responses. Tested source 45861e15. Analytics OFF only; ASYNC/DURABLE, bounded journal and writer queue, fault during in-flight commit, load ramp, external generator/VM and V4 capacity remain open. No product dependency change.
+
+## Next control: storage lookup
+
+`python3 scripts/qualify-scale-01.py --profile compare --connections 256 --client-threads 2` adds 12 serial matched trials for MEMORY/RESIDENT/SQLITE, RTL/SERVER, 64 and 256 connections, 1x4 async, 50k links and the same fixed key. The new orchestration has not yet been executed. It retains native/wire tests and does not change Pascal sources. No claim of actual lock contention or saturation; database paths are owned fixtures.
