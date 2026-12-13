@@ -169,17 +169,18 @@ class Server:
 
     def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
                  workers=2, transport="async", option="baseline", db=None,
-                 reopen=False):
+                 reopen=False, policy="critical"):
         self.binary = binary
         self.directory = directory
         self.profile = profile
         self.port = free_port()
         self.mode = mode
+        self.policy = policy
         self.count = count
         self.db = str(db) if db is not None else "-"
         self.command = [str(binary), "serve", str(self.port), str(listeners),
                         str(workers), mode, str(count), self.db,
-                        "reopen" if reopen else "new", option, transport]
+                        "reopen" if reopen else "new", option, transport, policy]
         self.proc = None
         self.output = None
         self.killed = False
@@ -201,6 +202,7 @@ class Server:
                 if marker in log:
                     expected = "ALLOCATOR SERVER " if self.profile == "server" else "ALLOCATOR RTL"
                     require(expected in log, "Runtime allocator flag mismatch")
+                    require(f"LOCK_POLICY {self.policy}\n" in log, "Lock policy mismatch")
                     expect(self.port, "/health", 200, body=b"alive")
                     expect(self.port, "/ready", 200, body=b"ready")
                     return self
@@ -309,11 +311,11 @@ def concurrent_publication(server, count):
     expect(port, "/r/l1", 302, location=new)
 
 
-def persistent_wire(binary, directory, profile, mode, count):
+def persistent_wire(binary, directory, profile, mode, count, policy="critical"):
     directory.mkdir()
     db = directory / "fixture.db"
     with Server(binary, directory / "initial", profile=profile, mode=mode,
-                count=count, db=db) as server:
+                count=count, db=db, policy=policy) as server:
         wire_basics(server, count)
         concurrent_publication(server, count)
         expect(server.port, "/links", 204, method="POST",
@@ -327,7 +329,7 @@ def persistent_wire(binary, directory, profile, mode, count):
         expect(server.port, "/r/new", 302, location=TARGET + "new")
         server.crash()  # only this owned child, after acknowledgement
     with Server(binary, directory / "reopened", profile=profile, mode=mode,
-                count=count, db=db, reopen=True) as server:
+                count=count, db=db, reopen=True, policy=policy) as server:
         expect(server.port, "/r/l1", 302, location=TARGET + "changed")
         expect(server.port, "/r/l2", 404)
         expect(server.port, "/r/expired", 404)
@@ -350,7 +352,7 @@ def persistent_wire(binary, directory, profile, mode, count):
         }, "Independent SQL state mismatch")
         require(conn.execute("SELECT count(*) FROM links").fetchone()[0] == count + 2,
                 "Unexpected SQL row count")
-    return {"mode": mode, "crash_after_ack": "PASS", "sql_oracle": "PASS"}
+    return {"mode": mode, "policy": policy, "crash_after_ack": "PASS", "sql_oracle": "PASS"}
 
 
 def smoke(binary, report, profile):
@@ -542,6 +544,65 @@ def compare_storage(binaries, report, args, result):
     return True
 
 
+
+def concurrent_smoke(binary, report, profile):
+    directory = report / f"concurrent-{profile}"
+    directory.mkdir()
+    count = 10000
+    rows = []
+    for listeners, workers in ((1, 4), (2, 2)):
+        with Server(binary, directory / f"memory-rw-{listeners}x{workers}",
+                    profile=profile, mode="memory", count=count,
+                    listeners=listeners, workers=workers, policy="rw") as server:
+            wire_basics(server, count)
+            expect(server.port, "/links", 409, method="POST",
+                   payload=mutation("l1", TARGET + "changed"))
+            rows.append({"mode": "memory", "policy": "rw", "listeners": listeners,
+                         "workers": workers,
+                         "oracle_reads": parallel_reads(server, count, 1701)})
+    rows.append(persistent_wire(binary, directory / "resident-rw", profile,
+                                "resident", count, policy="rw"))
+    (directory / "wire.json").write_text(json.dumps(rows, indent=2) + "\n")
+    return rows
+
+
+def lock_screen(binaries, report, args, result):
+    """Fixed-key exploratory A/B; no write load or lock-contention attribution."""
+    wrk = shutil.which("wrk")
+    if wrk is None:
+        result["lock_screen"] = "BLOCKED: wrk not installed"
+        return False
+    rows = result.setdefault("lock_rows", [])
+    for connections in sorted({64, args.connections}):
+        for profile in ("rtl", "server"):
+            policies = ("critical", "rw") if profile == "rtl" else ("rw", "critical")
+            for policy in policies:
+                directory = report / f"lock-{len(rows):02d}-{profile}-{policy}"
+                directory.mkdir()
+                with Server(binaries[profile], directory / "server", profile=profile,
+                            mode="resident", count=50000, db=directory / "fixture.db",
+                            listeners=1, workers=4, policy=policy) as server:
+                    wire_basics(server, 50000)
+                    wrk_trial(server, wrk, directory / "warmup", 10,
+                              connections, args.client_threads, "/r/l1")
+                    metrics = wrk_trial(server, wrk, directory / "measured", 20,
+                                        connections, args.client_threads, "/r/l1")
+                    wire_basics(server, 50000)
+                rows.append(dict(metrics, policy=policy, profile=profile,
+                                 connections=connections, client_threads=args.client_threads,
+                                 mode="resident", count=50000, listeners=1, workers=4,
+                                 load="closed-loop-local-fixed-key"))
+                (report / "lock.json").write_text(json.dumps(rows, indent=2) + "\n")
+                with (report / "lock.csv").open("w", newline="") as out:
+                    writer = csv.DictWriter(out, fieldnames=list(rows[0]))
+                    writer.writeheader()
+                    writer.writerows(rows)
+                print(f"\033[32mPASS lock screen {profile} {policy} c={connections}: "
+                      f"{rows[-1]['correct_rps']:.0f} RPS\033[0m", flush=True)
+    result["lock_screen"] = "PASS: exploratory fixed-key A/B only"
+    return True
+
+
 def archive(report):
     target = report.with_suffix(".tar.xz")
     with tarfile.open(target, "w:xz") as tar:
@@ -558,7 +619,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -566,9 +627,10 @@ def main():
             args.client_threads <= args.connections <= 4096, "Invalid load budget")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    report = Path(tempfile.mkdtemp(prefix=f"SCALE-01A-{args.profile}-{timestamp}-",
+    campaign = "SCALE-01B" if args.profile in ("concurrency", "lock-screen") else "SCALE-01A"
+    report = Path(tempfile.mkdtemp(prefix=f"{campaign}-{args.profile}-{timestamp}-",
                                    dir=EVIDENCE))
-    result = {"campaign": "SCALE-01A", "profile": args.profile,
+    result = {"campaign": campaign, "profile": args.profile,
               "status": "NOT RUN", "V3_analytics": "NOT RUN / not implemented",
               "V4_capacity": "NOT RUN / not qualified",
               "native": {}, "wire": {}, "binaries": {}}
@@ -601,11 +663,16 @@ def main():
             # Same release binaries are used for independent wire and screening.
             for profile in ("rtl", "server"):
                 result["wire"][profile] = smoke(binaries[profile], report, profile)
-            result["status"] = "PASS: local functional SCALE-01A only"
+            if campaign == "SCALE-01B":
+                result["concurrent_wire"] = {p: concurrent_smoke(binaries[p], report, p)
+                                             for p in ("rtl", "server")}
+            result["status"] = f"PASS: local functional {campaign} only"
             rc = 0
             if args.profile == "screen" and not screening(binaries, report, args, result):
                 rc = 3
             if args.profile == "compare" and not compare_storage(binaries, report, args, result):
+                rc = 3
+            if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
     except BaseException as exc:
         result["status"] = "FAIL or BLOCKED"

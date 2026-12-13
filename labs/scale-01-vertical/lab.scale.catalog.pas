@@ -5,10 +5,12 @@ unit lab.scale.catalog;
 interface
 
 uses
-  SysUtils, mormot.core.base, mormot.core.collections,
+  SysUtils, mormot.core.base, mormot.core.os, mormot.core.collections,
   mormot.db.raw.sqlite3, lab.scale.contracts;
 
 type
+  TScaleLockPolicy = (slCritical, slReadWrite);
+
   // Owner of the whole read model. Call only while holding the catalog gate.
   // Never return borrowed pointers into the dictionary or backing array.
   TScaleIndex = class
@@ -24,13 +26,17 @@ type
     property Count: Integer read FCount;
   end;
 
-  // One serialized consistency boundary for lookup, commit and publication.
-  // The SQL path deliberately uses one connection; this is a control baseline,
-  // not a claim of optimal reader/writer scalability.
+  // Critical is the qualified control. ReadWrite separates the serialized
+  // writer/SQLite gate from short resident publication and lookup locks.
+  // Lock order: writer FGate -> FRw; readers never acquire FGate.
   TScaleCatalog = class
   private
     FGate: TRTLCriticalSection;
     FGateInitialized: Boolean;
+    FPolicy: TScaleLockPolicy;
+    FRw: TRWLightLock;
+    FFault: Cardinal; // monotonic atomic failure latch, candidate only
+    FInjectAfterCommit: Boolean; // native-test fixture only; no CLI switch
     FMode: TScaleMode;
     FIndex: TScaleIndex;
     FDb: TSqlDataBase;
@@ -42,9 +48,16 @@ type
     function ReadSql(const Code: RawUtf8; out Value: TLinkValue): Boolean;
     procedure WriteSql(const Code: RawUtf8; const Value: TLinkValue);
     function ReadLocked(const Code: RawUtf8; out Value: TLinkValue): Boolean;
+    function ResolveLocked(const Code: RawUtf8; NowSeconds: Int64;
+      out Target: RawUtf8): TLinkOutcome;
+    function CandidateReady: Boolean;
+    function MutateConcurrent(const Code: RawUtf8;
+      const Value: TLinkValue): TLinkOutcome;
+    procedure Publish(const Code: RawUtf8; const Value: TLinkValue; Exists: Boolean);
   public
     constructor Create(Mode: TScaleMode; Count: Integer; const Path: string;
-      Reopen: Boolean);
+      Reopen: Boolean; Policy: TScaleLockPolicy = slCritical;
+      InjectAfterCommit: Boolean = False);
     destructor Destroy; override;
     function Ready: Boolean;
     function Resolve(const Code: RawUtf8; NowSeconds: Int64;
@@ -119,9 +132,15 @@ begin
 end;
 
 constructor TScaleCatalog.Create(Mode: TScaleMode; Count: Integer;
-  const Path: string; Reopen: Boolean);
+  const Path: string; Reopen: Boolean; Policy: TScaleLockPolicy;
+  InjectAfterCommit: Boolean);
 begin
   inherited Create;
+  Require((Policy = slCritical) or (Mode <> scSqlite),
+    'ReadWrite policy requires a resident index');
+  FPolicy := Policy;
+  FInjectAfterCommit := InjectAfterCommit;
+  FRw.Init;
   InitCriticalSection(FGate);
   FGateInitialized := True;
   Require((Count >= 1) and (Count <= SCALE_MAX_LINKS), 'Invalid fixture count');
@@ -142,6 +161,7 @@ begin
   // Composition root must stop and join every HTTP listener first.
   FIndex.Free;
   FDb.Free;
+  FRw.Done;
   if FGateInitialized then DoneCriticalSection(FGate);
   inherited Destroy;
 end;
@@ -285,35 +305,118 @@ begin
   else Result := ReadSql(Code, Value);
 end;
 
+function TScaleCatalog.CandidateReady: Boolean;
+begin
+  // FReady is initialized before listeners and never changed in RW mode.
+  Result := FReady and not LockedHas32(FFault, 1);
+end;
+
 function TScaleCatalog.Ready: Boolean;
 begin
+  if FPolicy = slReadWrite then Exit(CandidateReady);
   EnterCriticalSection(FGate);
   try Result := FReady;
   finally LeaveCriticalSection(FGate) end;
 end;
 
-function TScaleCatalog.Resolve(const Code: RawUtf8; NowSeconds: Int64;
+function TScaleCatalog.ResolveLocked(const Code: RawUtf8; NowSeconds: Int64;
   out Target: RawUtf8): TLinkOutcome;
 var
   V: TLinkValue;
 begin
+  if not ReadLocked(Code, V) or not V.Active or
+    ((V.Expires <> 0) and (V.Expires <= NowSeconds)) then
+  begin
+    if FPolicy = slReadWrite then LockedInc64(@FMisses)
+    else Inc(FMisses);
+    Exit(loMissing);
+  end;
+  Target := V.Target;
+  if FPolicy = slReadWrite then LockedInc64(@FHits)
+  else Inc(FHits);
+  Result := loFound;
+end;
+
+function TScaleCatalog.Resolve(const Code: RawUtf8; NowSeconds: Int64;
+  out Target: RawUtf8): TLinkOutcome;
+begin
   Target := '';
   if not ValidCode(Code) then Exit(loInvalid);
+  if FPolicy = slReadWrite then
+  begin
+    FRw.ReadLock;
+    try
+      if not CandidateReady then Exit(loUnavailable);
+      try
+        Result := ResolveLocked(Code, NowSeconds, Target);
+      except
+        // Never upgrade a read lock. Latch failure before releasing it.
+        LockedSet32(FFault, 1, 0);
+        Target := '';
+        Result := loUnavailable;
+      end;
+    finally FRw.ReadUnLock end;
+    Exit;
+  end;
   EnterCriticalSection(FGate);
   try
     if not FReady then Exit(loUnavailable);
     try
-      if not ReadLocked(Code, V) or not V.Active or
-        ((V.Expires <> 0) and (V.Expires <= NowSeconds)) then
-      begin
-        Inc(FMisses);
-        Exit(loMissing);
-      end;
-      Target := V.Target;
-      Inc(FHits);
-      Result := loFound;
+      Result := ResolveLocked(Code, NowSeconds, Target);
     except
-      FReady := False; // fail closed; explicit restart/rebuild required
+      FReady := False;
+      Target := '';
+      Result := loUnavailable;
+    end;
+  finally LeaveCriticalSection(FGate) end;
+end;
+
+procedure TScaleCatalog.Publish(const Code: RawUtf8; const Value: TLinkValue;
+  Exists: Boolean);
+begin
+  // Native fault-injection fixture; never set from a network request.
+  if FInjectAfterCommit then
+    raise Exception.Create('Injected failure after commit before publication');
+  if FIndex <> nil then FIndex.Put(Code, Value);
+  if not Exists then Inc(FCount);
+  Inc(FUpdates);
+end;
+
+function TScaleCatalog.MutateConcurrent(const Code: RawUtf8;
+  const Value: TLinkValue): TLinkOutcome;
+var
+  Old: TLinkValue;
+  Exists: Boolean;
+begin
+  EnterCriticalSection(FGate);
+  try
+    if not CandidateReady then Exit(loUnavailable);
+    if FDb = nil then Exit(loReadOnly);
+    try
+      // Only this writer can change the catalog; use a read lock for lookup.
+      FRw.ReadLock;
+      try
+        Exists := FIndex.Find(Code, Old);
+        if not Exists and (FCount >= SCALE_MAX_LINKS) then Exit(loCapacity);
+      finally FRw.ReadUnLock end;
+      // Do not hold a spinning RW lock across disk I/O. Reads overlapping
+      // this unacknowledged mutation may see the previous published value.
+      WriteSql(Code, Value);
+      FRw.WriteLock;
+      try
+        if not CandidateReady then Exit(loUnavailable);
+        try
+          Publish(Code, Value, Exists);
+          Result := loUpdated;
+        except
+          // Publication may have partially changed the index. Latch before
+          // releasing the exclusive lock so no new reader sees partial data.
+          LockedSet32(FFault, 1, 0);
+          Result := loUnavailable;
+        end;
+      finally FRw.WriteUnLock end;
+    except
+      LockedSet32(FFault, 1, 0);
       Result := loUnavailable;
     end;
   finally LeaveCriticalSection(FGate) end;
@@ -326,6 +429,7 @@ var
   Exists: Boolean;
 begin
   if not ValidCode(Code) or not ValidLink(Value) then Exit(loInvalid);
+  if FPolicy = slReadWrite then Exit(MutateConcurrent(Code, Value));
   EnterCriticalSection(FGate);
   try
     if not FReady then Exit(loUnavailable);
@@ -334,11 +438,7 @@ begin
       Exists := ReadLocked(Code, Old);
       if not Exists and (FCount >= SCALE_MAX_LINKS) then Exit(loCapacity);
       WriteSql(Code, Value);
-      // Commit precedes publication. Readers cannot interleave. On any failure
-      // after commit, remain not-ready until a restart rebuilds from SQLite.
-      if FIndex <> nil then FIndex.Put(Code, Value);
-      if not Exists then Inc(FCount);
-      Inc(FUpdates);
+      Publish(Code, Value, Exists);
       Result := loUpdated;
     except
       FReady := False;
@@ -348,15 +448,39 @@ begin
 end;
 
 function TScaleCatalog.Metrics: RawUtf8;
+var
+  IsReady: Boolean;
+  Count: Integer;
+  Hits, Misses, Updates: Int64;
 begin
-  EnterCriticalSection(FGate);
-  try
-    Result := RawUtf8('ready ' + IntToStr(Ord(FReady)) + #10 +
-      'links ' + IntToStr(FCount) + #10 +
-      'resolved ' + IntToStr(FHits) + #10 +
-      'missed ' + IntToStr(FMisses) + #10 +
-      'mutations ' + IntToStr(FUpdates) + #10);
-  finally LeaveCriticalSection(FGate) end;
+  if FPolicy = slReadWrite then
+  begin
+    // Exclusive only for copying counters; formatting outside the lock.
+    FRw.WriteLock;
+    try
+      IsReady := CandidateReady;
+      Count := FCount;
+      Hits := FHits;
+      Misses := FMisses;
+      Updates := FUpdates;
+    finally FRw.WriteUnLock end;
+  end
+  else
+  begin
+    EnterCriticalSection(FGate);
+    try
+      IsReady := FReady;
+      Count := FCount;
+      Hits := FHits;
+      Misses := FMisses;
+      Updates := FUpdates;
+    finally LeaveCriticalSection(FGate) end;
+  end;
+  Result := RawUtf8('ready ' + IntToStr(Ord(IsReady)) + #10 +
+    'links ' + IntToStr(Count) + #10 +
+    'resolved ' + IntToStr(Hits) + #10 +
+    'missed ' + IntToStr(Misses) + #10 +
+    'mutations ' + IntToStr(Updates) + #10);
 end;
 
 procedure TScaleCatalog.ReportStorage;

@@ -16,6 +16,8 @@ type
     procedure ResidentIndex;
     procedure CatalogParityAndRestart;
     procedure ConcurrentPublication;
+    procedure ReadWritePublication;
+    procedure FailedPublication;
   end;
 
   TScaleSuite = class(TSynTests)
@@ -184,6 +186,82 @@ begin
   finally Temp.Free end;
 end;
 
+procedure TScaleTests.ReadWritePublication;
+var
+  Temp: TLabTempDb;
+  Catalog: TScaleCatalog;
+  A, B: TReadProbe;
+  V: TLinkValue;
+  Target: RawUtf8;
+begin
+  Temp := TLabTempDb.Create;
+  try
+    Catalog := TScaleCatalog.Create(scResident, 10, Temp.Path, False, slReadWrite);
+    A := nil;
+    B := nil;
+    try
+      A := TReadProbe.Create(Catalog);
+      A.Start;
+      B := TReadProbe.Create(Catalog);
+      B.Start;
+      V := FixtureValue(1);
+      V.Target := 'https://example.invalid/changed';
+      Check(Catalog.Mutate('l1', V) = loUpdated);
+      A.WaitFor;
+      B.WaitFor;
+      Check(not A.Failed);
+      Check(not B.Failed);
+      Check(Catalog.Resolve('l1', 1, Target) = loFound);
+      Check(Target = V.Target, 'Read after commit/publication');
+      Check(Pos('resolved 4001'#10, string(Catalog.Metrics)) > 0,
+        'Atomic hit accounting after join');
+      Check(Pos('mutations 1'#10, string(Catalog.Metrics)) > 0);
+    finally
+      // TThread.Destroy joins; readers have a finite iteration budget.
+      B.Free;
+      A.Free;
+      Catalog.Free;
+    end;
+    Check(Temp.Cleanup);
+  finally Temp.Free end;
+end;
+
+procedure TScaleTests.FailedPublication;
+var
+  Policy: TScaleLockPolicy;
+  Temp: TLabTempDb;
+  Catalog: TScaleCatalog;
+  Target: RawUtf8;
+  V: TLinkValue;
+begin
+  for Policy := Low(TScaleLockPolicy) to High(TScaleLockPolicy) do
+  begin
+    Temp := TLabTempDb.Create;
+    try
+      V := FixtureValue(1);
+      V.Target := 'https://example.invalid/committed';
+      Catalog := TScaleCatalog.Create(scResident, 10, Temp.Path, False,
+        Policy, True);
+      try
+        Check(Catalog.Mutate('l1', V) = loUnavailable);
+        Check(not Catalog.Ready);
+        Check(Catalog.Resolve('l1', 1, Target) = loUnavailable);
+        Check(Target = '');
+        Check(Catalog.Mutate('l2', FixtureValue(3)) = loUnavailable);
+      finally Catalog.Free end;
+      Catalog := TScaleCatalog.Create(scResident, 10, Temp.Path, True, Policy);
+      try
+        Check(Catalog.Ready);
+        Check(Catalog.Resolve('l1', 1, Target) = loFound);
+        Check(Target = V.Target, 'Rebuild uses committed database truth');
+        Check(Catalog.Resolve('l2', 1, Target) = loFound);
+        Check(Target = 'https://example.invalid/v1/2', 'Rejected mutation absent');
+      finally Catalog.Free end;
+      Check(Temp.Cleanup);
+    finally Temp.Free end;
+  end;
+end;
+
 procedure TScaleSuite.Scale;
 begin
   AddCase(TScaleTests);
@@ -193,6 +271,7 @@ function Serve: Integer;
 var
   Port, Listeners, Workers, Count, I: Integer;
   Mode: TScaleMode;
+  Policy: TScaleLockPolicy;
   OptionName, Transport, Command, Action: string;
   Options: THttpServerOptions;
   Catalog: TScaleCatalog;
@@ -202,7 +281,14 @@ var
   Address: RawUtf8;
 begin
   Result := 2;
-  if (ParamCount <> 10) or (ParamStr(1) <> 'serve') then Exit;
+  if ((ParamCount <> 10) and (ParamCount <> 11)) or
+    (ParamStr(1) <> 'serve') then Exit;
+  Policy := slCritical;
+  if ParamCount = 11 then
+  begin
+    if ParamStr(11) = 'rw' then Policy := slReadWrite
+    else if ParamStr(11) <> 'critical' then Exit;
+  end;
   if not TryStrToInt(ParamStr(2), Port) or
     not TryStrToInt(ParamStr(3), Listeners) or
     not TryStrToInt(ParamStr(4), Workers) or
@@ -214,6 +300,7 @@ begin
   else if ParamStr(5) = 'resident' then Mode := scResident
   else if ParamStr(5) = 'sqlite' then Mode := scSqlite
   else Exit;
+  if (Policy = slReadWrite) and (Mode = scSqlite) then Exit;
   Action := ParamStr(8);
   if (Action <> 'new') and (Action <> 'reopen') then Exit;
   OptionName := ParamStr(9);
@@ -231,7 +318,7 @@ begin
   Controller := nil;
   try
     try
-      Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen');
+      Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen', Policy);
       Catalog.ReportStorage;
       Controller := TScaleHttp.Create(Catalog);
       Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
@@ -249,6 +336,8 @@ begin
       {$else}
       WriteLn('ALLOCATOR RTL');
       {$endif}
+      if Policy = slReadWrite then WriteLn('LOCK_POLICY rw')
+      else WriteLn('LOCK_POLICY critical');
       WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
       Flush(Output);
       ReadLn(Command);
@@ -273,6 +362,6 @@ begin
   begin
     ExitCode := Serve;
     if ExitCode = 2 then
-      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async');
+      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw]');
   end;
 end.
