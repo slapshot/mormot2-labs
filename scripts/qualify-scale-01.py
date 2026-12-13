@@ -169,18 +169,21 @@ class Server:
 
     def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
                  workers=2, transport="async", option="baseline", db=None,
-                 reopen=False, policy="critical"):
+                 reopen=False, policy="critical", click_db=None, click_capacity=64):
         self.binary = binary
         self.directory = directory
         self.profile = profile
         self.port = free_port()
         self.mode = mode
         self.policy = policy
+        self.analytics_mode = "async" if click_db is not None else "off"
         self.count = count
         self.db = str(db) if db is not None else "-"
         self.command = [str(binary), "serve", str(self.port), str(listeners),
                         str(workers), mode, str(count), self.db,
                         "reopen" if reopen else "new", option, transport, policy]
+        if click_db is not None:
+            self.command.extend(["async", str(click_db), str(click_capacity)])
         self.proc = None
         self.output = None
         self.killed = False
@@ -203,6 +206,8 @@ class Server:
                     expected = "ALLOCATOR SERVER " if self.profile == "server" else "ALLOCATOR RTL"
                     require(expected in log, "Runtime allocator flag mismatch")
                     require(f"LOCK_POLICY {self.policy}\n" in log, "Lock policy mismatch")
+                    require(f"ANALYTICS_MODE {self.analytics_mode}\n" in log,
+                            "Analytics mode mismatch")
                     expect(self.port, "/health", 200, body=b"alive")
                     expect(self.port, "/ready", 200, body=b"ready")
                     return self
@@ -603,6 +608,126 @@ def lock_screen(binaries, report, args, result):
     return True
 
 
+
+def click_wave(server, count=100):
+    """Four producers; reconcile each received 302 with its server event ID."""
+    port = server.port
+
+    def producer(number):
+        accepted = {}
+        rejected = 0
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", port, timeout=5)) as conn:
+            for i in range(count):
+                key = 1 + number * count + i
+                conn.request("GET", f"/r/l{key}")
+                response = conn.getresponse()
+                target = response.getheader("Location")
+                event_id = response.getheader("X-Scale-Click-Id")
+                response.read()
+                if response.status == 302:
+                    require(target == fixture_target(key), "Wrong click target")
+                    require(event_id is not None and
+                            re.fullmatch(r"[1-9]\d*:[1-9]\d*", event_id),
+                            "Missing or invalid event identity")
+                    require(event_id not in accepted, "Duplicate event ID")
+                    accepted[event_id] = f"l{key}"
+                else:
+                    require(response.status == 503 and target is None and event_id is None,
+                            "Incorrect analytics backpressure response")
+                    rejected += 1
+        return accepted, rejected
+
+    accepted = {}
+    rejected = 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for partial, failures in pool.map(producer, range(4)):
+            require(not (accepted.keys() & partial.keys()), "Duplicate producer identity")
+            accepted.update(partial)
+            rejected += failures
+    require(len(accepted) > 0 and len(accepted) + rejected == 4 * count,
+            "Incomplete HTTP accounting")
+    return accepted, rejected
+
+
+def stored_clicks(path):
+    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        require(conn.execute("PRAGMA integrity_check").fetchone() == ("ok",),
+                "Analytics integrity check failed")
+        result = {}
+        for run, seq, code, occurred in conn.execute(
+                "SELECT run_id,seq,code,occurred FROM clicks"):
+            key = f"{run}:{seq}"
+            require(key not in result and occurred > 0, "Invalid stored identity/time")
+            result[key] = code
+        runs = [r[0] for r in conn.execute("SELECT run_id FROM runs ORDER BY run_id")]
+        return result, runs
+
+
+def final_click_stats(server, accepted, rejected, capacity):
+    log = server.log.read_text(errors="replace")
+    require("ANALYTICS_FINAL\n" in log, "Missing final analytics accounting")
+    stats = dict((k, int(v)) for k, v in
+                 re.findall(r"^(click_\w+) (\d+)$",
+                            log.split("ANALYTICS_FINAL\n", 1)[1], re.MULTILINE))
+    require(stats.get("click_accepted") == len(accepted) and
+            stats.get("click_committed") == len(accepted) and
+            stats.get("click_rejected") == rejected and
+            stats.get("click_pending") == 0 and stats.get("click_queued") == 0 and
+            stats.get("click_unconfirmed") == 0 and stats.get("click_failed") == 0,
+            "Final analytics accounting mismatch")
+    require(0 < stats.get("click_peak", 0) <= capacity, "Admission bound exceeded")
+    require(0 < stats.get("click_batches", 0) <= len(accepted), "Invalid batch count")
+    return stats
+
+
+def analytics_smoke(binary, report, profile):
+    directory = report / f"analytics-{profile}"
+    directory.mkdir()
+    db = directory / "fixture.db"
+    click_db = directory / "analytics.db"
+    capacity = 32
+    common = dict(profile=profile, mode="resident", count=10000, db=db,
+                  policy="rw", listeners=1, workers=4,
+                  click_db=click_db, click_capacity=capacity)
+    with Server(binary, directory / "graceful", **common) as server:
+        expect(server.port, "/r/missing", 404)
+        expect(server.port, "/r/UPPER", 400)
+        expect(server.port, "/plain", 200, body=b"scale-01")
+        accepted, rejected = click_wave(server)
+    stats = final_click_stats(server, accepted, rejected, capacity)
+    stored, runs = stored_clicks(click_db)
+    require(stored == accepted and runs == [1], "Graceful drain mismatch")
+    with Server(binary, directory / "crashed", reopen=True, **common) as server:
+        crash_accepted, crash_rejected = click_wave(server)
+        server.crash()
+    after, runs = stored_clicks(click_db)
+    require(runs == [1, 2], "Run namespace mismatch after crash")
+    require(all(after.get(k) == v for k, v in stored.items()), "Prior committed click lost")
+    crash_stored = {k: v for k, v in after.items() if k not in stored}
+    require(all(crash_accepted.get(k) == v for k, v in crash_stored.items()),
+            "Unexpected click after process crash")
+    # ASYNC may lose acknowledged RAM admissions. Zero loss is also allowed.
+    with Server(binary, directory / "reopened", reopen=True, **common) as server:
+        again, again_rejected = click_wave(server, 20)
+    reopened_stats = final_click_stats(server, again, again_rejected, capacity)
+    end, runs = stored_clicks(click_db)
+    require(runs == [1, 2, 3] and not (again.keys() & after.keys()),
+            "Reused event identity")
+    require(end == dict(after, **again), "Restart/drain SQL mismatch")
+    result = {"graceful_302": len(accepted), "graceful_503": rejected,
+              "graceful_final": stats, "crash_302": len(crash_accepted),
+              "crash_503": crash_rejected, "crash_persisted": len(crash_stored),
+              "crash_unpersisted": len(crash_accepted) - len(crash_stored),
+              "reopen_302": len(again), "reopen_503": again_rejected,
+              "reopen_final": reopened_stats, "sql_oracle": "PASS"}
+    (directory / "analytics.json").write_text(json.dumps(result, indent=2) + "\n")
+    (directory / "http-ids.json").write_text(json.dumps({
+        "graceful": accepted, "crashed": crash_accepted, "reopened": again},
+        indent=2) + "\n")
+    return result
+
+
 def archive(report):
     target = report.with_suffix(".tar.xz")
     with tarfile.open(target, "w:xz") as tar:
@@ -619,7 +744,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -627,11 +752,13 @@ def main():
             args.client_threads <= args.connections <= 4096, "Invalid load budget")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = "SCALE-01B" if args.profile in ("concurrency", "lock-screen") else "SCALE-01A"
+    campaign = ("SCALE-01C1" if args.profile == "analytics" else
+                "SCALE-01B" if args.profile in ("concurrency", "lock-screen") else "SCALE-01A")
     report = Path(tempfile.mkdtemp(prefix=f"{campaign}-{args.profile}-{timestamp}-",
                                    dir=EVIDENCE))
     result = {"campaign": campaign, "profile": args.profile,
-              "status": "NOT RUN", "V3_analytics": "NOT RUN / not implemented",
+              "status": "NOT RUN", "V3_analytics": "NOT RUN",
+              "V3_durable": "NOT RUN / not implemented",
               "V4_capacity": "NOT RUN / not qualified",
               "native": {}, "wire": {}, "binaries": {}}
     rc = 1
@@ -663,9 +790,13 @@ def main():
             # Same release binaries are used for independent wire and screening.
             for profile in ("rtl", "server"):
                 result["wire"][profile] = smoke(binaries[profile], report, profile)
-            if campaign == "SCALE-01B":
+            if campaign in ("SCALE-01B", "SCALE-01C1"):
                 result["concurrent_wire"] = {p: concurrent_smoke(binaries[p], report, p)
                                              for p in ("rtl", "server")}
+            if campaign == "SCALE-01C1":
+                result["analytics"] = {p: analytics_smoke(binaries[p], report, p)
+                                       for p in ("rtl", "server")}
+                result["V3_analytics"] = "PASS: local ASYNC functional scope only"
             result["status"] = f"PASS: local functional {campaign} only"
             rc = 0
             if args.profile == "screen" and not screening(binaries, report, args, result):

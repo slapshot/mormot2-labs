@@ -24,3 +24,7 @@ Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../.
 ## SCALE-01B candidato
 
 [Contratto di concorrenza](CONCURRENCY.md). Default `critical`; argomento finale CLI `rw` per resident/memory. Prima `python3 scripts/qualify-scale-01.py --profile concurrency`; dopo review funzionale opzionale `--profile lock-screen --connections 256 --client-threads 2`. Evidence SCALE-01B-*.tar.xz e checksum. Candidato NON ESEGUITO; risultati SCALE-01A riferiti ai commit precedenti.
+
+## SCALE-01C1 candidato
+
+[Contratto analytics ASYNC](ANALYTICS.md). Coda nativa bounded di record managed, singolo writer batch e SQLite separato. HTTP 302 conferma ammissione RAM, non durabilità; saturazione 503. `python3 scripts/qualify-scale-01.py --profile analytics` verifica funzionalità e produce evidence SCALE-01C1-*.tar.xz. Candidato NON ESEGUITO; DURABLE e replay ancora aperti.

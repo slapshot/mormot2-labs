@@ -33,3 +33,7 @@ Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs nat
 ## SCALE-01B candidate
 
 [Concurrency contract](CONCURRENCY.md). Default `critical`; optional final CLI argument `rw` for resident/memory only. Run `python3 scripts/qualify-scale-01.py --profile concurrency` first. Optional `--profile lock-screen --connections 256 --client-threads 2` after functional review. Evidence SCALE-01B-*.tar.xz and checksum. New candidate NOT RUN; prior SCALE-01A results belong to earlier commits.
+
+## SCALE-01C1 candidate
+
+[Async analytics contract](ANALYTICS.md). Optional ASYNC click recording with bounded native record queue, single batch writer and independent SQLite DB. 302 acknowledges admission, not durability. `python3 scripts/qualify-scale-01.py --profile analytics` runs functional checks only. Evidence SCALE-01C1-*.tar.xz. Candidate NOT RUN; DURABLE and replay pending.

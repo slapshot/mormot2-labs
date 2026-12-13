@@ -16,3 +16,11 @@ Source references at prior qualified pin: [TFB raw](https://github.com/synopse/m
 ## SCALE-01B — concurrent resident read model (CANDIDATE / NOT RUN)
 
 [Contract and protocol](CONCURRENCY.md). Keep critical as default; optional RW candidate uses a writer gate across SQL and native TRWLightLock only around index operations/publication. Native tests include failure after commit before publish, exact hit accounting, and recovery. Runner `--profile concurrency` is functional; `--profile lock-screen` is optional exploratory A/B. No allocator or product policy change. No performance ranking or contention claim.
+
+## SCALE-01B execution reported
+
+Operator runner summary at 630cfcb68b9acec7ddfd5e2da052b78b6e1886e1: exit 0, 3 builds, 276/276 assertions, HeapTrc gate, 8000 deterministic concurrent reads, six crash-after-ack/reopen and independent SQL scenarios. Archive SCALE-01B-concurrency-20261213T181230Z-rkxwgvjd.tar.xz, reported SHA256 923e9c3488dabddbc7d46ae4cfb9c6507a448a1c081dbe0baa0ac42e84a6ae35; independent archive review deferred. No lock benchmark or production choice.
+
+## SCALE-01C1 candidate / NOT RUN
+
+[Analytics contract](ANALYTICS.md): ASYNC RAM admission, managed record FIFO, bound including in-flight, worker batches and separate SQLite WAL/FULL. Native rollback/drain/ownership and independent HTTP/SQL oracle. OFF remains default. Run `python3 scripts/qualify-scale-01.py --profile analytics`. DURABLE, replay, sink idempotency and capacity remain open. No product changes.

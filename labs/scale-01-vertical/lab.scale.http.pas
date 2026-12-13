@@ -5,15 +5,16 @@ unit lab.scale.http;
 interface
 
 uses
-  mormot.net.http, lab.scale.catalog;
+  mormot.net.http, lab.scale.catalog, lab.scale.analytics;
 
 type
   // Transport adapter, borrowed catalog. Owner joins listeners before Free.
   TScaleHttp = class
   private
     FCatalog: TScaleCatalog;
+    FAnalytics: TClickEngine;
   public
-    constructor Create(Catalog: TScaleCatalog);
+    constructor Create(Catalog: TScaleCatalog; Analytics: TClickEngine = nil);
     function Handle(Ctxt: THttpServerRequestAbstract): Cardinal;
   end;
 
@@ -22,16 +23,18 @@ implementation
 uses
   SysUtils, mormot.core.base, lab.scale.contracts;
 
-constructor TScaleHttp.Create(Catalog: TScaleCatalog);
+constructor TScaleHttp.Create(Catalog: TScaleCatalog; Analytics: TClickEngine);
 begin
   inherited Create;
   if Catalog = nil then raise Exception.Create('Catalog required');
   FCatalog := Catalog;
+  FAnalytics := Analytics;
 end;
 
 function TScaleHttp.Handle(Ctxt: THttpServerRequestAbstract): Cardinal;
 var
-  Code, Target: RawUtf8;
+  Code, Target, EventId: RawUtf8;
+  NowSeconds: Int64;
   V: TLinkValue;
   Outcome: TLinkOutcome;
 begin
@@ -67,6 +70,7 @@ begin
   if Ctxt.Url = '/ready' then
   begin
     if not FCatalog.Ready then Exit(503);
+    if (FAnalytics <> nil) and not FAnalytics.Ready then Exit(503);
     Ctxt.OutContent := 'ready';
     Exit(200);
   end;
@@ -78,14 +82,21 @@ begin
   if Ctxt.Url = '/metrics' then
   begin
     Ctxt.OutContent := FCatalog.Metrics;
+    if FAnalytics <> nil then Ctxt.OutContent := Ctxt.OutContent + FAnalytics.Metrics;
     Exit(200);
   end;
   if Copy(Ctxt.Url, 1, 3) <> '/r/' then Exit(404);
   Code := Copy(Ctxt.Url, 4, MaxInt);
-  Outcome := FCatalog.Resolve(Code, UnixNow, Target);
+  NowSeconds := UnixNow;
+  Outcome := FCatalog.Resolve(Code, NowSeconds, Target);
   case Outcome of
     loFound:
       begin
+        if FAnalytics <> nil then
+        begin
+          if not FAnalytics.Submit(Code, NowSeconds, EventId) then Exit(503);
+          Ctxt.OutCustomHeaders := Ctxt.OutCustomHeaders + #13#10'X-Scale-Click-Id: ' + EventId;
+        end;
         Ctxt.OutCustomHeaders := Ctxt.OutCustomHeaders + #13#10'Location: ' + Target;
         Result := 302;
       end;

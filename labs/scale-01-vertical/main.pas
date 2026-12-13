@@ -6,8 +6,8 @@ uses
   {$I mormot.uses.inc}
   SysUtils, Classes, mormot.core.base, mormot.core.test,
   mormot.net.http, mormot.net.server, mormot.net.async,
-  mormot.db.raw.sqlite3.static, lab.native.runner, lab.temp.db,
-  lab.scale.contracts, lab.scale.catalog, lab.scale.http;
+  mormot.db.raw.sqlite3, mormot.db.raw.sqlite3.static, lab.native.runner, lab.temp.db,
+  lab.scale.contracts, lab.scale.catalog, lab.scale.http, lab.scale.analytics;
 
 type
   TScaleTests = class(TSynTestCase)
@@ -18,6 +18,8 @@ type
     procedure ConcurrentPublication;
     procedure ReadWritePublication;
     procedure FailedPublication;
+    procedure ClickBufferOwnership;
+    procedure ClickDrainAndRollback;
   end;
 
   TScaleSuite = class(TSynTests)
@@ -262,6 +264,104 @@ begin
   end;
 end;
 
+procedure TScaleTests.ClickBufferOwnership;
+var
+  Q: TClickBuffer;
+  Row: TClickEvent;
+  S: TClickStats;
+  Seq: Int64;
+  Code: RawUtf8;
+begin
+  Q := TClickBuffer.Create(2);
+  try
+    Code := FixtureCode(123);
+    Check(Q.Submit(Code, 10, Seq));
+    Check(Seq = 1);
+    Code := FixtureCode(456);
+    Check(Q.Submit(Code, 11, Seq));
+    Check(Seq = 2);
+    Code := FixtureCode(999);
+    Check(not Q.Submit(Code, 12, Seq));
+    Check(Q.PopUntil(Row, 0) = cpRow);
+    Check((Row.Code = 'l123') and (Row.Seq = 1) and (Row.Occurred = 10));
+    // Dequeue alone does not release admission capacity.
+    Check(not Q.Submit(Code, 12, Seq));
+    Q.Complete(1);
+    Check(Q.Submit(Code, 12, Seq));
+    Check(Seq = 3);
+    Q.Close;
+    Check(not Q.Submit('l1', 13, Seq));
+    Check(Q.PopUntil(Row, 0) = cpRow);
+    Check((Row.Code = 'l456') and (Row.Seq = 2));
+    Check(Q.PopUntil(Row, 0) = cpRow);
+    Check((Row.Code = 'l999') and (Row.Seq = 3));
+    Q.Complete(2);
+    Check(Q.PopUntil(Row, 0) = cpStopped);
+    S := Q.Snapshot;
+    Check((S.Accepted = 3) and (S.Committed = 3) and (S.Rejected = 3));
+    Check((S.Peak = 2) and (S.Pending = 0) and (S.Queued = 0));
+    Check((S.Unconfirmed = 0) and not S.Failed);
+  finally Q.Free end;
+end;
+
+procedure TScaleTests.ClickDrainAndRollback;
+var
+  Temp: TLabTempDb;
+  E: TClickEngine;
+  S: TClickStats;
+  Db: TSqlDataBase;
+  I, Fault: Integer;
+  N: Int64;
+  Id, FirstId: RawUtf8;
+  Inject: Boolean;
+begin
+  for Fault := 0 to 1 do
+  begin
+    Inject := Fault <> 0;
+    Temp := TLabTempDb.Create;
+    try
+      E := TClickEngine.Create(Temp.Path, False, 64, Inject);
+      try
+        if Inject then
+          Check(E.Submit('l1', 1, Id))
+        else
+          for I := 1 to 32 do
+            Check(E.Submit(FixtureCode(I), I, Id));
+        FirstId := Id;
+        Check(E.Stop = not Inject);
+        S := E.Snapshot;
+        Check(S.Pending = 0);
+        Check(S.Accepted = S.Committed + S.Unconfirmed);
+        Check(S.Failed = Inject);
+        if Inject then
+          Check((S.Committed = 0) and (S.Unconfirmed = 1))
+        else
+          Check((S.Committed = 32) and (S.Unconfirmed = 0) and (S.Batches > 0));
+        Check(not E.Submit('l2', 2, Id));
+      finally E.Free end;
+      Db := TSqlDataBase.Create(Temp.Path);
+      try
+        Db.Execute('SELECT count(*) FROM clicks', N);
+        if Inject then Check(N = 0)
+        else
+        begin
+          Check(N = 32);
+          Db.Execute('SELECT count(*) FROM clicks WHERE code=''l''||seq AND occurred=seq', N);
+          Check(N = 32, 'Exact managed payload transfer');
+        end;
+      finally Db.Free end;
+      E := TClickEngine.Create(Temp.Path, True, 64);
+      try
+        Check(E.Submit('reopened', 33, Id));
+        Check(Copy(FirstId, 1, 2) = '1:');
+        Check(Id = '2:1', 'Run namespace not reused');
+        Check(E.Stop);
+      finally E.Free end;
+      Check(Temp.Cleanup);
+    finally Temp.Free end;
+  end;
+end;
+
 procedure TScaleSuite.Scale;
 begin
   AddCase(TScaleTests);
@@ -269,22 +369,23 @@ end;
 
 function Serve: Integer;
 var
-  Port, Listeners, Workers, Count, I: Integer;
+  Port, Listeners, Workers, Count, I, ClickCapacity: Integer;
   Mode: TScaleMode;
   Policy: TScaleLockPolicy;
   OptionName, Transport, Command, Action: string;
   Options: THttpServerOptions;
   Catalog: TScaleCatalog;
   Controller: TScaleHttp;
+  Analytics: TClickEngine;
   Servers: array of THttpServerSocketGeneric;
   ServerClass: THttpServerSocketGenericClass;
   Address: RawUtf8;
 begin
   Result := 2;
-  if ((ParamCount <> 10) and (ParamCount <> 11)) or
+  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14)) or
     (ParamStr(1) <> 'serve') then Exit;
   Policy := slCritical;
-  if ParamCount = 11 then
+  if ParamCount >= 11 then
   begin
     if ParamStr(11) = 'rw' then Policy := slReadWrite
     else if ParamStr(11) <> 'critical' then Exit;
@@ -303,6 +404,14 @@ begin
   if (Policy = slReadWrite) and (Mode = scSqlite) then Exit;
   Action := ParamStr(8);
   if (Action <> 'new') and (Action <> 'reopen') then Exit;
+  ClickCapacity := 0;
+  if ParamCount = 14 then
+  begin
+    if (ParamStr(12) <> 'async') or (Mode = scMemory) or
+      not TryStrToInt(ParamStr(14), ClickCapacity) then Exit;
+    if (ClickCapacity < 1) or (ClickCapacity > 65536) or
+      (ExpandFileName(ParamStr(7)) = ExpandFileName(ParamStr(13))) then Exit;
+  end;
   OptionName := ParamStr(9);
   Transport := ParamStr(10);
   Options := [];
@@ -316,11 +425,14 @@ begin
   if Listeners > 1 then Include(Options, hsoReusePort);
   Catalog := nil;
   Controller := nil;
+  Analytics := nil;
   try
     try
       Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen', Policy);
       Catalog.ReportStorage;
-      Controller := TScaleHttp.Create(Catalog);
+      if ClickCapacity > 0 then
+        Analytics := TClickEngine.Create(ParamStr(13), Action = 'reopen', ClickCapacity);
+      Controller := TScaleHttp.Create(Catalog, Analytics);
       Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
       SetLength(Servers, Listeners);
       for I := 0 to High(Servers) do
@@ -338,6 +450,8 @@ begin
       {$endif}
       if Policy = slReadWrite then WriteLn('LOCK_POLICY rw')
       else WriteLn('LOCK_POLICY critical');
+      if Analytics <> nil then WriteLn('ANALYTICS_MODE async')
+      else WriteLn('ANALYTICS_MODE off');
       WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
       Flush(Output);
       ReadLn(Command);
@@ -345,7 +459,18 @@ begin
     finally
       for I := High(Servers) downto 0 do Servers[I].Free;
       Controller.Free;
-      Catalog.Free;
+      try
+        if Analytics <> nil then
+        begin
+          if not Analytics.Stop then Result := 1;
+          WriteLn('ANALYTICS_FINAL');
+          Write(Analytics.Metrics);
+          Flush(Output);
+        end;
+      finally
+        Analytics.Free;
+        Catalog.Free;
+      end;
     end;
   except
     on E: Exception do
@@ -362,6 +487,6 @@ begin
   begin
     ExitCode := Serve;
     if ExitCode = 2 then
-      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw]');
+      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw [async click-db capacity]]');
   end;
 end.
