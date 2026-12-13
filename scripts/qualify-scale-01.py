@@ -169,21 +169,21 @@ class Server:
 
     def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
                  workers=2, transport="async", option="baseline", db=None,
-                 reopen=False, policy="critical", click_db=None, click_capacity=64):
+                 reopen=False, policy="critical", click_db=None, click_capacity=64, click_mode="async"):
         self.binary = binary
         self.directory = directory
         self.profile = profile
         self.port = free_port()
         self.mode = mode
         self.policy = policy
-        self.analytics_mode = "async" if click_db is not None else "off"
+        self.analytics_mode = click_mode if click_db is not None else "off"
         self.count = count
         self.db = str(db) if db is not None else "-"
         self.command = [str(binary), "serve", str(self.port), str(listeners),
                         str(workers), mode, str(count), self.db,
                         "reopen" if reopen else "new", option, transport, policy]
         if click_db is not None:
-            self.command.extend(["async", str(click_db), str(click_capacity)])
+            self.command.extend([click_mode, str(click_db), str(click_capacity)])
         self.proc = None
         self.output = None
         self.killed = False
@@ -728,6 +728,119 @@ def analytics_smoke(binary, report, profile):
     return result
 
 
+def journal_rows(path):
+    with contextlib.closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as conn:
+        return {f"{run}:{seq}": code for run, seq, code in conn.execute(
+            "SELECT run_id,seq,code FROM click_journal")}
+
+
+def wait_window(server, phase):
+    deadline = time.monotonic() + 4
+    while time.monotonic() < deadline:
+        require(server.proc.poll() is None, "Server exited before crash window")
+        if f"DURABLE_WINDOW {phase}\n" in server.log.read_text(errors="replace"):
+            return
+        time.sleep(0.01)
+    raise RuntimeError("Crash window not reached")
+
+
+def durable_window(binary, directory, profile, phase):
+    directory.mkdir()
+    db = directory / "fixture.db"
+    click_db = directory / "analytics.db"
+    common = dict(profile=profile, mode="resident", count=10000, db=db,
+                  policy="rw", listeners=1, workers=4,
+                  click_db=click_db, click_capacity=32)
+    mode = "durable-before" if phase == 1 else "durable-after"
+    observed = None
+    def single_request(server):
+        try:
+            with contextlib.closing(http.client.HTTPConnection(
+                    "127.0.0.1", server.port, timeout=5)) as conn:
+                conn.request("GET", "/r/l7")
+                response = conn.getresponse()
+                result = (response.status, response.getheader("Location"),
+                          response.getheader("X-Scale-Click-Id"))
+                response.read()
+                return result
+        except (OSError, http.client.HTTPException):
+            return None
+
+    with Server(binary, directory / "crashed", click_mode=mode, **common) as server:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(single_request, server)
+            wait_window(server, phase)
+            if phase == 2:
+                observed = future.result(timeout=3)
+                require(observed == (302, fixture_target(7), "1:1"),
+                        "ACK not observed after durable append")
+            server.crash()
+            if phase == 1:
+                observed = future.result(timeout=6)
+                require(observed is None, "Unexpected response before ACK boundary")
+    require(journal_rows(click_db) == {"1:1": "l7"}, "Durable append missing")
+    stored, runs = stored_clicks(click_db)
+    require(stored == {} and runs == [1], "Sink already applied before crash")
+    with Server(binary, directory / "reopened", reopen=True, click_mode="durable",
+                **common) as server:
+        expect(server.port, "/ready", 200, body=b"ready")
+        accepted, rejected = click_wave(server, 10)
+    final_click_stats(server, accepted, rejected, 32)
+    stored, runs = stored_clicks(click_db)
+    require(stored == {"1:1": "l7", **accepted} and runs == [1, 2],
+            "Recovered sink identity mismatch")
+    require(journal_rows(click_db) == {}, "Journal not drained after replay")
+    return {"phase": phase, "ack_observed": observed is not None,
+            "replayed": 1, "new_committed": len(accepted), "sql_oracle": "PASS"}
+
+
+def durable_smoke(binary, report, profile):
+    directory = report / f"durable-{profile}"
+    directory.mkdir()
+    db = directory / "fixture.db"
+    click_db = directory / "analytics.db"
+    common = dict(profile=profile, mode="resident", count=10000, db=db,
+                  policy="rw", listeners=1, workers=4, click_mode="durable",
+                  click_db=click_db, click_capacity=32)
+    with Server(binary, directory / "graceful", **common) as server:
+        accepted, rejected = click_wave(server)
+    stats = final_click_stats(server, accepted, rejected, 32)
+    stored, runs = stored_clicks(click_db)
+    require(stored == accepted and runs == [1] and not journal_rows(click_db),
+            "Durable graceful drain mismatch")
+    with Server(binary, directory / "crashed", reopen=True, **common) as server:
+        crash_accepted, crash_rejected = click_wave(server)
+        server.crash()
+    # ACK may precede sink application; union of journal and sink is authoritative.
+    after, runs = stored_clicks(click_db)
+    pending = journal_rows(click_db)
+    require(runs == [1, 2], "Durable run namespace mismatch")
+    require(all(after.get(k) == v for k, v in stored.items()), "Prior data lost")
+    require(all(after.get(k, pending.get(k)) == v for k, v in crash_accepted.items()),
+            "Acknowledged durable event lost")
+    require({**after, **pending} == {**accepted, **crash_accepted},
+            "Unexpected or missing durable identity in controlled wave")
+    with Server(binary, directory / "reopened", reopen=True, **common) as server:
+        again, again_rejected = click_wave(server, 20)
+    final_click_stats(server, again, again_rejected, 32)
+    end, runs = stored_clicks(click_db)
+    require(end == {**accepted, **crash_accepted, **again} and runs == [1, 2, 3],
+            "Durable replay/drain mismatch")
+    require(not journal_rows(click_db), "Pending journal after drain")
+    result = {"graceful_302": len(accepted), "graceful_503": rejected,
+              "graceful_final": stats, "crash_302": len(crash_accepted),
+              "crash_503": crash_rejected, "crash_journal_pending": len(pending),
+              "crash_unpersisted": 0, "reopen_302": len(again),
+              "reopen_503": again_rejected,
+              "windows": [durable_window(binary, directory / f"window-{p}", profile, p)
+                          for p in (1, 2)], "sql_oracle": "PASS"}
+    (directory / "durable.json").write_text(json.dumps(result, indent=2) + "\n")
+    (directory / "http-ids.json").write_text(json.dumps({
+        "graceful": accepted, "crashed": crash_accepted, "reopened": again},
+        indent=2) + "\n")
+    return result
+
+
 def archive(report):
     target = report.with_suffix(".tar.xz")
     with tarfile.open(target, "w:xz") as tar:
@@ -744,7 +857,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -752,13 +865,14 @@ def main():
             args.client_threads <= args.connections <= 4096, "Invalid load budget")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01C1" if args.profile == "analytics" else
+    campaign = ("SCALE-01C2" if args.profile == "durable" else
+                "SCALE-01C1" if args.profile == "analytics" else
                 "SCALE-01B" if args.profile in ("concurrency", "lock-screen") else "SCALE-01A")
     report = Path(tempfile.mkdtemp(prefix=f"{campaign}-{args.profile}-{timestamp}-",
                                    dir=EVIDENCE))
     result = {"campaign": campaign, "profile": args.profile,
               "status": "NOT RUN", "V3_analytics": "NOT RUN",
-              "V3_durable": "NOT RUN / not implemented",
+              "V3_durable": "NOT RUN",
               "V4_capacity": "NOT RUN / not qualified",
               "native": {}, "wire": {}, "binaries": {}}
     rc = 1
@@ -790,13 +904,17 @@ def main():
             # Same release binaries are used for independent wire and screening.
             for profile in ("rtl", "server"):
                 result["wire"][profile] = smoke(binaries[profile], report, profile)
-            if campaign in ("SCALE-01B", "SCALE-01C1"):
+            if campaign in ("SCALE-01B", "SCALE-01C1", "SCALE-01C2"):
                 result["concurrent_wire"] = {p: concurrent_smoke(binaries[p], report, p)
                                              for p in ("rtl", "server")}
-            if campaign == "SCALE-01C1":
+            if campaign in ("SCALE-01C1", "SCALE-01C2"):
                 result["analytics"] = {p: analytics_smoke(binaries[p], report, p)
                                        for p in ("rtl", "server")}
                 result["V3_analytics"] = "PASS: local ASYNC functional scope only"
+            if campaign == "SCALE-01C2":
+                result["durable"] = {p: durable_smoke(binaries[p], report, p)
+                                     for p in ("rtl", "server")}
+                result["V3_durable"] = "PASS: local process-crash/replay scope only"
             result["status"] = f"PASS: local functional {campaign} only"
             rc = 0
             if args.profile == "screen" and not screening(binaries, report, args, result):

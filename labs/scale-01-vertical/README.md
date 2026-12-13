@@ -37,3 +37,7 @@ Smoke builds DEBUG RTL with HeapTrc, RELEASE RTL and SERVER separately, runs nat
 ## SCALE-01C1 candidate
 
 [Async analytics contract](ANALYTICS.md). Optional ASYNC click recording with bounded native record queue, single batch writer and independent SQLite DB. 302 acknowledges admission, not durability. `python3 scripts/qualify-scale-01.py --profile analytics` runs functional checks only. Evidence SCALE-01C1-*.tar.xz. Candidate NOT RUN; DURABLE and replay pending.
+
+## SCALE-01C2 candidate
+
+[Durable journal](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 reported functional PASS. C2 candidate NOT RUN. Separate fixture schema v2; process crash model, not disk loss.

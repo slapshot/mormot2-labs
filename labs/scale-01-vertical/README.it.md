@@ -28,3 +28,7 @@ Archivi build/evidence/SCALE-01A-*.tar.xz e checksum. [Evidenze verificate](../.
 ## SCALE-01C1 candidato
 
 [Contratto analytics ASYNC](ANALYTICS.md). Coda nativa bounded di record managed, singolo writer batch e SQLite separato. HTTP 302 conferma ammissione RAM, non durabilità; saturazione 503. `python3 scripts/qualify-scale-01.py --profile analytics` verifica funzionalità e produce evidence SCALE-01C1-*.tar.xz. Candidato NON ESEGUITO; DURABLE e replay ancora aperti.
+
+## SCALE-01C2 candidato
+
+[Journal durevole](DURABLE.md), `python3 scripts/qualify-scale-01.py --profile durable`. C1 PASS riferito. C2 NON ESEGUITO. Schema fixture v2 separato; modello crash processo, non perdita del disco.

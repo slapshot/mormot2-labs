@@ -32,7 +32,7 @@ type
     FReadable: TEvent;
     FQueue: TSynQueue;
     FCapacity: Integer;
-    FNextSeq: Int64;
+    FNextSeq, FDurableSeq: Int64;
     FStats: TClickStats;
     procedure UpdateEvent;
   public
@@ -40,6 +40,8 @@ type
     destructor Destroy; override;
     function Submit(const Code: RawUtf8; Occurred: Int64; out Seq: Int64): Boolean;
     function PopUntil(out Row: TClickEvent; DeadlineUs: Int64): TClickPop;
+    procedure ConfirmDurable(Seq: Int64);
+    function WaitDurable(Seq: Int64): Boolean;
     procedure Complete(Count: Integer);
     procedure Close;
     procedure Fail;
@@ -52,11 +54,13 @@ type
   private
     FDb: TSqlDataBase;
     FRunId: Int64;
+    FDurable: Boolean;
   public
-    constructor Create(const Path: string; Reopen: Boolean);
+    constructor Create(const Path: string; Reopen: Boolean; Durable: Boolean = False);
     destructor Destroy; override;
     procedure CommitBatch(const Rows: TClickEvents; Count: Integer;
       InjectRollback: Boolean);
+    procedure ReplayJournal;
     property RunId: Int64 read FRunId;
   end;
 
@@ -64,11 +68,14 @@ type
   private
     FBuffer: TClickBuffer;
     FStore: TClickStore;
-    FInjectRollback: Boolean;
+    FInjectRollback, FDurable, FInjectAfterJournal: Boolean;
+    FPausePhase: Integer;
+    procedure CrashWindow(Phase: Integer);
   protected
     procedure Execute; override;
   public
-    constructor Create(Buffer: TClickBuffer; Store: TClickStore; InjectRollback: Boolean);
+    constructor Create(Buffer: TClickBuffer; Store: TClickStore;
+      InjectRollback, Durable, InjectAfterJournal: Boolean; PausePhase: Integer);
   end;
 
   TClickEngine = class
@@ -77,10 +84,11 @@ type
     FBuffer: TClickBuffer;
     FWorker: TClickWorker;
     FRunId: Int64;
-    FJoined: Boolean;
+    FJoined, FDurable: Boolean;
   public
     constructor Create(const Path: string; Reopen: Boolean; Capacity: Integer;
-      InjectRollback: Boolean = False);
+      InjectRollback: Boolean = False; Durable: Boolean = False;
+      InjectAfterJournal: Boolean = False; PausePhase: Integer = 0);
     destructor Destroy; override;
     function Submit(const Code: RawUtf8; Occurred: Int64; out EventId: RawUtf8): Boolean;
     function Ready: Boolean;
@@ -204,6 +212,35 @@ begin
   until False;
 end;
 
+procedure TClickBuffer.ConfirmDurable(Seq: Int64);
+begin
+  FGate.Acquire;
+  try
+    Require((Seq > FDurableSeq) and (Seq <= FNextSeq), 'Invalid durable watermark');
+    FDurableSeq := Seq;
+  finally FGate.Release end;
+end;
+
+function TClickBuffer.WaitDurable(Seq: Int64): Boolean;
+var
+  Deadline, NowUs: Int64;
+begin
+  // Bounded wait without retaining a queue lock or borrowing a record.
+  // Simple polling control, deliberately not the final optimized wait strategy.
+  QueryPerformanceMicroSeconds(Deadline);
+  Inc(Deadline, 5000000);
+  repeat
+    FGate.Acquire;
+    try
+      if Seq <= FDurableSeq then Exit(True);
+      if FStats.Failed then Exit(False);
+    finally FGate.Release end;
+    QueryPerformanceMicroSeconds(NowUs);
+    if NowUs >= Deadline then Exit(False);
+    Sleep(1);
+  until False;
+end;
+
 procedure TClickBuffer.Complete(Count: Integer);
 begin
   FGate.Acquire;
@@ -260,11 +297,13 @@ begin
   finally FGate.Release end;
 end;
 
-constructor TClickStore.Create(const Path: string; Reopen: Boolean);
+constructor TClickStore.Create(const Path: string; Reopen, Durable: Boolean);
 var
-  AppId, Version: Int64;
+  AppId, Version, ExpectedVersion: Int64;
 begin
   inherited Create;
+  FDurable := Durable;
+  ExpectedVersion := CLICK_SCHEMA + Ord(Durable);
   Require((Path <> '') and (Path <> '-') and (Path <> ':memory:') and
     DirectoryExists(ExtractFileDir(ExpandFileName(Path))) and
     not DirectoryExists(Path), 'Expected owned click fixture path');
@@ -279,7 +318,7 @@ begin
   begin
     FDb.Execute('PRAGMA application_id', AppId);
     FDb.Execute('PRAGMA user_version', Version);
-    Require((AppId = CLICK_APP_ID) and (Version = CLICK_SCHEMA), 'Not a click fixture');
+    Require((AppId = CLICK_APP_ID) and (Version = ExpectedVersion), 'Not a click fixture');
   end;
   FDb.LockingMode := lmNormal;
   FDb.WALMode := True;
@@ -294,8 +333,11 @@ begin
       FDb.Execute('CREATE TABLE runs(run_id INTEGER PRIMARY KEY AUTOINCREMENT)');
       FDb.Execute('CREATE TABLE clicks(run_id INTEGER NOT NULL, seq INTEGER NOT NULL,' +
         'code TEXT NOT NULL, occurred INTEGER NOT NULL, PRIMARY KEY(run_id,seq)) WITHOUT ROWID');
+      if FDurable then
+        FDb.Execute('CREATE TABLE click_journal(run_id INTEGER NOT NULL, seq INTEGER NOT NULL,' +
+          'code TEXT NOT NULL, occurred INTEGER NOT NULL, PRIMARY KEY(run_id,seq)) WITHOUT ROWID');
       FDb.Execute('PRAGMA application_id=' + RawUtf8(IntToStr(CLICK_APP_ID)));
-      FDb.Execute('PRAGMA user_version=' + RawUtf8(IntToStr(CLICK_SCHEMA)));
+      FDb.Execute('PRAGMA user_version=' + RawUtf8(IntToStr(ExpectedVersion)));
     end;
     // Reserve a fresh durable namespace before opening HTTP listeners.
     FDb.Execute('INSERT INTO runs DEFAULT VALUES');
@@ -306,6 +348,7 @@ begin
     if FDb.TransactionActive then FDb.RollBack;
     raise;
   end;
+  if FDurable then ReplayJournal;
 end;
 
 destructor TClickStore.Destroy;
@@ -327,7 +370,10 @@ begin
     FDb.Lock;
     try
       try
-        R.Prepare(FDb.DB, 'INSERT INTO clicks(run_id,seq,code,occurred) VALUES(?,?,?,?)');
+        if FDurable then
+          R.Prepare(FDb.DB, 'INSERT INTO click_journal(run_id,seq,code,occurred) VALUES(?,?,?,?)')
+        else
+          R.Prepare(FDb.DB, 'INSERT INTO clicks(run_id,seq,code,occurred) VALUES(?,?,?,?)');
         for I := 0 to Count - 1 do
         begin
           R.Bind(1, FRunId);
@@ -340,6 +386,7 @@ begin
       finally R.Close end;
     finally FDb.UnLock end;
     if InjectRollback then raise Exception.Create('Injected click rollback');
+    Require(FDb.TransactionActive, 'Click transaction ended prematurely');
     FDb.Commit;
     Require(not FDb.TransactionActive, 'Click commit incomplete');
   except
@@ -349,14 +396,52 @@ begin
   end;
 end;
 
+procedure TClickStore.ReplayJournal;
+var
+  N: Int64;
+begin
+  Require(FDurable and not FDb.TransactionActive, 'Invalid journal replay');
+  FDb.TransactionBegin;
+  try
+    // A replay of an already applied identity is allowed only with equal data.
+    FDb.Execute('INSERT OR IGNORE INTO clicks(run_id,seq,code,occurred) ' +
+      'SELECT run_id,seq,code,occurred FROM click_journal');
+    FDb.Execute('SELECT count(*) FROM click_journal j LEFT JOIN clicks c ' +
+      'ON c.run_id=j.run_id AND c.seq=j.seq WHERE c.run_id IS NULL ' +
+      'OR c.code<>j.code OR c.occurred<>j.occurred', N);
+    Require(N = 0, 'Journal identity/payload conflict');
+    // Sink application and removal are atomic in the SAME local database.
+    FDb.Execute('DELETE FROM click_journal');
+    Require(FDb.TransactionActive, 'Replay transaction ended prematurely');
+    FDb.Commit;
+    Require(not FDb.TransactionActive, 'Replay commit incomplete');
+  except
+    if FDb.TransactionActive then FDb.RollBack;
+    raise;
+  end;
+end;
+
 constructor TClickWorker.Create(Buffer: TClickBuffer; Store: TClickStore;
-  InjectRollback: Boolean);
+  InjectRollback, Durable, InjectAfterJournal: Boolean; PausePhase: Integer);
 begin
   inherited Create(True);
   FreeOnTerminate := False;
   FBuffer := Buffer;
   FStore := Store;
   FInjectRollback := InjectRollback;
+  FDurable := Durable;
+  FInjectAfterJournal := InjectAfterJournal;
+  FPausePhase := PausePhase;
+end;
+
+procedure TClickWorker.CrashWindow(Phase: Integer);
+begin
+  if FPausePhase <> Phase then Exit;
+  // Owned loopback fixture only: parent kills this process at a known boundary.
+  WriteLn('DURABLE_WINDOW ', Phase);
+  Flush(Output);
+  Sleep(10000);
+  raise Exception.Create('Crash window expired');
 end;
 
 procedure TClickWorker.Execute;
@@ -387,6 +472,17 @@ begin
       end;
       // No queue/admission lock during SQLite operations.
       FStore.CommitBatch(Rows, Count, FInjectRollback);
+      if FDurable then
+      begin
+        // Commit returned, but ACK has not yet been authorized.
+        if FInjectAfterJournal then
+          raise Exception.Create('Injected failure after journal commit');
+        CrashWindow(1);
+        FBuffer.ConfirmDurable(Rows[Count - 1].Seq);
+        CrashWindow(2);
+        FStore.ReplayJournal;
+      end;
+      // Retain admission capacity until application/removal commits.
       FBuffer.Complete(Count);
       for I := 0 to Count - 1 do Rows[I] := Default(TClickEvent);
     until False;
@@ -397,13 +493,16 @@ begin
 end;
 
 constructor TClickEngine.Create(const Path: string; Reopen: Boolean;
-  Capacity: Integer; InjectRollback: Boolean);
+  Capacity: Integer; InjectRollback, Durable, InjectAfterJournal: Boolean;
+  PausePhase: Integer);
 begin
   inherited Create;
+  FDurable := Durable;
   FBuffer := TClickBuffer.Create(Capacity);
-  FStore := TClickStore.Create(Path, Reopen);
+  FStore := TClickStore.Create(Path, Reopen, Durable);
   FRunId := FStore.RunId;
-  FWorker := TClickWorker.Create(FBuffer, FStore, InjectRollback);
+  FWorker := TClickWorker.Create(FBuffer, FStore, InjectRollback, Durable,
+    InjectAfterJournal, PausePhase);
   FWorker.Start;
 end;
 
@@ -423,6 +522,7 @@ var
 begin
   EventId := '';
   Result := FBuffer.Submit(Code, Occurred, Seq);
+  if Result and FDurable then Result := FBuffer.WaitDurable(Seq);
   if Result then EventId := RawUtf8(IntToStr(FRunId) + ':' + IntToStr(Seq));
 end;
 

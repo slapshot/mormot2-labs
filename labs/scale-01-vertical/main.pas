@@ -20,6 +20,7 @@ type
     procedure FailedPublication;
     procedure ClickBufferOwnership;
     procedure ClickDrainAndRollback;
+    procedure DurableJournalRecovery;
   end;
 
   TScaleSuite = class(TSynTests)
@@ -362,6 +363,57 @@ begin
   end;
 end;
 
+procedure TScaleTests.DurableJournalRecovery;
+var
+  Temp: TLabTempDb;
+  E: TClickEngine;
+  Db: TSqlDataBase;
+  Id: RawUtf8;
+  N: Int64;
+  Phase: Integer;
+begin
+  // Phase 0 rolls back append; phase 1 commits append but fails before ACK.
+  for Phase := 0 to 1 do
+  begin
+    Temp := TLabTempDb.Create;
+    try
+      E := TClickEngine.Create(Temp.Path, False, 32, Phase = 0, True, Phase = 1);
+      try
+        Check(not E.Submit('l1', 42, Id), 'No ACK for failed/unconfirmed append');
+        Check(Id = '');
+        Check(not E.Stop);
+      finally E.Free end;
+      Db := TSqlDataBase.Create(Temp.Path);
+      try
+        Db.Execute('SELECT count(*) FROM click_journal', N);
+        Check(N = Phase);
+        Db.Execute('SELECT count(*) FROM clicks', N);
+        Check(N = 0);
+        if Phase = 1 then
+          // Matching already-applied identity: replay must not duplicate it.
+          Db.Execute('INSERT INTO clicks SELECT * FROM click_journal');
+      finally Db.Free end;
+      E := TClickEngine.Create(Temp.Path, True, 32, False, True);
+      try
+        Check(E.Submit('l2', 43, Id));
+        Check(Id = '2:1');
+        Check(E.Stop);
+      finally E.Free end;
+      Db := TSqlDataBase.Create(Temp.Path);
+      try
+        Db.Execute('SELECT count(*) FROM clicks', N);
+        Check(N = Phase + 1);
+        Db.Execute('SELECT count(*) FROM click_journal', N);
+        Check(N = 0);
+        Db.Execute('SELECT count(*) FROM clicks WHERE run_id=2 AND seq=1 ' +
+          'AND code=''l2'' AND occurred=43', N);
+        Check(N = 1);
+      finally Db.Free end;
+      Check(Temp.Cleanup);
+    finally Temp.Free end;
+  end;
+end;
+
 procedure TScaleSuite.Scale;
 begin
   AddCase(TScaleTests);
@@ -369,7 +421,9 @@ end;
 
 function Serve: Integer;
 var
-  Port, Listeners, Workers, Count, I, ClickCapacity: Integer;
+  Port, Listeners, Workers, Count, I, ClickCapacity, PausePhase: Integer;
+  Durable: Boolean;
+  AnalyticsMode: string;
   Mode: TScaleMode;
   Policy: TScaleLockPolicy;
   OptionName, Transport, Command, Action: string;
@@ -405,9 +459,16 @@ begin
   Action := ParamStr(8);
   if (Action <> 'new') and (Action <> 'reopen') then Exit;
   ClickCapacity := 0;
+  PausePhase := 0;
+  Durable := False;
+  AnalyticsMode := 'off';
   if ParamCount = 14 then
   begin
-    if (ParamStr(12) <> 'async') or (Mode = scMemory) or
+    AnalyticsMode := ParamStr(12);
+    if AnalyticsMode = 'durable-before' then PausePhase := 1
+    else if AnalyticsMode = 'durable-after' then PausePhase := 2;
+    Durable := (AnalyticsMode = 'durable') or (PausePhase <> 0);
+    if ((AnalyticsMode <> 'async') and not Durable) or (Mode = scMemory) or
       not TryStrToInt(ParamStr(14), ClickCapacity) then Exit;
     if (ClickCapacity < 1) or (ClickCapacity > 65536) or
       (ExpandFileName(ParamStr(7)) = ExpandFileName(ParamStr(13))) then Exit;
@@ -431,7 +492,8 @@ begin
       Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen', Policy);
       Catalog.ReportStorage;
       if ClickCapacity > 0 then
-        Analytics := TClickEngine.Create(ParamStr(13), Action = 'reopen', ClickCapacity);
+        Analytics := TClickEngine.Create(ParamStr(13), Action = 'reopen', ClickCapacity,
+          False, Durable, False, PausePhase);
       Controller := TScaleHttp.Create(Catalog, Analytics);
       Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
       SetLength(Servers, Listeners);
@@ -450,8 +512,7 @@ begin
       {$endif}
       if Policy = slReadWrite then WriteLn('LOCK_POLICY rw')
       else WriteLn('LOCK_POLICY critical');
-      if Analytics <> nil then WriteLn('ANALYTICS_MODE async')
-      else WriteLn('ANALYTICS_MODE off');
+      WriteLn('ANALYTICS_MODE ', AnalyticsMode);
       WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
       Flush(Output);
       ReadLn(Command);
@@ -487,6 +548,6 @@ begin
   begin
     ExitCode := Serve;
     if ExitCode = 2 then
-      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw [async click-db capacity]]');
+      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw [async|durable|durable-before|durable-after click-db capacity]]');
   end;
 end.

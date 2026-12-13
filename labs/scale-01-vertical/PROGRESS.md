@@ -24,3 +24,11 @@ Operator runner summary at 630cfcb68b9acec7ddfd5e2da052b78b6e1886e1: exit 0, 3 b
 ## SCALE-01C1 candidate / NOT RUN
 
 [Analytics contract](ANALYTICS.md): ASYNC RAM admission, managed record FIFO, bound including in-flight, worker batches and separate SQLite WAL/FULL. Native rollback/drain/ownership and independent HTTP/SQL oracle. OFF remains default. Run `python3 scripts/qualify-scale-01.py --profile analytics`. DURABLE, replay, sink idempotency and capacity remain open. No product changes.
+
+## SCALE-01C1 execution reported
+
+Operator output d0f62e81adf8371f0e6cc7e254f14b12f5475736: three builds, 507/507 native assertions, 1760 HTTP analytics attempts, independent SQL PASS both allocators. Graceful and reopened drain exact. Crash RTL 192/192 persisted; SERVER 164/193 persisted, 29 absent (permitted ASYNC loss). Peak pending 32. Archive SCALE-01C1-analytics-20261213T183219Z-koq9hngh.tar.xz, reported SHA256 c76227dfca1dc7dd19f4fd46041da974a6d9ee12e6fefbccc4ef7e10f9ae0152. Independent archive review deferred. No allocator performance inference.
+
+## SCALE-01C2 candidate / NOT RUN
+
+[Durable contract](DURABLE.md): append WAL/FULL, FIFO durable watermark, transactional idempotent application/removal, startup replay, explicit before/after-ACK process crash windows. Run `python3 scripts/qualify-scale-01.py --profile durable`. OFF/ASYNC preserved; no performance or distributed qualification.

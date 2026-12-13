@@ -21,3 +21,7 @@ Status: CANDIDATE / NOT RUN. The preceding SCALE-01B runner output reports PASS 
 Native: bounded record transfer with managed strings, FIFO and in-flight capacity, closed admission, exact accounting, drain and SQL payload, injected rollback and failed worker, restart namespace. Wire: baseline A/B checks plus four producers, 400 requests graceful, 400 before SIGKILL, 80 after reopen; exact 302 IDs vs independent SQLite on graceful/drain; crash subset and previous committed preservation, new namespace; 503 checked without redirect; native deterministic overload, HTTP overload not required to happen on every run. Separate debug RTL HeapTrc, RTL/SERVER release. Archive SCALE-01C1-*.tar.xz and checksum. No performance campaign here.
 
 Run `python3 scripts/qualify-scale-01.py --profile analytics`. C2 must implement bounded durable append/group commit and replay with idempotent sink separately, test process crashes before/after ACK and reconciliation. C1 does not meet full V3.
+
+## C2 extension
+
+The ASYNC contract above is unchanged. C1 operator output reports PASS. See [DURABLE.md](DURABLE.md) for the new candidate; no automatic equivalence between ASYNC and DURABLE.
