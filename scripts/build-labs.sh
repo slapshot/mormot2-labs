@@ -29,8 +29,19 @@ case "${LAB_BUILD_PROFILE:-debug}:${LAB_MEMORY_MANAGER:-rtl}:$lab" in
     out="$ROOT/build/benchmarks/mm/fpcx64mm/$lab"
     cmd+=(-dFPC_X64MM -Xm) ;;
   benchmark:rtl:13-api-contract-v1) cmd+=(-Xm) ;;
+  debug:rtl:24-memory-allocators|benchmark:rtl:24-memory-allocators) cmd+=(-Xm) ;;
+  benchmark:server:24-memory-allocators|benchmark:boost:24-memory-allocators|benchmark:libc:24-memory-allocators|benchmark:server-leaks:24-memory-allocators)
+    manager="$LAB_MEMORY_MANAGER"
+    out="$ROOT/build/benchmarks/mm/$manager/$lab"
+    cmd+=(-Xm)
+    case "$manager" in
+      server) cmd+=(-dFPC_X64MM) ;;
+      boost) cmd+=(-dFPC_X64MM -dFPCMM_BOOST) ;;
+      libc) cmd+=(-dFPC_LIBCMM) ;;
+      server-leaks) cmd+=(-dFPC_X64MM -dFPCMM_REPORTMEMORYLEAKS) ;;
+    esac ;;
   *:rtl:*) ;;
-  *) echo "fpcx64mm is supported only for the Lab 13 Linux x86_64 benchmark build" >&2; exit 2 ;;
+  *) echo "Unsupported memory manager for this lab and build profile" >&2; exit 2 ;;
 esac
 if [[ "$lab" == 44-mvc-app-headless ]]; then
   # Rebuild the isolated lab without stale compiled units.
