@@ -198,6 +198,7 @@ def main():
         "persistence_and_accounting_pass": server_accounting and
             database["click_integrity"] == "ok" and
             database["catalog_integrity"] == "ok" and
+            database["click_rows"] == final["click_accepted"] and
             database["observed_payload_mismatches"] == 0 and
             database["journal_rows"] == 0,
         "capacity_gate_pass": client_capacity_pass,

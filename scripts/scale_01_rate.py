@@ -111,7 +111,7 @@ async def run_rate(port, count, rate, seconds, seed, output, sample, connections
                     async with asyncio.timeout(6):
                         if writer is None:
                             reader, writer = await asyncio.open_connection(host, port)
-                        writer.write(f"GET /r/l{key} HTTP/1.1\r\nHost: {host}\r\nConnection: keep-alive\r\n\r\n".encode("ascii"))
+                        writer.write(f"GET /r/l{key} HTTP/1.1\r\nHost: {host}:{port}\r\nConnection: keep-alive\r\n\r\n".encode("ascii"))
                         await writer.drain()
                         counts["sent"] += 1
                         status, headers, closing = await read_response(reader)
