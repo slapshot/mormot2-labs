@@ -2,6 +2,11 @@
 
 Aggiornato 14 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · C3-R1 PASS · prossima qualificazione framework.
 
+## 14 dicembre — FULL-R1B e decisione editoriale
+
+Archivio FULL-R1B SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468181a01f1ed`: entrambe le build riuscite, ufficiale 5/211006554 fallimenti, C3 5/211218009, stessa cascata Multi thread process dopo bind socket Unix. Lunghezza percorso ipotesi da verificare con directory corte. SQLite Memory (1600877), Insert failure (15) e Storage track changes (50) superati su entrambe. Nessun PASS completo. Congelare C3. Post FluxBB a partire dal difetto, stralci C1/C2/C3, costi e limiti, PDF completo con grafici. Possibile estrazione di metodi privati per ammissione, cattura, invio/validazione e finalizzazione SOLO DOPO pubblicazione forum; citarla come spunto di discussione upstream e riqualificare il refactoring. Nessun refactoring o integrazione prodotto ora.
+
+
 ## Ripartenza attuale (prevale sulla cronologia sottostante)
 
 - [Nota tecnica v0.1 in inglese, bozza prepubblicazione](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): contratto C1, risultati, confronti, pin e checksum. Evidenze grezze private.
