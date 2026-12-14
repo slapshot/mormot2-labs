@@ -602,7 +602,7 @@ begin
     if ParamStr(15) = 'event' then WaitPolicy := cwEvent
     else if ParamStr(15) <> 'poll' then Exit;
   end;
-  DeferredResponse := ParamCount = 16;
+  DeferredResponse := ParamCount >= 16;
   if DeferredResponse and ((ParamStr(16) <> 'deferred') or not Durable or
     (Listeners <> 1) or (ParamStr(10) <> 'async')) then Exit;
   OptionName := ParamStr(9);
