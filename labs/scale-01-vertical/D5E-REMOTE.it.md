@@ -95,3 +95,5 @@ sudo ufw status verbose
 ```
 
 Il client ora registra la fase esatta del preflight e l'endpoint HTTP in caso di errore. Il verificatore distingue l'integrità strutturale del database dalla persistenza sotto carico: un database vuoto con zero eventi accettati non viene più dichiarato PASS di persistenza.
+
+Campagna con generatore separato eseguita: [evidenze](../../docs/evidence/2026-12-14-scale-01d5e-remote.it.md). Nessun rate qualificato; mancano DB/log server, verifica HTTP e contatori remoti soltanto.

@@ -115,3 +115,6 @@ D5 standalone runner now retries one half-rate candidate after repeat/soak failu
 ## SCALE-01D5E — Separate LAN generator / NOT RUN
 
 [Contract](D5E-REMOTE.md) / [IT](D5E-REMOTE.it.md). Server retains SQLite 3.54.1 alt1; remote Linux client only generates load. Optional explicit bind preserves loopback default. Adds server procfs/diskstats monitor, remote application metrics, exact observed ID-to-SQLite verifier and combined private evidence archive. No D4B or historical native gates repeated. Full-duration gate available via `--full`.
+
+
+D5E LAN workload executed: [evidence](../../docs/evidence/2026-12-14-scale-01d5e-remote.md). NO REMOTE RATE QUALIFIED; 313567 exact observed identities match remote counters, SQL reconciliation pending missing server DBs. No soak. No unchanged benchmark rerun recommended.

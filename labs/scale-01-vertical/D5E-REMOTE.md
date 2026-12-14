@@ -95,3 +95,5 @@ sudo ufw status verbose
 ```
 
 The client now records the exact preflight stage and HTTP endpoint on failure. The verifier distinguishes database structural integrity from persistence-under-workload: an empty database with zero accepted events is no longer reported as a persistence PASS.
+
+Executed separate-generator campaign: [review](../../docs/evidence/2026-12-14-scale-01d5e-remote.md). No rate qualified; server DB/log evidence missing, HTTP/remote accounting only.
