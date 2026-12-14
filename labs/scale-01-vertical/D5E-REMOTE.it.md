@@ -1,6 +1,6 @@
 # SCALE-01D5E — Generatore LAN separato e telemetria I/O server
 
-Stato: IMPLEMENTATO / NON ESEGUITO. È la qualificazione con generatore separato successiva al D5 locale. Non ripete D4B né le campagne native/HeapTrc/SERVER/crash.
+Stato: ESEGUITO / NESSUN RATE REMOTO QUALIFICATO. Segue il protocollo storico. È la qualificazione con generatore separato successiva al D5 locale. Non ripete D4B né le campagne native/HeapTrc/SERVER/crash.
 
 ## Topologia e perimetro
 
@@ -85,12 +85,12 @@ La modalità automatica verifica Python remoto >=3.11, copia i due script client
 
 ## Primo tentativo remoto del 2026-12-14 — preflight di connettività fallito
 
-La prima esecuzione D5E completa ha compilato e avviato correttamente il server su `192.168.99.180:18080`; i controlli locali health/readiness sono passati. Il client Debian `192.168.99.103` è poi andato in timeout prima di qualsiasi fase di carico. I contatori server sono rimasti a zero richieste, zero click accettati e zero righe journal. Entrambi i controlli SQLite di integrità sono passati e il catalogo da un milione di righe è canonico. Questo **non è un risultato di capacità** e non qualifica la persistenza DURABLE sotto carico. Le evidenze indicano il percorso TCP/HTTP client-server (firewall host, ACL di rete o route), ma non identificano quale controllo abbia bloccato la connessione.
+La prima esecuzione D5E completa ha compilato e avviato correttamente il server su `<server-private-LAN-IPv4>:18080`; i controlli locali health/readiness sono passati. Il client Debian `<client-private-LAN-IPv4>` è poi andato in timeout prima di qualsiasi fase di carico. I contatori server sono rimasti a zero richieste, zero click accettati e zero righe journal. Entrambi i controlli SQLite di integrità sono passati e il catalogo da un milione di righe è canonico. Questo **non è un risultato di capacità** e non qualifica la persistenza DURABLE sotto carico. Le evidenze indicano il percorso TCP/HTTP client-server (firewall host, ACL di rete o route), ma non identificano quale controllo abbia bloccato la connessione.
 
-Prima di ripetere la campagna completa, verificare che TCP `18080` da `192.168.99.103` a `192.168.99.180` sia consentito sulla LAN privata di laboratorio. Se UFW è attivo sul server, aggiungere soltanto questa regola limitata all'IP sorgente:
+Prima di ripetere la campagna completa, verificare che TCP `18080` da `<client-private-LAN-IPv4>` a `<server-private-LAN-IPv4>` sia consentito sulla LAN privata di laboratorio. Se UFW è attivo sul server, aggiungere soltanto questa regola limitata all'IP sorgente:
 
 ```bash
-sudo ufw allow from 192.168.99.103 to any port 18080 proto tcp
+sudo ufw allow from <client-private-LAN-IPv4> to any port 18080 proto tcp
 sudo ufw status verbose
 ```
 

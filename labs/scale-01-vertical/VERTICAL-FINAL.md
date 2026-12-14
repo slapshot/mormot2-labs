@@ -1,6 +1,6 @@
 # SCALE-01D4B/D5 — Mixed workload and local offered-rate gate
 
-Status: CANDIDATE / NOT RUN. [D4A evidence](../../docs/evidence/2026-12-14-scale-01d4a.md). No Pascal changes. One release RTL build; no rerun of historical native, DEBUG, SERVER or crash campaigns. New driver checks only. Run:
+Status: EXECUTED / NO SUSTAINABLE RATE QUALIFIED. Historical protocol below. [D4A evidence](../../docs/evidence/2026-12-14-scale-01d4a.md). No Pascal changes. One release RTL build; no rerun of historical native, DEBUG, SERVER or crash campaigns. New driver checks only. Run:
 
 `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`
 
@@ -25,4 +25,4 @@ Executed standalone on Omarchy shop: [D5 evidence](../../docs/evidence/2026-12-1
 
 ## SCALE-01D5E — separate LAN generator
 
-The D5 local run did not qualify capacity because the same-host generator had bounded-client drops. D5E moves only the generator to a separate private-LAN host while retaining the qualified SQLite server baseline. [D5E contract](D5E-REMOTE.md). Not run yet; no rate or capacity claim.
+The D5 local run did not qualify capacity because the same-host generator had bounded-client drops. D5E moves only the generator to a separate private-LAN host while retaining the qualified SQLite server baseline. [D5E contract](D5E-REMOTE.md). Executed: [D5E evidence](../../docs/evidence/2026-12-14-scale-01d5e-remote.md). NO REMOTE RATE QUALIFIED; server DB/log missing from final archive. Do not rerun unchanged.

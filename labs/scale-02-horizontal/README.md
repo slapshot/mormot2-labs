@@ -16,6 +16,6 @@ Two private SQLite files, same process, single writer, no concurrent mutation, n
 Run only:
 ```bash
 export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
-bash scripts/test-native.sh scale-02-horizontal
+bash scripts/qualify-scale-02a.sh
 ```
-Set MORMOT_DIR and FPC_BIN to the established toolchain. Record actual revision, SQLite version/source ID, native assertions, HeapTrc, exit status, log archive and SHA256. A failure is an investigation result, not a reason to weaken the gate. B will add reopen, transport, bounded paging, catch-up and readiness; C proxy/read scaling; D resident models; E HA analysis. No product modifications.
+Set MORMOT_DIR and FPC_BIN to the established toolchain. The targeted runner records the actual revision, SQLite version/source ID, native assertions, HeapTrc, exit status, log archive and SHA256, including failed builds. A missing native log or HeapTrc prevents PASS. A failure is an investigation result, not a reason to weaken the gate. B will add reopen, transport, bounded paging, catch-up and readiness; C proxy/read scaling; D resident models; E HA analysis. No product modifications.

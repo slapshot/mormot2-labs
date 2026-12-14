@@ -1,6 +1,6 @@
 # SCALE-01D4B/D5 — Carico misto e gate locale a rate offerto
 
-Stato: CANDIDATO / NON ESEGUITO. [Contratto completo](VERTICAL-FINAL.md).
+Stato: ESEGUITO / NESSUN RATE SOSTENIBILE QUALIFICATO. Protocollo storico. [Contratto completo](VERTICAL-FINAL.md).
 
 `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`
 
@@ -19,4 +19,4 @@ Eseguito standalone su Omarchy negozio: [evidenze D5](../../docs/evidence/2026-1
 
 ## SCALE-01D5E — generatore LAN separato
 
-Il D5 locale non ha qualificato la capacità: il generatore sullo stesso host ha avuto drop nella coda client bounded. D5E sposta soltanto il generatore su un secondo host LAN privata e conserva la baseline server SQLite qualificata. [Contratto D5E](D5E-REMOTE.it.md). Non ancora eseguito; nessuna capacità dichiarata.
+Il D5 locale non ha qualificato la capacità: il generatore sullo stesso host ha avuto drop nella coda client bounded. D5E sposta soltanto il generatore su un secondo host LAN privata e conserva la baseline server SQLite qualificata. [Contratto D5E](D5E-REMOTE.it.md). Eseguito: [evidenza D5E](../../docs/evidence/2026-12-14-scale-01d5e-remote.it.md). Nessun rate remoto qualificato; DB/log server mancanti nell'archivio finale. Non ripetere invariato.

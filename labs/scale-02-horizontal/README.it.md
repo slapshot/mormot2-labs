@@ -11,6 +11,6 @@ Due file SQLite privati in un processo, un solo writer, fixture sintetica piccol
 
 ```bash
 export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
-bash scripts/test-native.sh scale-02-horizontal
+bash scripts/qualify-scale-02a.sh
 ```
-Impostare MORMOT_DIR e FPC_BIN secondo la toolchain esistente. Conservare revisione effettiva, SQLite version/source ID, assert, HeapTrc, exit status, archivio e SHA256. Non attenuare il gate per ottenere PASS. B: lifecycle, restart, trasporto, paging e freshness; C: proxy; D: read model residente; E: HA. Nessuna modifica ai prodotti.
+Impostare MORMOT_DIR e FPC_BIN secondo la toolchain esistente. Il runner mirato conserva revisione effettiva, SQLite version/source ID, assert, HeapTrc, exit status, archivio e SHA256 anche se la compilazione fallisce. Log nativo o HeapTrc mancanti impediscono PASS. Non attenuare il gate per ottenere PASS. B: lifecycle, restart, trasporto, paging e freshness; C: proxy; D: read model residente; E: HA. Nessuna modifica ai prodotti.

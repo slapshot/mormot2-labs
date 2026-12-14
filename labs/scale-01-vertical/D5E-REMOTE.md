@@ -1,6 +1,6 @@
 # SCALE-01D5E — Separate LAN load generator and server-side I/O telemetry
 
-Status: IMPLEMENTED / NOT RUN. This is the next isolated-generator qualification after local D5. It does not repeat D4B or native/HeapTrc/SERVER/crash campaigns.
+Status: EXECUTED / NO REMOTE RATE QUALIFIED. Historical protocol follows. This is the next isolated-generator qualification after local D5. It does not repeat D4B or native/HeapTrc/SERVER/crash campaigns.
 
 ## Topology and scope
 
@@ -85,12 +85,12 @@ Automatic mode checks remote Python >=3.11, copies the two client scripts, start
 
 ## 2026-12-14 first remote attempt — connectivity preflight failure
 
-The first full D5E invocation built and started the server successfully on `192.168.99.180:18080`; its local health/readiness checks passed. The Debian client `192.168.99.103` then timed out before any workload phase. Server counters remained at zero requests, zero accepted clicks, and zero journal rows. Both SQLite integrity checks passed and the one-million-row catalog was canonical. This is **not a capacity result** and does not qualify durable persistence under load. The evidence points to the client-to-server TCP/HTTP path (host firewall, network ACL, or route); it does not identify which control blocked the connection.
+The first full D5E invocation built and started the server successfully on `<server-private-LAN-IPv4>:18080`; its local health/readiness checks passed. The Debian client `<client-private-LAN-IPv4>` then timed out before any workload phase. Server counters remained at zero requests, zero accepted clicks, and zero journal rows. Both SQLite integrity checks passed and the one-million-row catalog was canonical. This is **not a capacity result** and does not qualify durable persistence under load. The evidence points to the client-to-server TCP/HTTP path (host firewall, network ACL, or route); it does not identify which control blocked the connection.
 
-Before repeating the full campaign, verify that TCP `18080` from `192.168.99.103` to `192.168.99.180` is allowed on the private lab network. If UFW is active on the server, add only this source-scoped rule:
+Before repeating the full campaign, verify that TCP `18080` from `<client-private-LAN-IPv4>` to `<server-private-LAN-IPv4>` is allowed on the private lab network. If UFW is active on the server, add only this source-scoped rule:
 
 ```bash
-sudo ufw allow from 192.168.99.103 to any port 18080 proto tcp
+sudo ufw allow from <client-private-LAN-IPv4> to any port 18080 proto tcp
 sudo ufw status verbose
 ```
 
