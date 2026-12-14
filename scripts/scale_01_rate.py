@@ -26,7 +26,7 @@ def percentile(hist, p):
             return bucket / 10  # ceiling in 0.1ms bins
 
 
-async def run_rate(port, count, rate, seconds, seed, output, sample, connections=64):
+async def run_rate(port, count, rate, seconds, seed, output, sample, connections=64, host="127.0.0.1"):
     """Absolute scheduled times, bounded queue; never wait for capacity to offer."""
     queue = asyncio.Queue(maxsize=256)
     counts, lat, good_lat, lag = Counter(), Counter(), Counter(), Counter()
@@ -110,8 +110,8 @@ async def run_rate(port, count, rate, seconds, seed, output, sample, connections
                         continue
                     async with asyncio.timeout(6):
                         if writer is None:
-                            reader, writer = await asyncio.open_connection("127.0.0.1", port)
-                        writer.write(f"GET /r/l{key} HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n".encode("ascii"))
+                            reader, writer = await asyncio.open_connection(host, port)
+                        writer.write(f"GET /r/l{key} HTTP/1.1\r\nHost: {host}\r\nConnection: keep-alive\r\n\r\n".encode("ascii"))
                         await writer.drain()
                         counts["sent"] += 1
                         status, headers, closing = await read_response(reader)

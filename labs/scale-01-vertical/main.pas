@@ -556,7 +556,7 @@ var
   Address: RawUtf8;
 begin
   Result := 2;
-  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14) and (ParamCount <> 15) and (ParamCount <> 16)) or
+  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14) and (ParamCount <> 15) and (ParamCount <> 16) and (ParamCount <> 17)) or
     (ParamStr(1) <> 'serve') then Exit;
   Policy := slCritical;
   if ParamCount >= 11 then
@@ -629,7 +629,17 @@ begin
           False, Durable, False, PausePhase, WaitPolicy);
       if DeferredResponse then Dispatcher := TDeferredDispatcher.Create(Analytics, ClickCapacity);
       Controller := TScaleHttp.Create(Catalog, Analytics, Dispatcher);
-      Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
+      if ParamCount = 17 then
+      begin
+        // Explicit bind is used only by the isolated SCALE-01D5E LAN test.
+        // Keep the default loopback binding for every existing invocation.
+        if (ParamStr(17) = '') or (Pos(':', ParamStr(17)) > 0) or
+           (Pos(' ', ParamStr(17)) > 0) then
+          raise Exception.Create('Invalid bind IPv4 address');
+        Address := RawUtf8(ParamStr(17) + ':' + IntToStr(Port));
+      end
+      else
+        Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
       SetLength(Servers, Listeners);
       for I := 0 to High(Servers) do
       begin
@@ -696,6 +706,6 @@ begin
   begin
     ExitCode := Serve;
     if ExitCode = 2 then
-      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw [async|durable|durable-before|durable-after click-db capacity]]');
+      WriteLn(StdErr, 'Usage: serve port listeners workers memory|resident|sqlite count db|- new|reopen baseline|smooth|affinity sync|async [critical|rw [async|durable|durable-before|durable-after click-db capacity [poll|event [deferred [bind-ip]]]]]]');
   end;
 end.
