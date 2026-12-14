@@ -24,7 +24,7 @@ def require(condition, message):
 def http_get(host, port, path, timeout=3):
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        conn.request("GET", path, headers={"Connection": "close", "Host": host})
+        conn.request("GET", path, headers={"Connection": "close", "Host": f"{host}:{port}"})
         response = conn.getresponse()
         body = response.read(65536)
         return response.status, body
