@@ -44,8 +44,14 @@ version = lib.sqlite3_libversion().decode()
 source = lib.sqlite3_sourceid().decode()
 print("SQLite:", version)
 print("Source ID:", source)
-assert version == "3.54.1"
-assert source == "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1"
+assert version == "3.54.1", f"Unexpected SQLite version: {version}"
+expected_source_hash = "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1"
+source_parts = source.split()
+assert len(source_parts) == 3, f"Unexpected SQLite source ID format: {source!r}"
+source_hash = source_parts[-1]
+assert source_hash == expected_source_hash, (
+    f"Unexpected SQLite source hash: {source_hash}; expected {expected_source_hash}"
+)
 print("PASS: dynamic SQLite 3.54.1 alt1")
 PY
 
