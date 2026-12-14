@@ -23,3 +23,6 @@ D3B candidate: [matched polling/event screening](WAIT-SCREEN.md), two repetition
 
 
 D3C candidate: [mixed catalog lock screen](MIXED-LOCK-SCREEN.md). Short paired screening, analytics OFF, no direct lock timing claim.
+
+
+D3D candidate: [deferred response spike](DEFERRED-SCREEN.md), two 5s/10s matched cells, targeted functional gates before screening.

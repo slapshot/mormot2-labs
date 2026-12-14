@@ -7,7 +7,8 @@ uses
   SysUtils, Classes, mormot.core.base, mormot.core.test,
   mormot.net.http, mormot.net.server, mormot.net.async,
   mormot.db.raw.sqlite3, mormot.db.raw.sqlite3.static, lab.native.runner, lab.temp.db,
-  lab.scale.contracts, lab.scale.catalog, lab.scale.http, lab.scale.analytics;
+  lab.scale.contracts, lab.scale.catalog, lab.scale.http, lab.scale.analytics,
+  lab.scale.deferred;
 
 type
   TScaleTests = class(TSynTestCase)
@@ -539,7 +540,7 @@ end;
 function Serve: Integer;
 var
   Port, Listeners, Workers, Count, I, ClickCapacity, PausePhase: Integer;
-  Durable: Boolean;
+  Durable, DeferredResponse: Boolean;
   WaitPolicy: TClickWaitPolicy;
   AnalyticsMode: string;
   Mode: TScaleMode;
@@ -549,12 +550,13 @@ var
   Catalog: TScaleCatalog;
   Controller: TScaleHttp;
   Analytics: TClickEngine;
+  Dispatcher: TDeferredDispatcher;
   Servers: array of THttpServerSocketGeneric;
   ServerClass: THttpServerSocketGenericClass;
   Address: RawUtf8;
 begin
   Result := 2;
-  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14) and (ParamCount <> 15)) or
+  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14) and (ParamCount <> 15) and (ParamCount <> 16)) or
     (ParamStr(1) <> 'serve') then Exit;
   Policy := slCritical;
   if ParamCount >= 11 then
@@ -594,12 +596,15 @@ begin
     if (ClickCapacity < 1) or (ClickCapacity > 65536) or
       (ExpandFileName(ParamStr(7)) = ExpandFileName(ParamStr(13))) then Exit;
   end;
-  if ParamCount = 15 then
+  if ParamCount >= 15 then
   begin
     if not Durable then Exit;
     if ParamStr(15) = 'event' then WaitPolicy := cwEvent
     else if ParamStr(15) <> 'poll' then Exit;
   end;
+  DeferredResponse := ParamCount = 16;
+  if DeferredResponse and ((ParamStr(16) <> 'deferred') or not Durable or
+    (Listeners <> 1) or (ParamStr(10) <> 'async')) then Exit;
   OptionName := ParamStr(9);
   Transport := ParamStr(10);
   Options := [];
@@ -614,6 +619,7 @@ begin
   Catalog := nil;
   Controller := nil;
   Analytics := nil;
+  Dispatcher := nil;
   try
     try
       Catalog := TScaleCatalog.Create(Mode, Count, ParamStr(7), Action = 'reopen', Policy);
@@ -621,7 +627,8 @@ begin
       if ClickCapacity > 0 then
         Analytics := TClickEngine.Create(ParamStr(13), Action = 'reopen', ClickCapacity,
           False, Durable, False, PausePhase, WaitPolicy);
-      Controller := TScaleHttp.Create(Catalog, Analytics);
+      if DeferredResponse then Dispatcher := TDeferredDispatcher.Create(Analytics, ClickCapacity);
+      Controller := TScaleHttp.Create(Catalog, Analytics, Dispatcher);
       Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
       SetLength(Servers, Listeners);
       for I := 0 to High(Servers) do
@@ -642,13 +649,25 @@ begin
       WriteLn('ANALYTICS_MODE ', AnalyticsMode);
       if WaitPolicy = cwEvent then WriteLn('WAIT_POLICY event')
       else WriteLn('WAIT_POLICY poll');
+      if DeferredResponse then WriteLn('RESPONSE_POLICY deferred')
+      else WriteLn('RESPONSE_POLICY blocking');
       WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
       Flush(Output);
       ReadLn(Command);
       Result := 0;
     finally
+      // Close dispatcher admission and join while HTTP server and DB worker live.
+      if Dispatcher <> nil then
+        if not Dispatcher.Stop then Result := 1;
       for I := High(Servers) downto 0 do Servers[I].Free;
       Controller.Free;
+      if Dispatcher <> nil then
+      begin
+        WriteLn('DEFERRED_FINAL');
+        Write(Dispatcher.Metrics);
+        Flush(Output);
+      end;
+      Dispatcher.Free;
       try
         if Analytics <> nil then
         begin

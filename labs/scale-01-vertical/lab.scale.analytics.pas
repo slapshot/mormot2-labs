@@ -110,6 +110,9 @@ type
       WaitPolicy: TClickWaitPolicy = cwPoll);
     destructor Destroy; override;
     function Submit(const Code: RawUtf8; Occurred: Int64; out EventId: RawUtf8): Boolean;
+    // Deferred adapter only: admission is not confirmation.
+    function AdmitDeferred(const Code: RawUtf8; Occurred: Int64; out Seq: Int64): Boolean;
+    function ConfirmDeferred(Seq: Int64; TimeoutMs: Cardinal; out EventId: RawUtf8): Boolean;
     function Ready: Boolean;
     function Stop: Boolean;
     function Snapshot: TClickStats;
@@ -667,6 +670,22 @@ begin
   EventId := '';
   Result := FBuffer.Submit(Code, Occurred, Seq);
   if Result and FDurable then Result := FBuffer.WaitDurable(Seq);
+  if Result then EventId := RawUtf8(IntToStr(FRunId) + ':' + IntToStr(Seq));
+end;
+
+function TClickEngine.AdmitDeferred(const Code: RawUtf8; Occurred: Int64;
+  out Seq: Int64): Boolean;
+begin
+  Require(FDurable, 'Deferred admission requires durable mode');
+  Result := FBuffer.Submit(Code, Occurred, Seq);
+end;
+
+function TClickEngine.ConfirmDeferred(Seq: Int64; TimeoutMs: Cardinal;
+  out EventId: RawUtf8): Boolean;
+begin
+  Require(FDurable, 'Deferred confirmation requires durable mode');
+  EventId := '';
+  Result := FBuffer.WaitDurable(Seq, TimeoutMs);
   if Result then EventId := RawUtf8(IntToStr(FRunId) + ':' + IntToStr(Seq));
 end;
 

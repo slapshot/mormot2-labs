@@ -170,7 +170,8 @@ class Server:
     def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
                  workers=2, transport="async", option="baseline", db=None,
                  reopen=False, policy="critical", click_db=None, click_capacity=64,
-                 click_mode="async", wait_policy="poll"):
+                 click_mode="async", wait_policy="poll",
+                 response_policy="blocking", heaptrc_path=None):
         self.binary = binary
         self.directory = directory
         self.profile = profile
@@ -179,6 +180,11 @@ class Server:
         self.policy = policy
         self.analytics_mode = click_mode if click_db is not None else "off"
         self.wait_policy = wait_policy
+        self.response_policy = response_policy
+        self.env = None if heaptrc_path is None else dict(os.environ, HEAPTRC=f"log={heaptrc_path}")
+        require(response_policy in ("blocking", "deferred") and
+                (response_policy == "blocking" or (self.analytics_mode.startswith("durable") and
+                 listeners == 1 and transport == "async")), "Invalid response policy")
         require(wait_policy in ("poll", "event") and
                 (wait_policy == "poll" or self.analytics_mode.startswith("durable")),
                 "Invalid wait policy")
@@ -189,8 +195,10 @@ class Server:
                         "reopen" if reopen else "new", option, transport, policy]
         if click_db is not None:
             self.command.extend([click_mode, str(click_db), str(click_capacity)])
-            if wait_policy != "poll":
+            if wait_policy != "poll" or response_policy == "deferred":
                 self.command.append(wait_policy)
+            if response_policy == "deferred":
+                self.command.append(response_policy)
         self.proc = None
         self.output = None
         self.killed = False
@@ -203,7 +211,7 @@ class Server:
         try:
             self.proc = subprocess.Popen(self.command, cwd=self.directory,
                                          stdin=subprocess.PIPE, stdout=self.output,
-                                         stderr=subprocess.STDOUT, start_new_session=True)
+                                         stderr=subprocess.STDOUT, start_new_session=True, env=self.env)
             deadline = time.monotonic() + 90
             marker = f"READY scale-01 {self.port} "
             while time.monotonic() < deadline:
@@ -217,6 +225,8 @@ class Server:
                             "Analytics mode mismatch")
                     require(f"WAIT_POLICY {self.wait_policy}\n" in log,
                             "Wait policy mismatch")
+                    require(f"RESPONSE_POLICY {self.response_policy}\n" in log,
+                            "Response policy mismatch")
                     expect(self.port, "/health", 200, body=b"alive")
                     expect(self.port, "/ready", 200, body=b"ready")
                     return self
@@ -760,13 +770,15 @@ def wait_window(server, phase):
     raise RuntimeError("Crash window not reached")
 
 
-def durable_window(binary, directory, profile, phase, wait_policy="poll"):
+def durable_window(binary, directory, profile, phase, wait_policy="poll",
+                   response_policy="blocking"):
     directory.mkdir()
     db = directory / "fixture.db"
     click_db = directory / "analytics.db"
     common = dict(profile=profile, mode="resident", count=10000, db=db,
                   policy="rw", listeners=1, workers=4,
-                  click_db=click_db, click_capacity=32, wait_policy=wait_policy)
+                  click_db=click_db, click_capacity=32, wait_policy=wait_policy,
+                  response_policy=response_policy)
     mode = "durable-before" if phase == 1 else "durable-after"
     observed = None
     def single_request(server):
@@ -782,10 +794,32 @@ def durable_window(binary, directory, profile, phase, wait_policy="poll"):
         except (OSError, http.client.HTTPException):
             return None
 
-    with Server(binary, directory / "crashed", click_mode=mode, **common) as server:
+    crashed_options = dict(common)
+    bounded_probe = response_policy == "deferred" and phase == 1
+    if bounded_probe:
+        # One HTTP processing thread, one pending ticket, held journal commit.
+        crashed_options.update(workers=1, click_capacity=1)
+    with Server(binary, directory / "crashed", click_mode=mode, **crashed_options) as server:
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(single_request, server)
             wait_window(server, phase)
+            if bounded_probe:
+                require(not future.done(), "Unexpected response before watermark")
+                expect(server.port, "/health", 200, body=b"alive")
+                with contextlib.closing(http.client.HTTPConnection(
+                        "127.0.0.1", server.port, timeout=1)) as conn:
+                    conn.request("GET", "/r/l8")
+                    rejection = conn.getresponse()
+                    require(rejection.status == 503 and rejection.getheader("Location") is None
+                            and rejection.getheader("X-Scale-Click-Id") is None,
+                            "Deferred admission bound/headers violated")
+                    rejection.read()
+                stats = capacity_metrics(server)
+                require(stats["deferred_pending"] == stats["deferred_accepted"] ==
+                        stats["deferred_peak"] == stats["deferred_rejected"] == 1 and
+                        stats["click_accepted"] == 1 and stats["click_durable_seq"] == 0,
+                        "Deferred bounded probe accounting")
+                (directory / "bounded-probe.json").write_text(json.dumps(stats, indent=2) + "\n")
             if phase == 2:
                 observed = future.result(timeout=3)
                 require(observed == (302, fixture_target(7), "1:1"),
@@ -807,7 +841,8 @@ def durable_window(binary, directory, profile, phase, wait_policy="poll"):
             "Recovered sink identity mismatch")
     require(journal_rows(click_db) == {}, "Journal not drained after replay")
     return {"phase": phase, "ack_observed": observed is not None,
-            "replayed": 1, "new_committed": len(accepted), "sql_oracle": "PASS"}
+            "replayed": 1, "new_committed": len(accepted), "sql_oracle": "PASS",
+            "bounded_probe": bounded_probe}
 
 
 def durable_smoke(binary, report, profile):
@@ -940,6 +975,7 @@ def capacity_metrics(server):
     require(stats.get("ready") == 1, "Catalog not ready")
     if server.analytics_mode != "off":
         require(stats["click_failed"] == 0, "Analytics worker failed")
+    require(stats.get("deferred_errors", 0) == 0, "Deferred dispatcher failed")
     return stats
 
 
@@ -953,7 +989,8 @@ def capacity_drain(server):
     previous = None
     while time.monotonic() - started < 20:
         stats = capacity_metrics(server)
-        if stats.get("click_pending", 0) == 0 and stats == previous:
+        if (stats.get("click_pending", 0) == stats.get("deferred_pending", 0) == 0
+                and stats == previous):
             return stats, time.monotonic() - started
         previous = stats
         time.sleep(0.1)
@@ -1323,6 +1360,123 @@ def mixed_lock_screen(binary, report, args, result):
     result["V4_capacity"] = "MIXED LOCK SCREEN EXECUTED / not qualified"
 
 
+def deferred_final(server):
+    log = server.log.read_text(errors="replace")
+    require("DEFERRED_FINAL\n" in log and "ANALYTICS_FINAL\n" in log,
+            "Missing deferred final accounting")
+    stats = dict((k, int(v)) for k, v in re.findall(
+        r"^((?:click|deferred)_\w+) (\d+)$", log, re.MULTILINE))
+    require(stats["deferred_pending"] == stats["deferred_errors"] ==
+            stats["click_pending"] == stats["click_queued"] ==
+            stats["click_waiting"] == stats["click_failed"] ==
+            stats["click_unconfirmed"] == 0, "Deferred drain failed")
+    require(stats["deferred_accepted"] == stats["click_accepted"] ==
+            stats["click_committed"] ==
+            stats["deferred_attempt_302"] + stats["deferred_attempt_503"],
+            "Deferred accepted/attempt accounting mismatch")
+    require(stats["deferred_attempt_302"] == stats["click_wait_confirmed"] and
+            stats["deferred_attempt_503"] ==
+            stats["click_wait_failed"] + stats["click_wait_timeout"],
+            "Deferred ACK attempt mismatch")
+    require(stats["click_durable_seq"] == stats["click_accepted"],
+            "Deferred watermark not drained")
+    return stats
+
+
+def deferred_wave(binary, directory):
+    directory.mkdir()
+    click_db = directory / "clicks.db"
+    heap = directory / "heaptrc.log"
+    with Server(binary, directory / "server", profile="rtl", mode="resident",
+                count=10000, db=directory / "links.db", workers=4,
+                click_db=click_db, click_capacity=64, click_mode="durable",
+                response_policy="deferred", heaptrc_path=heap) as server:
+        # A client may close before reading. Admission is not assumed.
+        with socket.create_connection(("127.0.0.1", server.port), timeout=1) as sock:
+            sock.sendall(b"GET /r/l9999 HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        accepted, rejected = click_wave(server, 20)
+        expect(server.port, "/health", 200, body=b"alive")
+        capacity_drain(server)
+    stats = deferred_final(server)
+    stored, runs = stored_clicks(click_db)
+    extra = {k: v for k, v in stored.items() if k not in accepted}
+    require(runs == [1] and not journal_rows(click_db) and
+            all(stored.get(k) == v for k, v in accepted.items()) and
+            len(extra) <= 1 and all(v == "l9999" for v in extra.values()) and
+            len(stored) == stats["click_committed"] and rejected == 0 and
+            stats["deferred_attempt_503"] == 0,
+            "Deferred wave/closed-client identity mismatch")
+    require(heap.is_file() and re.search(r"\b0\s+unfreed memory blocks", heap.read_text()),
+            "Deferred live server HeapTrc gate failed")
+    row = {"http_ids": accepted, "closed_client_extra": extra,
+           "final_metrics": stats, "heaptrc": "PASS", "sql_oracle": "PASS"}
+    (directory / "result.json").write_text(json.dumps(row, indent=2) + "\n")
+    return row
+
+
+def deferred_screen(binaries, report, args, result):
+    wrk = shutil.which("wrk")
+    require(wrk is not None, "BLOCKED: wrk not installed")
+    capacity_parser_selftest()
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT).stdout.strip()
+    result["deferred_protocol"] = {"allocator": "rtl", "pool": 4,
+        "connections": 64, "links": 50000, "click_capacity": 4096,
+        "warmup_seconds": 5, "measure_seconds": 10, "wait_policy": "poll",
+        "generator": "loopback closed-loop fixed l1", "client_threads": args.client_threads}
+    rows = result["deferred_screen"] = []
+    for response_policy in ("blocking", "deferred"):
+        directory = report / f"d3d-{response_policy}"
+        directory.mkdir()
+        click_db = directory / "clicks.db"
+        with Server(binaries["rtl"], directory / "server", profile="rtl",
+                    mode="resident", count=50000, workers=4,
+                    db=directory / "links.db", click_db=click_db,
+                    click_capacity=4096, click_mode="durable",
+                    response_policy=response_policy) as server:
+            warm = capacity_trial(server, wrk, directory / "warmup", 5,
+                                  64, args.client_threads)
+            measured = capacity_trial(server, wrk, directory / "measured", 10,
+                                      64, args.client_threads)
+        stats = dict((k, int(v)) for k, v in re.findall(
+            r"^(click_\w+) (\d+)$",
+            server.log.read_text(errors="replace").split("ANALYTICS_FINAL\n", 1)[1],
+            re.MULTILINE))
+        sql = capacity_sql(click_db, "durable")
+        require(stats["click_accepted"] == stats["click_committed"] == sql["rows"] ==
+                stats["click_durable_seq"] and stats["click_pending"] ==
+                stats["click_queued"] == stats["click_unconfirmed"] ==
+                stats["click_waiting"] == stats["click_failed"] == 0,
+                "Deferred screen final SQL/accounting mismatch")
+        require(0 <= stats["click_peak"] <= 4096 and
+                0 <= stats["click_batch_max"] <= 128, "Screen capacity/batch bound")
+        confirmed = stats["click_wait_confirmed"]
+        uncertain = stats["click_wait_failed"] + stats["click_wait_timeout"]
+        require(confirmed + uncertain == sql["rows"], "Screen confirmation accounting")
+        observed = warm["http_302"] + measured["http_302"]
+        refused = warm["http_503"] + measured["http_503"]
+        require(max(warm["max_observed_seq"], measured["max_observed_seq"]) <= sql["max_seq"]
+                and observed <= confirmed, "Observed ID/count outside durable state")
+        dispatcher = {}
+        if response_policy == "deferred":
+            dispatcher = deferred_final(server)
+            require(dispatcher["deferred_peak"] <= 4096, "Dispatcher bound exceeded")
+        require(refused <= stats["click_rejected"] + uncertain +
+                dispatcher.get("deferred_rejected", 0), "Screen 503 accounting")
+        row = dict(measured, response_policy=response_policy, warmup=warm,
+                   final_metrics=stats, dispatcher=dispatcher, sql=sql,
+                   confirmed_not_observed_302=confirmed-observed,
+                   server_uncertain_waits=uncertain)
+        rows.append(row)
+        (report / "deferred-screen.json").write_text(json.dumps(rows, indent=2) + "\n")
+        print(f"D3D {response_policy}: {row['correct_rps']:.1f} correct/s, "
+              f"503={row['http_503']}, p99(all)={row['p99_ms']:.3f} ms, "
+              f"batch={row['mean_batch']}", flush=True)
+    require(len(rows) == 2, "Incomplete deferred screen")
+    result["V4_capacity"] = "DEFERRED SCREEN EXECUTED / not qualified"
+
+
 def archive(report):
     """Stage in the same directory, validate, publish without clobbering."""
     target = report.parent / (report.name + ".tar.xz")
@@ -1354,7 +1508,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen", "deferred-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -1364,7 +1518,8 @@ def main():
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D3C" if args.profile == "mixed-lock-screen" else
+    campaign = ("SCALE-01D3D" if args.profile == "deferred-screen" else
+                "SCALE-01D3C" if args.profile == "mixed-lock-screen" else
                 "SCALE-01D3B" if args.profile == "wait-screen" else
                 "SCALE-01D3A" if args.profile == "pool-screen" else
                 "SCALE-01D2" if args.profile == "capacity-screen" else
@@ -1401,7 +1556,9 @@ def main():
             require(result["fpc"] == "3.2.5", "Expected FPC 3.2.5")
             binaries = {}
             # D3C changes only the external driver; D3B already qualified Pascal.
-            build_profiles = ("rtl",) if campaign == "SCALE-01D3C" else ("debug", "rtl", "server")
+            build_profiles = (("rtl",) if campaign == "SCALE-01D3C" else
+                              ("debug", "rtl") if campaign == "SCALE-01D3D" else
+                              ("debug", "rtl", "server"))
             for profile in build_profiles:
                 binary = build(report, profile, env)
                 binaries[profile] = binary
@@ -1412,6 +1569,8 @@ def main():
                 result["wire"]["rtl"] = [persistent_wire(binaries["rtl"], report / f"wire-{policy}",
                                                          "rtl", "resident", 10000, policy)
                                          for policy in ("critical", "rw")]
+            elif campaign == "SCALE-01D3D":
+                result["wire"]["debug_deferred"] = deferred_wave(binaries["debug"], report / "deferred-wave")
             else:
                 for profile in ("rtl", "server"):
                     result["wire"][profile] = smoke(binaries[profile], report, profile)
@@ -1437,6 +1596,14 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
+            if campaign == "SCALE-01D3D":
+                result["deferred_crash_windows"] = []
+                for phase in (1, 2):
+                    check = durable_window(binaries["rtl"], report / f"deferred-crash-{phase}",
+                                           "rtl", phase, response_policy="deferred")
+                    result["deferred_crash_windows"].append(check)
+                deferred_screen(binaries, report, args, result)
+                result["status"] = "DEFERRED LOCAL SPIKE COMPLETE / capacity NOT QUALIFIED"
             if campaign == "SCALE-01D3C":
                 mixed_lock_screen(binaries["rtl"], report, args, result)
                 result["status"] = "MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED"

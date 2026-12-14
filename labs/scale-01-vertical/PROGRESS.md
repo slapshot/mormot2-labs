@@ -79,3 +79,8 @@ D3B independently reviewed local functional PASS and SCREEN COMPLETE / capacity 
 
 
 D3C independently reviewed MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3c.md). 373/373 RTL, two targeted wire gates, four cells, six DBs checked. RW reader throughput +7.61% descriptive mean and lower p99 in both repetitions; retain critical default, RW D4 finalist. No Pascal changes.
+
+
+## SCALE-01D3D — Deferred durable response candidate / NOT RUN
+
+[Contract and pinned sources](DEFERRED-SCREEN.md) / [IT](DEFERRED-SCREEN.it.md). Native async HTTP handle/response API, bounded single dispatcher separate from SQLite, default blocking unchanged. Short DEBUG/RTL, live HeapTrc, targeted two crash windows and two matched short cells. `python3 scripts/qualify-scale-01.py --profile deferred-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.

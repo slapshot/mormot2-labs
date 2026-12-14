@@ -5,7 +5,7 @@ unit lab.scale.http;
 interface
 
 uses
-  mormot.net.http, lab.scale.catalog, lab.scale.analytics;
+  mormot.net.http, lab.scale.catalog, lab.scale.analytics, lab.scale.deferred;
 
 type
   // Transport adapter, borrowed catalog. Owner joins listeners before Free.
@@ -13,22 +13,26 @@ type
   private
     FCatalog: TScaleCatalog;
     FAnalytics: TClickEngine;
+    FDeferred: TDeferredDispatcher;
   public
-    constructor Create(Catalog: TScaleCatalog; Analytics: TClickEngine = nil);
+    constructor Create(Catalog: TScaleCatalog; Analytics: TClickEngine = nil;
+      Deferred: TDeferredDispatcher = nil);
     function Handle(Ctxt: THttpServerRequestAbstract): Cardinal;
   end;
 
 implementation
 
 uses
-  SysUtils, mormot.core.base, lab.scale.contracts;
+  SysUtils, mormot.core.base, mormot.core.os, mormot.net.server, lab.scale.contracts;
 
-constructor TScaleHttp.Create(Catalog: TScaleCatalog; Analytics: TClickEngine);
+constructor TScaleHttp.Create(Catalog: TScaleCatalog; Analytics: TClickEngine;
+  Deferred: TDeferredDispatcher);
 begin
   inherited Create;
   if Catalog = nil then raise Exception.Create('Catalog required');
   FCatalog := Catalog;
   FAnalytics := Analytics;
+  FDeferred := Deferred;
 end;
 
 function TScaleHttp.Handle(Ctxt: THttpServerRequestAbstract): Cardinal;
@@ -71,6 +75,7 @@ begin
   begin
     if not FCatalog.Ready then Exit(503);
     if (FAnalytics <> nil) and not FAnalytics.Ready then Exit(503);
+    if (FDeferred <> nil) and not FDeferred.Ready then Exit(503);
     Ctxt.OutContent := 'ready';
     Exit(200);
   end;
@@ -83,6 +88,7 @@ begin
   begin
     Ctxt.OutContent := FCatalog.Metrics;
     if FAnalytics <> nil then Ctxt.OutContent := Ctxt.OutContent + FAnalytics.Metrics;
+    if FDeferred <> nil then Ctxt.OutContent := Ctxt.OutContent + FDeferred.Metrics;
     Exit(200);
   end;
   if Copy(Ctxt.Url, 1, 3) <> '/r/' then Exit(404);
@@ -92,6 +98,12 @@ begin
   case Outcome of
     loFound:
       begin
+        if FDeferred <> nil then
+        begin
+          if FDeferred.Submit(Ctxt as THttpServerRequest, Code, Target, NowSeconds) then
+            Exit(HTTP_ASYNCRESPONSE);
+          Exit(503);
+        end;
         if FAnalytics <> nil then
         begin
           if not FAnalytics.Submit(Code, NowSeconds, EventId) then Exit(503);
