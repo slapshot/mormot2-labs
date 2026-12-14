@@ -103,3 +103,5 @@ D4A independently reviewed DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED
 
 
 D4B independently reviewed SCREEN COMPLETE; D5 NO LOCAL RATE QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md). RW finalist, four mixed cells, D5 first repeat failed SLO/client drops; all 139607 D5 IDs independently reconciled, no acknowledged loss in tested scope. Standalone D5 next, no D4B rerun.
+
+D5 standalone runner now retries one half-rate candidate after repeat/soak failure; no D4B rerun.
