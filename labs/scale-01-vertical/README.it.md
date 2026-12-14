@@ -65,3 +65,6 @@ D3C [screening lock misto verificato](../../docs/evidence/2026-12-14-scale-01d3c
 
 
 D3D candidato (NON ESEGUITO): [risposta HTTP differita](DEFERRED-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile deferred-screen --client-threads 2`. Default blocking invariato.
+
+
+D3D [spike risposta differita verificato](../../docs/evidence/2026-12-14-scale-01d3d.it.md); PASS locale, deferred finalista, blocking default, capacità non qualificata.

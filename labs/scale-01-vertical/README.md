@@ -74,3 +74,6 @@ D3C [verified mixed lock screening](../../docs/evidence/2026-12-14-scale-01d3c.m
 
 
 D3D candidate (NOT RUN): [deferred HTTP response](DEFERRED-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile deferred-screen --client-threads 2`. Default blocking unchanged.
+
+
+D3D [verified deferred response spike](../../docs/evidence/2026-12-14-scale-01d3d.md); local functional PASS, deferred finalist, blocking default, capacity not qualified.

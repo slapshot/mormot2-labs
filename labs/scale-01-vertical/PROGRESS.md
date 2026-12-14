@@ -84,3 +84,6 @@ D3C independently reviewed MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED: 
 ## SCALE-01D3D — Deferred durable response candidate / NOT RUN
 
 [Contract and pinned sources](DEFERRED-SCREEN.md) / [IT](DEFERRED-SCREEN.it.md). Native async HTTP handle/response API, bounded single dispatcher separate from SQLite, default blocking unchanged. Short DEBUG/RTL, live HeapTrc, targeted two crash windows and two matched short cells. `python3 scripts/qualify-scale-01.py --profile deferred-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D3D independently reviewed LOCAL SPIKE PASS / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3d.md). 746/746, native/live HeapTrc zero, two RTL crash windows, exact wave and bounded probe, ten DBs checked. 6599 vs 425 durable redirects/s in one matched pair; deferred finalist D4, blocking default retained. Lifecycle and D5 gates remain open.
