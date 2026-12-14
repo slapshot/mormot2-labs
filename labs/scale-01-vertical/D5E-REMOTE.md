@@ -68,3 +68,16 @@ The verifier checks both SQLite integrity, canonical 1M catalog state, click seq
 - A persistence pass with a capacity failure means data integrity/ACK accounting held, but no sustainable rate was qualified.
 - A client pre-send/scheduler drop is not an HTTP 503 and must not be attributed to server admission.
 - No production allocator/lock/default changes are authorized by this experiment. Critical remains the product default; RW is a screening candidate only.
+
+## One-command remote orchestration
+
+The server launcher can perform the entire sequence over the user's existing SSH configuration/agent. Set the client private IPv4 and SSH username, then run the launcher on the Omarchy server:
+
+```bash
+export SCALE_D5E_CLIENT_IP=<client-private-LAN-IPv4>
+export SCALE_D5E_CLIENT_USER=<SSH-user>
+export SCALE_D5E_AUTO_CLIENT=1
+bash scripts/run_scale_01_d5e_server.sh
+```
+
+Automatic mode checks remote Python >=3.11, copies the two client scripts, starts the server, runs the full D5E campaign remotely, retrieves the client archive/checksum, gracefully stops the server, and invokes the independent verifier. The client exit code is recorded; a capacity FAIL still preserves and verifies evidence. The SSH identity is taken from the local SSH agent/configuration; no key or credential is stored in the repository. If automatic mode is unset or zero, the launcher waits for a manually run client and Enter for graceful shutdown.

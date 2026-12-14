@@ -68,3 +68,16 @@ Il verificatore controlla integrità di entrambi i database, stato canonico cata
 - Persistenza PASS con capacità FAIL significa integrità/ACK verificati, ma nessun rate sostenibile qualificato.
 - Un drop pre-invio/scheduler client non è un HTTP 503 e non va attribuito all'admission server.
 - Nessun cambio di allocator/lock/default produttivo è autorizzato da questo esperimento. Critical resta il default prodotto; RW è solo candidato di screening.
+
+## Orchestrazione remota in un solo comando
+
+Il launcher può eseguire l'intera sequenza usando la configurazione/agent SSH già presenti. Impostare IPv4 privato del client e utente SSH, quindi avviare il launcher su Omarchy server:
+
+```bash
+export SCALE_D5E_CLIENT_IP=<IPv4-LAN-privato-client>
+export SCALE_D5E_CLIENT_USER=<utente-SSH>
+export SCALE_D5E_AUTO_CLIENT=1
+bash scripts/run_scale_01_d5e_server.sh
+```
+
+La modalità automatica verifica Python remoto >=3.11, copia i due script client, avvia il server, esegue da remoto la campagna D5E completa, recupera archivio/checksum client, arresta il server in modo graceful e avvia il verificatore indipendente. Registra il codice di uscita client; anche un FAIL di capacità conserva e verifica le evidenze. L'identità SSH proviene da agent/configurazione locale; nessuna chiave o credenziale è conservata nel repository. Se la modalità automatica è assente o zero, il launcher attende il client eseguito manualmente e poi Enter per lo shutdown graceful.
