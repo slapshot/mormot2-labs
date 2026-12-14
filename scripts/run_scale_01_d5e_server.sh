@@ -1,0 +1,188 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+BRANCH="feature/lab-scale-01-02"
+MORMOT_DIR="\${MORMOT_DIR:-$HOME/MyProjects/Dev-Projects/pascal/mORMot2-upstream}"
+MORMOT_SHA="18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff"
+CLIENT_IP="192.168.99.103"
+PORT="18080"
+COUNT="1000000"
+WORKERS="4"
+
+cd "$ROOT"
+echo "===== SCALE-01D5E SERVER PREFLIGHT ====="
+test "$(git branch --show-current)" = "$BRANCH"
+test -z "$(git status --porcelain)"
+echo "HEAD: $(git rev-parse --short HEAD)"
+test "$(git -C "$MORMOT_DIR" rev-parse HEAD)" = "$MORMOT_SHA"
+test -z "$(git -C "$MORMOT_DIR" status --porcelain)"
+test "$(fpc -iV)" = "3.2.5"
+python3 --version
+
+python3 - <<'PY'
+import ctypes
+lib = ctypes.CDLL("libsqlite3.so.0")
+lib.sqlite3_libversion.restype = ctypes.c_char_p
+lib.sqlite3_sourceid.restype = ctypes.c_char_p
+version = lib.sqlite3_libversion().decode()
+source = lib.sqlite3_sourceid().decode()
+print("SQLite:", version)
+print("Source ID:", source)
+assert version == "3.54.1"
+assert source == "555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1"
+print("PASS: dynamic SQLite 3.54.1 alt1")
+PY
+
+SERVER_IP="$(ip -4 route get "$CLIENT_IP" | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
+[[ "$SERVER_IP" == 192.168.99.* ]] || {
+    echo "STOP: unexpected LAN source address: $SERVER_IP"
+    exit 1
+}
+if ss -lntH | awk -v p=":$PORT" '$4 ~ (p "$") {found=1} END {exit !found}'; then
+    echo "STOP: TCP port $PORT already listening"
+    exit 1
+fi
+
+FREE_KIB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+(( FREE_KIB >= 3 * 1024 * 1024 )) || {
+    echo "STOP: less than 3 GiB free"
+    exit 1
+}
+
+export MORMOT_DIR
+export LAB_MORMOT_SHA="$MORMOT_SHA"
+export LAB_SQLITE_MODE=dynamic
+export FPC_BIN=fpc
+export LAB_BUILD_PROFILE=benchmark
+export LAB_MEMORY_MANAGER=rtl
+
+echo "===== BUILD RTL RELEASE ====="
+bash "$ROOT/scripts/build-labs.sh" scale-01-vertical
+
+BIN="$ROOT/build/benchmarks/scale-01-vertical/scale-01-vertical"
+test -x "$BIN"
+
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_DIR="$ROOT/build/evidence/SCALE-01D5E-server-$RUN_ID"
+mkdir -p "$RUN_DIR"
+printf '%s\n' "$SERVER_IP" > "$RUN_DIR/server-ip.txt"
+printf '%s\n' "$CLIENT_IP" > "$RUN_DIR/client-ip.txt"
+printf '%s\n' "$PORT" > "$RUN_DIR/server-port.txt"
+{
+    echo "campaign=SCALE-01D5E"
+    echo "branch=$BRANCH"
+    echo "commit=$(git rev-parse HEAD)"
+    echo "mormot2=$MORMOT_SHA"
+    echo "fpc=$(fpc -iV)"
+    echo "sqlite=3.54.1"
+    echo "sqlite_source_id=555e07ef33f69a0957d24d8e555b702464a131d6f1607f4c3c1e4551e8e6alt1"
+    echo "server_ip=$SERVER_IP"
+    echo "client_ip=$CLIENT_IP"
+    echo "port=$PORT"
+    echo "catalog_count=$COUNT"
+    echo "allocator=rtl"
+    echo "lock=rw"
+    echo "analytics=durable"
+    echo "wait=poll"
+    echo "response=deferred"
+    echo "workers=$WORKERS"
+} > "$RUN_DIR/manifest.txt"
+
+FIFO="$RUN_DIR/server.stdin"
+mkfifo "$FIFO"
+exec 3<>"$FIFO"
+
+echo "===== START SERVER ====="
+"$BIN" serve "$PORT" 1 "$WORKERS" resident "$COUNT" \
+    "$RUN_DIR/links.db" new baseline async rw durable \
+    "$RUN_DIR/clicks.db" 4096 poll deferred "$SERVER_IP" \
+    < "$FIFO" > "$RUN_DIR/server.log" 2>&1 &
+SERVER_PID=$!
+
+python3 "$ROOT/scripts/scale_01_d5e_monitor.py" \
+    "$SERVER_PID" "$RUN_DIR/server-monitor.json" --interval 0.5 &
+MONITOR_PID=$!
+
+cleanup() {
+    if [[ -n "\${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+        printf '\n' >&3 2>/dev/null || true
+        wait "$SERVER_PID" || true
+    fi
+    if [[ -n "\${MONITOR_PID:-}" ]]; then
+        wait "$MONITOR_PID" || true
+    fi
+    exec 3>&- 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+READY=0
+for _ in $(seq 1 300); do
+    if grep -q "^READY scale-01 $PORT " "$RUN_DIR/server.log"; then
+        READY=1
+        break
+    fi
+    if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+        echo "STOP: server exited during startup"
+        cat "$RUN_DIR/server.log"
+        exit 1
+    fi
+    sleep 1
+done
+if [[ "$READY" != 1 ]]; then
+    echo "STOP: server readiness timeout"
+    tail -100 "$RUN_DIR/server.log"
+    exit 1
+fi
+
+python3 - "$SERVER_IP" "$PORT" <<'PY'
+import http.client
+import sys
+host, port = sys.argv[1], int(sys.argv[2])
+for path, expected in (("/health", b"alive"), ("/ready", b"ready")):
+    conn = http.client.HTTPConnection(host, port, timeout=5)
+    conn.request("GET", path)
+    response = conn.getresponse()
+    body = response.read()
+    conn.close()
+    if response.status != 200 or body != expected:
+        raise SystemExit(f"FAIL {path}: HTTP {response.status} {body!r}")
+    print(f"PASS {path}: HTTP 200")
+PY
+
+echo "===== D5E SERVER READY ====="
+echo "SERVER_IP=$SERVER_IP"
+echo "CLIENT_IP=$CLIENT_IP"
+echo "PORT=$PORT"
+echo "RUN_DIR=$RUN_DIR"
+echo "PID=$SERVER_PID"
+echo "LOG=$RUN_DIR/server.log"
+echo "MONITOR=$RUN_DIR/server-monitor.json"
+if command -v ufw >/dev/null 2>&1; then
+    echo "Firewall note: if UFW is active, allow only:"
+    echo "  sudo ufw allow from $CLIENT_IP to any port $PORT proto tcp"
+fi
+echo "Run the D5E client from Debian dr-proxy now."
+echo "Press ENTER here only after the client has finished."
+read -r _
+
+echo "===== GRACEFUL SERVER SHUTDOWN ====="
+printf '\n' >&3
+wait "$SERVER_PID"
+SERVER_PID=""
+wait "$MONITOR_PID" || true
+MONITOR_PID=""
+exec 3>&-
+rm -f "$FIFO"
+trap - EXIT INT TERM
+
+echo "===== SERVER FINAL METRICS ====="
+grep -A100 -E '^(DEFERRED_FINAL|ANALYTICS_FINAL)$' "$RUN_DIR/server.log" || true
+
+ARCHIVE="$RUN_DIR.tar.xz"
+tar -cJf "$ARCHIVE" -C "$(dirname "$RUN_DIR")" "$(basename "$RUN_DIR")"
+sha256sum "$ARCHIVE" | tee "$ARCHIVE.sha256"
+echo "SERVER_EVIDENCE=$RUN_DIR"
+echo "SERVER_ARCHIVE=$ARCHIVE"
+echo "SERVER_CHECKSUM=$ARCHIVE.sha256"
+echo "===== D5E SERVER STOPPED ====="
