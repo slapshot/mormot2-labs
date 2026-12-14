@@ -15,3 +15,6 @@ Run `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-thre
 - Capture sampled CPU, RSS/HWM/PSS, threads, I/O, raw backlog series, metric sample failures, batch/transaction/wait deltas and drain-to-stable elapsed. Sampling overhead and local load generator contention remain. Drain is not recovery time. No latency-by-status yet. No sustained offered-rate SLO qualification; report threshold observation for all-response latency only.
 
 Evidence: build/evidence/SCALE-01D2-capacity-screen-*.tar.xz and checksum, raw report directory retained. Partial rows and logs remain on failure. Archive staging fix from D1 is exercised here. D3 alternative waiter/lock, D4 workload, D5 independent generator and isolated repetitions remain pending; no product policy changes.
+
+
+Executed: [verified evidence](../../docs/evidence/2026-12-14-scale-01d2.md). Screening complete, capacity not qualified.

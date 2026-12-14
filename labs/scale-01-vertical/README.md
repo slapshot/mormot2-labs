@@ -50,3 +50,6 @@ D1 local functional PASS, [verified recovered evidence](../../docs/evidence/2026
 
 
 D2 candidate: [capacity screening](CAPACITY-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. NOT RUN.
+
+
+D2 [verified screening results](../../docs/evidence/2026-12-14-scale-01d2.md); not capacity qualification.

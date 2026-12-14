@@ -52,3 +52,6 @@ D1 verified local functional PASS at 1928f80: [evidence](../../docs/evidence/202
 ## SCALE-01D2 — Capacity screening candidate / NOT RUN
 
 [Protocol](CAPACITY-SCREEN.md) / [IT](CAPACITY-SCREEN.it.md). 12 serial fixed-key closed-loop cells, overload-aware oracle, telemetry and aggregate SQL drain checks; no new Pascal logic. `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. No capacity qualification. D1 evidence retained; KB and manuscript D2 evidence updates pending execution.
+
+
+D2 independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d2.md). 12 cells, 624/624, zero semantic/transport errors, 8 DBs checked, archive publication succeeded. D3 pool size hypothesis before waiter changes.

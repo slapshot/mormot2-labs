@@ -41,3 +41,6 @@ D1 PASS funzionale locale, [evidenza recuperata verificata](../../docs/evidence/
 
 
 D2 candidato: [screening capacità](CAPACITY-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile capacity-screen --client-threads 2`. NON ESEGUITO.
+
+
+D2 [risultati screening verificati](../../docs/evidence/2026-12-14-scale-01d2.it.md); capacità non qualificata.
