@@ -51,3 +51,4 @@ mvc-viewmodels|none
 testing-native|none
 unit-boundaries|none
 scale-01-vertical|none
+scale-02-horizontal|none

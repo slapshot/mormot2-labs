@@ -1,13 +1,11 @@
-# SCALE-02 — Ledger
+# SCALE-02 — Ledger / Registro
 
-Status: PLANNED / NOT RUN. Requires SCALE-01 correctness; real VM inventory not yet provided.
-
-| Gate | State | Evidence |
+| Increment | State | Evidence |
 |---|---|---|
-| H1 local stateless balancing | TODO | — |
-| H2 actual multi-VM capacity | TODO | — |
-| H3 native ORM replication and read model | TODO | — |
-| H4 journal aggregation proof | TODO | — |
-| H5 failure/recovery and report | TODO | — |
+| A native pull, single process, two DBs | SOURCE REVIEWED / CANDIDATE / NOT RUN | [EN](README.md) · [IT](README.it.md) |
+| B lifecycle, transport, recovery, bounded catch-up | TODO | — |
+| C horizontal HTTP / HAProxy | TODO | — |
+| D distributed resident read models | TODO | — |
+| E service failover and HA boundaries | TODO | — |
 
-Next: execute Codex prompt 2 in SCALE-00 after vertical qualification. Record actual source revisions, commands, assertions, HeapTrc, wire/replication evidence, measured topology, archive/checksum and blockers. Do not merge or claim HA/multi-VM success without evidence.
+Historical H1–H5 protocol retained in SPEC.md; the revised A–E sequencing is authoritative. H4 distributed analytics remains a distinct deferred experiment. Actual multi-VM capacity and infrastructure HA are not assumed. No PASS until workstation qualification. No repeat of SCALE-01 D5/D5E. Next: targeted A native suite and HeapTrc.

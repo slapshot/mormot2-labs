@@ -1,5 +1,8 @@
 # SCALE-02 — Native distributed performance
 
+## Revised sequence (2026-12-14; normative)
+A native ORM pull first ([EN](README.md), [IT](README.it.md)); B replica lifecycle, transport, restart, catch-up and freshness; C horizontal HTTP/HAProxy local first then available single-site VMs; D distributed read models; E failover/HA assessment. Historical H1–H5 gates below remain useful protocols, not execution order. H4 distributed analytics deferred separately. A starts with two private SQLite files in one process, not remote capacity. SCALE-01 functional baseline is sufficient to investigate A; sustainable DURABLE capacity remains unqualified. No WAN HA or automatic leader election.
+
 Normative [SCALE-00](../../docs/research/SCALE-00.md), prerequisite SCALE-01 correctness and protocol. Status: planned, NOT RUN.
 
 ## Objective

@@ -19,3 +19,6 @@ Gate headless nativo candidato con riuso del core della control room. Qualificar
 ## SCALE-01 — baseline funzionale locale qualificata fino a C2
 
 HTTP/catalogo residente, letture concorrenti, analytics ASYNC/DURABLE e recovery dopo crash del processo. [Evidenze C2 verificate](evidence/2026-12-13-scale-01c2.it.md). Screening e confronto storage A esplorativi, non capacità sostenuta. Prossimo SCALE-01D (prestazioni controllate e guasti residui), poi SCALE-02 replica ORM nativa e qualificazione multi-nodo. [Registro](../labs/scale-01-vertical/PROGRESS.md).
+
+## SCALE-02 — prima la replica nativa
+Ricerca verticale chiusa con capacità DURABLE non qualificata; non ripetere D5/D5E invariati. A sorgente esaminato / candidato / NON ESEGUITO; [laboratorio e sequenza](../labs/scale-02-horizontal/README.it.md). B lifecycle, C HAProxy, D read model, E confini HA.

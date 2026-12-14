@@ -19,3 +19,6 @@ Candidate native headless gate reusing MVC control room core. Qualify against pi
 ## SCALE-01 — local functional baseline qualified through C2
 
 HTTP/resident catalog, concurrent read model, ASYNC and DURABLE analytics and process-crash recovery. [Verified C2 evidence](evidence/2026-12-13-scale-01c2.md). A screening/storage comparison exploratory, not capacity. Next SCALE-01D (controlled performance and remaining failure scope), then SCALE-02 native ORM replication and multi-node qualification. [Ledger](../labs/scale-01-vertical/PROGRESS.md).
+
+## SCALE-02 — native replication first
+SCALE-01 vertical research closed with negative durable capacity result; do not rerun D5/D5E unchanged. A source reviewed / candidate / NOT RUN; [lab and revised sequence](../labs/scale-02-horizontal/README.md). B lifecycle, C HAProxy, D read models, E HA boundaries.
