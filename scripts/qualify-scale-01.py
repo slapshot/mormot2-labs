@@ -1904,19 +1904,41 @@ def rate_qualification(binary, report, args, result, policy):
             phase("ramp-1000-warm",1000,5,1701)
             if phase("ramp-1000",1000,10,2701)["rate_gate_pass"]:
                 candidate = 1000
-        result["d5_selected_rate"] = candidate
+        result["d5_initial_rate"] = candidate
+        rate_candidates = []
         if candidate is not None:
+            rate_candidates.append(candidate)
+            fallback = max(250, candidate // 2)
+            if fallback < candidate:
+                rate_candidates.append(fallback)
+        rate_attempts = []
+        selected_rate = None
+        for rate_index, rate in enumerate(rate_candidates):
             passed = []
             for repeat in range(1,4):
-                phase(f"repeat-{repeat}-warm",candidate,warm_seconds,1701+repeat)
-                passed.append(phase(f"repeat-{repeat}",candidate,repeat_seconds,
-                                    2701+repeat)["rate_gate_pass"])
+                phase(f"repeat-{rate}-{repeat}-warm",rate,warm_seconds,
+                      1701 + rate_index * 100 + repeat)
+                passed.append(phase(f"repeat-{rate}-{repeat}",rate,repeat_seconds,
+                                    2701 + rate_index * 100 + repeat)["rate_gate_pass"])
                 if not passed[-1]:
-                    break  # fail-fast, do not consume remaining test time
-            repeats_pass = len(passed) == 3 and all(passed)
-            if repeats_pass:
-                phase("soak-warm",candidate,warm_seconds,4701)
-                soak_pass = phase("soak",candidate,soak_seconds,5701)["rate_gate_pass"]
+                    break  # fail-fast; try one lower rate instead
+            this_repeats_pass = len(passed) == 3 and all(passed)
+            this_soak_pass = False
+            if this_repeats_pass:
+                phase(f"soak-{rate}-warm",rate,warm_seconds,4701 + rate_index)
+                this_soak_pass = phase(f"soak-{rate}",rate,soak_seconds,
+                                       5701 + rate_index)["rate_gate_pass"]
+            rate_attempts.append({"rate":rate, "repeat_gates":passed,
+                                  "repeats_pass":this_repeats_pass,
+                                  "soak_pass":this_soak_pass})
+            if this_repeats_pass and this_soak_pass:
+                selected_rate = rate
+                repeats_pass = True
+                soak_pass = True
+                break
+        candidate = selected_rate
+        result["d5_rate_attempts"] = rate_attempts
+        result["d5_selected_rate"] = selected_rate
     stats = deferred_final(server)
     sql = distributed_sql(click_db,catalog_db,1000000,{})
     observed = sum(row["counts"].get("ok",0) for row in phases)
