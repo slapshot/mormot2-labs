@@ -10,6 +10,7 @@ Status: SOURCE REVIEWED / CANDIDATE / NOT RUN. Pin: `18b2c4628cd520324a22d1b39a5
 - Direct SQL bypass is an explicit negative control. Do not equate the current version with durable commit, cross-table atomicity, event delivery or proof of freshness. Mixed paginated reads, concurrent mutations, deletion retention and primary epoch/reset need separate investigation.
 
 ## A acceptance
+The version property is not an ORM simple field; verification uses explicit full-field retrieval, not default ID retrieval. Exact table cardinalities and runtime SQLite identity are also recorded. Mixed paging is intentionally excluded from A: the source issues separate limited row/deletion queries, whose watermark interaction requires its own test.
 Two private SQLite files, same process, single writer, no concurrent mutation, native pull with default unbounded chunk on a tiny synthetic fixture. WAL/FULL configuration; no power-loss claim. Primary/replica roles are explicit, ORM hidden; each node owns its server and temporary DB. Assertions cover initial empty convergence, stable repeat, inserts, repeated updates, stale read before pull, delete including last rows, row ID/payload/version, raw SQL negative control, rejected wrong-role/self calls. No network, read model, failover or throughput test in A. No custom replicator.
 
 Run only:

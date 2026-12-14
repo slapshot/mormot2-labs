@@ -58,7 +58,9 @@ begin
   R := nil;
   try
     R := TReplicationNode.Create(rrReplica);
+    P.ReportSQLite;
     Check(P.Current = 0, 'Empty primary revision');
+    Check((P.RowCount = 0) and (R.RowCount = 0), 'Both DBs empty');
     Converge(P, R);
     A := P.Add('alpha');
     B := P.Add('beta');
@@ -66,11 +68,12 @@ begin
     Converge(P, R);
     CompareRow(P, R, A, 'alpha');
     CompareRow(P, R, B, 'beta');
+    Check((P.RowCount = 2) and (R.RowCount = 2), 'Exact initial cardinality');
     V := P.Current;
     P.Update(A, 'alpha-2');
     P.Update(A, 'alpha-3');
-    P.Delete(B);
     C := P.Add('gamma');
+    P.Delete(B);
     Check(P.Current > V, 'Monotonic revision');
     Check(R.Read(A, Text, V) and (Text = 'alpha'), 'Expected stale value');
     Converge(P, R);
@@ -78,12 +81,14 @@ begin
     CompareRow(P, R, C, 'gamma');
     Check(not P.Read(B, Text, V), 'Primary deletion');
     Check(not R.Read(B, Text, V), 'Replica deletion');
+    Check((P.RowCount = 2) and (R.RowCount = 2), 'Exact mixed cardinality');
     P.Delete(A);
     P.Delete(C);
     Converge(P, R);
     Check(not R.Read(A, Text, V), 'Last rows removed');
     Check(not R.Read(C, Text, V), 'Empty replica');
     Check(R.Current > 0, 'Deletion revision retained');
+    Check((P.RowCount = 0) and (R.RowCount = 0), 'No unexpected rows');
   finally
     R.Free;
     P.Free;

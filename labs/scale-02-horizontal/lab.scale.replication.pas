@@ -37,6 +37,8 @@ type
     function Read(ID: TID; out Payload: RawUtf8;
       out Revision: TRecordVersion): Boolean;
     function Current: TRecordVersion;
+    function RowCount: Int64;
+    procedure ReportSQLite;
     function SynchronizeFrom(Primary: TReplicationNode): TRecordVersion;
     // Negative control only: deliberately bypass ORM version tracking.
     procedure FixtureRawUpdate;
@@ -126,7 +128,8 @@ begin
   Revision := 0;
   Row := TOrmScaleReplicaRow.Create;
   try
-    Result := FServer.Orm.Retrieve(ID, Row);
+    // TRecordVersion is not a simple field. Explicit '*' is required.
+    Result := FServer.Orm.Retrieve('ID=?', [], [ID], Row, '*');
     if Result then
     begin
       Payload := Row.Payload;
@@ -140,6 +143,21 @@ end;
 function TReplicationNode.Current: TRecordVersion;
 begin
   Result := FServer.Server.RecordVersionCurrent(TOrmScaleReplicaRow);
+end;
+
+function TReplicationNode.RowCount: Int64;
+begin
+  Result := FServer.Orm.TableRowCount(TOrmScaleReplicaRow);
+end;
+
+procedure TReplicationNode.ReportSQLite;
+var
+  V: RawUtf8;
+begin
+  FServer.DB.Execute('SELECT sqlite_version()', V);
+  WriteLn('SQLITE_VERSION ', V);
+  FServer.DB.Execute('SELECT sqlite_source_id()', V);
+  WriteLn('SQLITE_SOURCE_ID ', V);
 end;
 
 function TReplicationNode.SynchronizeFrom(
