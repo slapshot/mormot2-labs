@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRANCH="feature/lab-scale-01-02"
-MORMOT_DIR="\${MORMOT_DIR:-$HOME/MyProjects/Dev-Projects/pascal/mORMot2-upstream}"
+MORMOT_DIR="${MORMOT_DIR:-$HOME/MyProjects/Dev-Projects/pascal/mORMot2-upstream}"
 MORMOT_SHA="18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff"
 CLIENT_IP="${SCALE_D5E_CLIENT_IP:?Set SCALE_D5E_CLIENT_IP to the private LAN IPv4 of the load generator}"
 PORT="18080"
@@ -105,11 +105,11 @@ python3 "$ROOT/scripts/scale_01_d5e_monitor.py" \
 MONITOR_PID=$!
 
 cleanup() {
-    if [[ -n "\${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
+    if [[ -n "${SERVER_PID:-}" ]] && kill -0 "$SERVER_PID" 2>/dev/null; then
         printf '\n' >&3 2>/dev/null || true
         wait "$SERVER_PID" || true
     fi
-    if [[ -n "\${MONITOR_PID:-}" ]]; then
+    if [[ -n "${MONITOR_PID:-}" ]]; then
         wait "$MONITOR_PID" || true
     fi
     exec 3>&- 2>/dev/null || true
