@@ -17,3 +17,6 @@ D2 concrete candidate: [closed-loop capacity screening protocol](CAPACITY-SCREEN
 
 
 D3A candidate: [HTTP pool engineering](POOL-SCREEN.md); matched local DURABLE screening before waiter changes.
+
+
+D3B candidate: [matched polling/event screening](WAIT-SCREEN.md), two repetitions per connection/policy, pool32 fixed, targeted event crash regressions before load.

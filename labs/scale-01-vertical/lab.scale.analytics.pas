@@ -19,12 +19,22 @@ type
   end;
   TClickEvents = array of TClickEvent;
   TClickPop = (cpRow, cpTimeout, cpStopped);
+  TClickWaitPolicy = (cwPoll, cwEvent);
+  // Owned by one waiting call, borrowed by the gate-protected list.
+  TClickWaitRegistration = class
+  public
+    Seq: Int64;
+    Signal: TEvent;
+    Next: TClickWaitRegistration;
+    constructor Create(ASeq: Int64);
+    destructor Destroy; override;
+  end;
   TClickStats = record
     Accepted, Committed, Rejected, Unconfirmed, Batches: Int64;
     DurableSeq, WaitConfirmed, WaitFailed, WaitTimeout: Int64;
     WaitUs, WaitMaxUs, AppendUs, ApplyUs: Int64;
     AppendMaxUs, ApplyMaxUs: Int64;
-    BatchMax: Integer;
+    BatchMax, Waiting: Integer;
     Pending, Queued, Peak: Integer;
     Closed, Failed: Boolean;
   end;
@@ -34,18 +44,22 @@ type
   private
     FGate: TCriticalSection;
     FReadable: TEvent;
+    FWaitPolicy: TClickWaitPolicy;
+    FWaiters: TClickWaitRegistration;
     FQueue: TSynQueue;
     FCapacity: Integer;
     FNextSeq: Int64;
     FStats: TClickStats;
     procedure UpdateEvent;
+    procedure NotifyWaiters;
+    procedure RemoveWaiter(Waiter: TClickWaitRegistration);
   public
-    constructor Create(Capacity: Integer);
+    constructor Create(Capacity: Integer; WaitPolicy: TClickWaitPolicy = cwPoll);
     destructor Destroy; override;
     function Submit(const Code: RawUtf8; Occurred: Int64; out Seq: Int64): Boolean;
     function PopUntil(out Row: TClickEvent; DeadlineUs: Int64): TClickPop;
     procedure ConfirmDurable(Seq: Int64);
-    function WaitDurable(Seq: Int64): Boolean;
+    function WaitDurable(Seq: Int64; TimeoutMs: Cardinal = 5000): Boolean;
     procedure Complete(Count: Integer; AppendUs: Int64 = 0; ApplyUs: Int64 = 0);
     procedure Close;
     procedure Fail;
@@ -92,7 +106,8 @@ type
   public
     constructor Create(const Path: string; Reopen: Boolean; Capacity: Integer;
       InjectRollback: Boolean = False; Durable: Boolean = False;
-      InjectAfterJournal: Boolean = False; PausePhase: Integer = 0);
+      InjectAfterJournal: Boolean = False; PausePhase: Integer = 0;
+      WaitPolicy: TClickWaitPolicy = cwPoll);
     destructor Destroy; override;
     function Submit(const Code: RawUtf8; Occurred: Int64; out EventId: RawUtf8): Boolean;
     function Ready: Boolean;
@@ -115,11 +130,25 @@ begin
   if not Condition then raise Exception.Create(Msg);
 end;
 
-constructor TClickBuffer.Create(Capacity: Integer);
+constructor TClickWaitRegistration.Create(ASeq: Int64);
+begin
+  inherited Create;
+  Seq := ASeq;
+  Signal := TEvent.Create(nil, True, False, '');
+end;
+
+destructor TClickWaitRegistration.Destroy;
+begin
+  Signal.Free;
+  inherited Destroy;
+end;
+
+constructor TClickBuffer.Create(Capacity: Integer; WaitPolicy: TClickWaitPolicy);
 begin
   inherited Create;
   Require((Capacity >= 1) and (Capacity <= 65536), 'Invalid click capacity');
   FCapacity := Capacity;
+  FWaitPolicy := WaitPolicy;
   FGate := TCriticalSection.Create;
   FReadable := TEvent.Create(nil, True, False, '');
   FQueue := TSynQueue.Create(TypeInfo(TClickEvents));
@@ -127,7 +156,8 @@ end;
 
 destructor TClickBuffer.Destroy;
 begin
-  // Only after producers and consumer have joined.
+  // Only after producers and consumer have joined. The list is borrowed.
+  Assert(FWaiters = nil);
   FQueue.Free;
   FReadable.Free;
   FGate.Free;
@@ -140,6 +170,37 @@ begin
     FReadable.SetEvent
   else
     FReadable.ResetEvent;
+end;
+
+procedure TClickBuffer.NotifyWaiters;
+var
+  W: TClickWaitRegistration;
+begin
+  // Caller owns FGate. Each event has exactly one waiter and is never reset.
+  W := FWaiters;
+  while W <> nil do
+  begin
+    if FStats.Failed or (W.Seq <= FStats.DurableSeq) then
+      W.Signal.SetEvent;
+    W := W.Next;
+  end;
+end;
+
+procedure TClickBuffer.RemoveWaiter(Waiter: TClickWaitRegistration);
+var
+  W: TClickWaitRegistration;
+begin
+  // Caller owns FGate; unregister before the owner can destroy its event.
+  if FWaiters = Waiter then
+    FWaiters := Waiter.Next
+  else
+  begin
+    W := FWaiters;
+    while (W <> nil) and (W.Next <> Waiter) do W := W.Next;
+    Require(W <> nil, 'Missing durable waiter');
+    W.Next := Waiter.Next;
+  end;
+  Dec(FStats.Waiting);
 end;
 
 function TClickBuffer.Submit(const Code: RawUtf8; Occurred: Int64;
@@ -178,6 +239,7 @@ begin
       FStats.Closed := True;
       Inc(FStats.Rejected);
       UpdateEvent;
+      NotifyWaiters;
       Result := False;
     end;
   finally FGate.Release end;
@@ -222,17 +284,20 @@ begin
   try
     Require((Seq > FStats.DurableSeq) and (Seq <= FNextSeq), 'Invalid durable watermark');
     FStats.DurableSeq := Seq;
+    NotifyWaiters;
   finally FGate.Release end;
 end;
 
-function TClickBuffer.WaitDurable(Seq: Int64): Boolean;
+function TClickBuffer.WaitDurable(Seq: Int64; TimeoutMs: Cardinal): Boolean;
 var
-  Started, Deadline, NowUs: Int64;
+  Started, Deadline, NowUs, Remaining: Int64;
+  Waiter: TClickWaitRegistration;
+  Registered: Boolean;
+  W: TWaitResult;
   procedure RecordWait(var Counter: Int64);
   var
     Elapsed: Int64;
   begin
-    // Caller owns FGate; one update per completed waiter, not per poll.
     QueryPerformanceMicroSeconds(Elapsed);
     Elapsed := Elapsed - Started;
     Inc(Counter);
@@ -240,34 +305,70 @@ var
     if Elapsed > FStats.WaitMaxUs then FStats.WaitMaxUs := Elapsed;
   end;
 begin
-  // Bounded wait without retaining a queue lock or borrowing a record.
-  // Simple polling control, deliberately not the final optimized wait strategy.
   QueryPerformanceMicroSeconds(Started);
-  Deadline := Started + 5000000;
-  repeat
-    FGate.Acquire;
-    try
-      if Seq <= FStats.DurableSeq then
+  Deadline := Started + Int64(TimeoutMs) * 1000;
+  Waiter := nil;
+  Registered := False;
+  try
+    if FWaitPolicy = cwEvent then
+      Waiter := TClickWaitRegistration.Create(Seq);
+    repeat
+      FGate.Acquire;
+      try
+        Require((Seq > 0) and (Seq <= FNextSeq), 'Invalid wait sequence');
+        // A confirmed append remains confirmed even if later apply fails.
+        if Seq <= FStats.DurableSeq then
+        begin
+          RecordWait(FStats.WaitConfirmed);
+          Exit(True);
+        end;
+        if FStats.Failed then
+        begin
+          RecordWait(FStats.WaitFailed);
+          Exit(False);
+        end;
+        QueryPerformanceMicroSeconds(NowUs);
+        Remaining := Deadline - NowUs;
+        if Remaining <= 0 then
+        begin
+          RecordWait(FStats.WaitTimeout);
+          Exit(False);
+        end;
+        // Atomic predicate check + publication under the same gate used by
+        // ConfirmDurable/Fail. A notification before WaitFor is retained.
+        if (Waiter <> nil) and not Registered then
+        begin
+          Waiter.Next := FWaiters;
+          FWaiters := Waiter;
+          Registered := True;
+          Inc(FStats.Waiting);
+        end;
+      finally FGate.Release end;
+      if Waiter = nil then
+        Sleep(1)
+      else
       begin
-        RecordWait(FStats.WaitConfirmed);
-        Exit(True);
+        W := Waiter.Signal.WaitFor(Cardinal((Remaining + 999) div 1000));
+        if not (W in [wrSignaled, wrTimeout]) then
+        begin
+          // Do not authorize an ACK on a synchronization error.
+          FGate.Acquire;
+          try RecordWait(FStats.WaitFailed);
+          finally FGate.Release end;
+          Exit(False);
+        end;
       end;
-      if FStats.Failed then
-      begin
-        RecordWait(FStats.WaitFailed);
-        Exit(False);
-      end;
-    finally FGate.Release end;
-    QueryPerformanceMicroSeconds(NowUs);
-    if NowUs >= Deadline then
+      // Recheck predicate after wake or timeout, never trust a signal alone.
+    until False;
+  finally
+    if Registered then
     begin
       FGate.Acquire;
-      try RecordWait(FStats.WaitTimeout);
+      try RemoveWaiter(Waiter);
       finally FGate.Release end;
-      Exit(False);
     end;
-    Sleep(1);
-  until False;
+    Waiter.Free;
+  end;
 end;
 
 procedure TClickBuffer.Complete(Count: Integer; AppendUs, ApplyUs: Int64);
@@ -303,6 +404,7 @@ begin
     FStats.Failed := True;
     FStats.Closed := True;
     UpdateEvent;
+    NotifyWaiters;
   finally FGate.Release end;
 end;
 
@@ -321,6 +423,7 @@ begin
     end;
     FStats.Closed := True;
     UpdateEvent;
+    NotifyWaiters;
   finally FGate.Release end;
 end;
 
@@ -535,11 +638,11 @@ end;
 
 constructor TClickEngine.Create(const Path: string; Reopen: Boolean;
   Capacity: Integer; InjectRollback, Durable, InjectAfterJournal: Boolean;
-  PausePhase: Integer);
+  PausePhase: Integer; WaitPolicy: TClickWaitPolicy);
 begin
   inherited Create;
   FDurable := Durable;
-  FBuffer := TClickBuffer.Create(Capacity);
+  FBuffer := TClickBuffer.Create(Capacity, WaitPolicy);
   FStore := TClickStore.Create(Path, Reopen, Durable);
   FRunId := FStore.RunId;
   FWorker := TClickWorker.Create(FBuffer, FStore, InjectRollback, Durable,
@@ -610,6 +713,7 @@ begin
     'click_peak ' + IntToStr(S.Peak) + #10 +
     'click_batches ' + IntToStr(S.Batches) + #10 +
     'click_durable_seq ' + IntToStr(S.DurableSeq) + #10 +
+    'click_waiting ' + IntToStr(S.Waiting) + #10 +
     'click_wait_confirmed ' + IntToStr(S.WaitConfirmed) + #10 +
     'click_wait_failed ' + IntToStr(S.WaitFailed) + #10 +
     'click_wait_timeout ' + IntToStr(S.WaitTimeout) + #10 +

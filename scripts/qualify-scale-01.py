@@ -169,7 +169,8 @@ class Server:
 
     def __init__(self, binary, directory, *, profile, mode, count, listeners=1,
                  workers=2, transport="async", option="baseline", db=None,
-                 reopen=False, policy="critical", click_db=None, click_capacity=64, click_mode="async"):
+                 reopen=False, policy="critical", click_db=None, click_capacity=64,
+                 click_mode="async", wait_policy="poll"):
         self.binary = binary
         self.directory = directory
         self.profile = profile
@@ -177,6 +178,10 @@ class Server:
         self.mode = mode
         self.policy = policy
         self.analytics_mode = click_mode if click_db is not None else "off"
+        self.wait_policy = wait_policy
+        require(wait_policy in ("poll", "event") and
+                (wait_policy == "poll" or self.analytics_mode.startswith("durable")),
+                "Invalid wait policy")
         self.count = count
         self.db = str(db) if db is not None else "-"
         self.command = [str(binary), "serve", str(self.port), str(listeners),
@@ -184,6 +189,8 @@ class Server:
                         "reopen" if reopen else "new", option, transport, policy]
         if click_db is not None:
             self.command.extend([click_mode, str(click_db), str(click_capacity)])
+            if wait_policy != "poll":
+                self.command.append(wait_policy)
         self.proc = None
         self.output = None
         self.killed = False
@@ -208,6 +215,8 @@ class Server:
                     require(f"LOCK_POLICY {self.policy}\n" in log, "Lock policy mismatch")
                     require(f"ANALYTICS_MODE {self.analytics_mode}\n" in log,
                             "Analytics mode mismatch")
+                    require(f"WAIT_POLICY {self.wait_policy}\n" in log,
+                            "Wait policy mismatch")
                     expect(self.port, "/health", 200, body=b"alive")
                     expect(self.port, "/ready", 200, body=b"ready")
                     return self
@@ -751,13 +760,13 @@ def wait_window(server, phase):
     raise RuntimeError("Crash window not reached")
 
 
-def durable_window(binary, directory, profile, phase):
+def durable_window(binary, directory, profile, phase, wait_policy="poll"):
     directory.mkdir()
     db = directory / "fixture.db"
     click_db = directory / "analytics.db"
     common = dict(profile=profile, mode="resident", count=10000, db=db,
                   policy="rw", listeners=1, workers=4,
-                  click_db=click_db, click_capacity=32)
+                  click_db=click_db, click_capacity=32, wait_policy=wait_policy)
     mode = "durable-before" if phase == 1 else "durable-after"
     observed = None
     def single_request(server):
@@ -1097,54 +1106,65 @@ def capacity_sql(path, mode):
     return {"rows": count, "max_seq": high, "db_bytes": path.stat().st_size}
 
 
-def capacity_screen(binaries, report, args, result, pool_screen=False):
+def capacity_screen(binaries, report, args, result, pool_screen=False, wait_screen=False):
     wrk = shutil.which("wrk")
     require(wrk is not None, "BLOCKED: wrk not installed")
     capacity_parser_selftest()
     result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
                                             stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT).stdout.strip()
-    label = "D3A" if pool_screen else "D2"
-    result_key = "pool_screen" if pool_screen else "capacity_screen"
+    label = "D3B" if wait_screen else "D3A" if pool_screen else "D2"
+    result_key = ("wait_screen" if wait_screen else
+                  "pool_screen" if pool_screen else "capacity_screen")
     matrix = []
-    if pool_screen:
+    if wait_screen:
+        # Two repetitions per matched pair; reverse order in the second.
+        for repeat in (1, 2):
+            for connections in (64, 256):
+                policies = ("poll", "event") if (repeat + connections // 64) % 2 == 0 else ("event", "poll")
+                matrix.extend((connections, "rtl", "durable", 32, policy, repeat)
+                              for policy in policies)
+    elif pool_screen:
         # Keep RTL fixed; reverse the pool order in the second connection group.
         for connections, pools in ((64, (4, 8, 16, 32)),
                                    (256, (32, 16, 8, 4))):
-            matrix.extend((connections, "rtl", "durable", w) for w in pools)
+            matrix.extend((connections, "rtl", "durable", w, "poll", 1) for w in pools)
     else:
         for c_index, connections in enumerate((64, 256)):
             profiles = ("rtl", "server") if c_index == 0 else ("server", "rtl")
             for p_index, profile in enumerate(profiles):
                 modes = ("off", "async", "durable")
                 shift = (c_index + p_index) % len(modes)
-                matrix.extend((connections, profile, mode, 4)
+                matrix.extend((connections, profile, mode, 4, "poll", 1)
                               for mode in modes[shift:] + modes[:shift])
     result["capacity_protocol"] = {"mode": "closed-loop fixed key", "links": 50000,
                                    "warmup_seconds": 10, "measure_seconds": 20,
                                    "click_capacity": 4096, "lock": "critical",
                                    "listeners": 1,
-                                   "workers": [4, 8, 16, 32] if pool_screen else 4,
+                                   "workers": 32 if wait_screen else [4, 8, 16, 32] if pool_screen else 4,
+                                   "wait_policies": ["poll", "event"] if wait_screen else ["poll"],
                                    "tls": False, "generator": "loopback",
                                    "client_threads": args.client_threads,
                                    "matrix": matrix}
     rows = result[result_key] = []
-    for connections, profile, mode, workers in matrix:
+    for connections, profile, mode, workers, wait_policy, repeat in matrix:
         require(shutil.disk_usage(report).free >= 2 * 1024**3,
                 "D2 safety preflight: less than 2 GiB free")
-        directory = report / f"{label.lower()}-{connections}-{profile}-{mode}-w{workers}"
+        directory = report / (f"{label.lower()}-{connections}-{profile}-{mode}-w{workers}"
+                              f"-{wait_policy}-r{repeat}" if wait_screen else
+                              f"{label.lower()}-{connections}-{profile}-{mode}-w{workers}")
         directory.mkdir()
         click_db = None if mode == "off" else directory / "clicks.db"
         with Server(binaries[profile], directory / "server", profile=profile,
                     mode="resident", count=50000, workers=workers,
                     db=directory / "links.db", click_db=click_db,
-                    click_capacity=4096, click_mode=mode) as server:
+                    click_capacity=4096, click_mode=mode, wait_policy=wait_policy) as server:
             warm = capacity_trial(server, wrk, directory / "warmup", 10,
                                   connections, args.client_threads)
             measured = capacity_trial(server, wrk, directory / "measured", 20,
                                       connections, args.client_threads)
         row = dict(measured, mode=mode, profile=profile, connections=connections,
-                   warmup=warm, workers=workers,
+                   warmup=warm, workers=workers, wait_policy=wait_policy, repeat=repeat,
                    linux_processing_threads_expected=workers - 1)
         if click_db is not None:
             stats = dict((k, int(v)) for k, v in re.findall(
@@ -1154,7 +1174,8 @@ def capacity_screen(binaries, report, args, result, pool_screen=False):
             sql = capacity_sql(click_db, mode)
             require(stats["click_accepted"] == stats["click_committed"] == sql["rows"] and
                     stats["click_pending"] == stats["click_queued"] ==
-                    stats["click_unconfirmed"] == stats["click_failed"] == 0,
+                    stats["click_unconfirmed"] == stats["click_failed"] ==
+                    stats["click_waiting"] == 0,
                     "D2 final drain accounting mismatch")
             require(0 <= stats["click_peak"] <= 4096 and
                     0 <= stats["click_batch_max"] <= 128,
@@ -1183,11 +1204,12 @@ def capacity_screen(binaries, report, args, result, pool_screen=False):
                     "OFF unexpectedly refused")
         rows.append(row)
         (report / (result_key + ".json")).write_text(json.dumps(rows, indent=2) + "\n")
-        print(f"{label} {profile}/{mode} c={connections} pool={workers}: "
+        print(f"{label} {profile}/{mode} c={connections} pool={workers} "
+              f"wait={wait_policy} repeat={repeat}: "
               f"{row['correct_rps']:.1f} correct/s, {row['http_503']} HTTP 503, "
               f"p99(all)={row['p99_ms']:.3f} ms, "
               f"transport_errors={row['transport_errors']}", flush=True)
-    require(len(rows) == (8 if pool_screen else 12), "Incomplete screening matrix")
+    require(len(rows) == (8 if pool_screen or wait_screen else 12), "Incomplete screening matrix")
     result["V4_capacity"] = "SCREEN EXECUTED / not qualified"
     # Preserve overload observations but do not label them functional failures.
     result["screen_transport_errors"] = sum(
@@ -1226,7 +1248,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -1236,7 +1258,8 @@ def main():
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D3A" if args.profile == "pool-screen" else
+    campaign = ("SCALE-01D3B" if args.profile == "wait-screen" else
+                "SCALE-01D3A" if args.profile == "pool-screen" else
                 "SCALE-01D2" if args.profile == "capacity-screen" else
                 "SCALE-01D1" if args.profile == "observability" else
                 "SCALE-01C2" if args.profile == "durable" else
@@ -1300,9 +1323,20 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
-            if campaign in ("SCALE-01D2", "SCALE-01D3A"):
+            if campaign == "SCALE-01D3B":
+                windows = report / "event-crash-windows"
+                windows.mkdir()
+                result["event_crash_windows"] = []
+                for profile in ("rtl", "server"):
+                    for phase in (1, 2):
+                        check = durable_window(binaries[profile],
+                                               windows / f"{profile}-{phase}",
+                                               profile, phase, wait_policy="event")
+                        result["event_crash_windows"].append(dict(check, profile=profile))
+            if campaign in ("SCALE-01D2", "SCALE-01D3A", "SCALE-01D3B"):
                 capacity_screen(binaries, report, args, result,
-                                pool_screen=campaign == "SCALE-01D3A")
+                                pool_screen=campaign == "SCALE-01D3A",
+                                wait_screen=campaign == "SCALE-01D3B")
                 result["status"] = "SCREEN COMPLETE / capacity NOT QUALIFIED"
     except BaseException as exc:
         result["status"] = "FAIL or BLOCKED"

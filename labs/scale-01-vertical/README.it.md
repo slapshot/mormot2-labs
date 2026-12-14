@@ -50,3 +50,6 @@ D3A candidato (NON ESEGUITO): [dimensionamento pool HTTP](POOL-SCREEN.it.md), `p
 
 
 D3A [screening pool verificato](../../docs/evidence/2026-12-14-scale-01d3a.it.md); capacità non qualificata.
+
+
+D3B candidato (NON ESEGUITO): [notifica watermark](WAIT-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 2`. Poll default; argomento CLI finale DURABLE opzionale `event`.

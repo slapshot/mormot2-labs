@@ -59,3 +59,6 @@ D3A candidate (NOT RUN): [HTTP pool screening](POOL-SCREEN.md), `python3 scripts
 
 
 D3A [verified pool screening](../../docs/evidence/2026-12-14-scale-01d3a.md); not capacity qualification.
+
+
+D3B candidate (NOT RUN): [watermark notification](WAIT-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 2`. Poll remains default; optional final durable CLI argument `event`.

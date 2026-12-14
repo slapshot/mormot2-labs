@@ -21,6 +21,7 @@ type
     procedure ClickBufferOwnership;
     procedure ClickDrainAndRollback;
     procedure DurableJournalRecovery;
+    procedure DurableWaitNotifications;
   end;
 
   TScaleSuite = class(TSynTests)
@@ -38,6 +39,37 @@ type
     constructor Create(Catalog: TScaleCatalog);
     property Failed: Boolean read FFailed;
   end;
+
+type
+  TDurableWaitProbe = class(TThread)
+  private
+    FBuffer: TClickBuffer;
+    FSeq: Int64;
+    FConfirmed, FError: Boolean;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(Buffer: TClickBuffer; Seq: Int64);
+    property Confirmed: Boolean read FConfirmed;
+    property Error: Boolean read FError;
+  end;
+
+constructor TDurableWaitProbe.Create(Buffer: TClickBuffer; Seq: Int64);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FBuffer := Buffer;
+  FSeq := Seq;
+end;
+
+procedure TDurableWaitProbe.Execute;
+begin
+  try
+    FConfirmed := FBuffer.WaitDurable(FSeq);
+  except
+    FError := True;
+  end;
+end;
 
 constructor TReadProbe.Create(Catalog: TScaleCatalog);
 begin
@@ -426,6 +458,79 @@ begin
   end;
 end;
 
+procedure TScaleTests.DurableWaitNotifications;
+var
+  Q: TClickBuffer;
+  A, B: TDurableWaitProbe;
+  Seq1, Seq2: Int64;
+  S: TClickStats;
+  I, Phase: Integer;
+  function AwaitRegistered(Count: Integer): Boolean;
+  var
+    J: Integer;
+    Snapshot: TClickStats;
+  begin
+    for J := 1 to 2000 do
+    begin
+      Snapshot := Q.Snapshot;
+      if Snapshot.Waiting = Count then Exit(True);
+      Sleep(1);
+    end;
+    Result := False;
+  end;
+begin
+  // Repeated paired registrations, partial watermark and close/drain, then
+  // terminal failure. Tests observe registration, not a guessed sleep delay.
+  for Phase := 0 to 1 do
+    for I := 1 to 8 do
+    begin
+      Q := TClickBuffer.Create(2, cwEvent);
+      A := nil;
+      B := nil;
+      try
+        Check(Q.Submit('l1', 1, Seq1));
+        Check(Q.Submit('l2', 2, Seq2));
+        A := TDurableWaitProbe.Create(Q, Seq1);
+        A.Start;
+        B := TDurableWaitProbe.Create(Q, Seq2);
+        B.Start;
+        Check(AwaitRegistered(2), 'Both waiters registered');
+        Q.ConfirmDurable(Seq1);
+        A.WaitFor;
+        Check(A.Confirmed and not A.Error);
+        Check(AwaitRegistered(1), 'Higher sequence still registered');
+        Q.Close; // admission stops, already admitted waiters must drain
+        if Phase = 0 then Q.ConfirmDurable(Seq2)
+        else Q.Fail;
+        B.WaitFor;
+        Check((B.Confirmed = (Phase = 0)) and not B.Error);
+        S := Q.Snapshot;
+        Check(S.Waiting = 0);
+        Check(S.WaitConfirmed = 2 - Phase);
+        Check(S.WaitFailed = Phase);
+        Check(S.WaitTimeout = 0);
+      finally
+        Q.Fail;
+        if A <> nil then begin A.WaitFor; A.Free end;
+        if B <> nil then begin B.WaitFor; B.Free end;
+        Q.Free;
+      end;
+    end;
+  // Timeout unlinks before destruction; subsequent confirmation is safe.
+  Q := TClickBuffer.Create(1, cwEvent);
+  try
+    Check(Q.Submit('l1', 1, Seq1));
+    Check(not Q.WaitDurable(Seq1, 25));
+    S := Q.Snapshot;
+    Check((S.Waiting = 0) and (S.WaitTimeout = 1));
+    Q.ConfirmDurable(Seq1);
+    // Confirmation before registration must not be lost.
+    Check(Q.WaitDurable(Seq1, 0));
+    S := Q.Snapshot;
+    Check((S.Waiting = 0) and (S.WaitConfirmed = 1));
+  finally Q.Free end;
+end;
+
 procedure TScaleSuite.Scale;
 begin
   AddCase(TScaleTests);
@@ -435,6 +540,7 @@ function Serve: Integer;
 var
   Port, Listeners, Workers, Count, I, ClickCapacity, PausePhase: Integer;
   Durable: Boolean;
+  WaitPolicy: TClickWaitPolicy;
   AnalyticsMode: string;
   Mode: TScaleMode;
   Policy: TScaleLockPolicy;
@@ -448,7 +554,7 @@ var
   Address: RawUtf8;
 begin
   Result := 2;
-  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14)) or
+  if ((ParamCount <> 10) and (ParamCount <> 11) and (ParamCount <> 14) and (ParamCount <> 15)) or
     (ParamStr(1) <> 'serve') then Exit;
   Policy := slCritical;
   if ParamCount >= 11 then
@@ -475,8 +581,9 @@ begin
   ClickCapacity := 0;
   PausePhase := 0;
   Durable := False;
+  WaitPolicy := cwPoll;
   AnalyticsMode := 'off';
-  if ParamCount = 14 then
+  if ParamCount >= 14 then
   begin
     AnalyticsMode := ParamStr(12);
     if AnalyticsMode = 'durable-before' then PausePhase := 1
@@ -486,6 +593,12 @@ begin
       not TryStrToInt(ParamStr(14), ClickCapacity) then Exit;
     if (ClickCapacity < 1) or (ClickCapacity > 65536) or
       (ExpandFileName(ParamStr(7)) = ExpandFileName(ParamStr(13))) then Exit;
+  end;
+  if ParamCount = 15 then
+  begin
+    if not Durable then Exit;
+    if ParamStr(15) = 'event' then WaitPolicy := cwEvent
+    else if ParamStr(15) <> 'poll' then Exit;
   end;
   OptionName := ParamStr(9);
   Transport := ParamStr(10);
@@ -507,7 +620,7 @@ begin
       Catalog.ReportStorage;
       if ClickCapacity > 0 then
         Analytics := TClickEngine.Create(ParamStr(13), Action = 'reopen', ClickCapacity,
-          False, Durable, False, PausePhase);
+          False, Durable, False, PausePhase, WaitPolicy);
       Controller := TScaleHttp.Create(Catalog, Analytics);
       Address := RawUtf8('127.0.0.1:' + IntToStr(Port));
       SetLength(Servers, Listeners);
@@ -527,6 +640,8 @@ begin
       if Policy = slReadWrite then WriteLn('LOCK_POLICY rw')
       else WriteLn('LOCK_POLICY critical');
       WriteLn('ANALYTICS_MODE ', AnalyticsMode);
+      if WaitPolicy = cwEvent then WriteLn('WAIT_POLICY event')
+      else WriteLn('WAIT_POLICY poll');
       WriteLn('READY scale-01 ', Port, ' listeners=', Listeners, ' workers=', Workers);
       Flush(Output);
       ReadLn(Command);

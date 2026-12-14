@@ -63,3 +63,8 @@ D2 independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](.
 
 
 D3A independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3a.md). Eight cells, 624/624, HeapTrc zero, eight DBs checked, 4511 durable 302/s best observed. Batch maxima match expected slots. D3B next, no SLO/capacity claim.
+
+
+## SCALE-01D3B — Durable notification candidate / NOT RUN
+
+[Contract](WAIT-SCREEN.md) / [IT](WAIT-SCREEN.it.md). Optional private per-wait TEvent, shared predicate, native race/lifetime tests and four event crash windows; eight matched pool32 RTL cells. Poll remains default. `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
