@@ -28,9 +28,12 @@ type
     FTemp: TLabTempDb;
     FServer: TRestServerDB;
     procedure RequirePrimary;
+    procedure RequireOpen;
   public
     constructor Create(ARole: TReplicaRole);
     destructor Destroy; override;
+    procedure Close;
+    procedure Reopen;
     function Add(const Payload: RawUtf8): TID;
     procedure Update(ID: TID; const Payload: RawUtf8);
     procedure Delete(ID: TID);
@@ -39,7 +42,8 @@ type
     function Current: TRecordVersion;
     function RowCount: Int64;
     procedure ReportSQLite;
-    function SynchronizeFrom(Primary: TReplicationNode): TRecordVersion;
+    function SynchronizeFrom(Primary: TReplicationNode;
+      ChunkRowLimit: Integer = 0): TRecordVersion;
     // Negative control only: deliberately bypass ORM version tracking.
     procedure FixtureRawUpdate;
   end;
@@ -61,25 +65,47 @@ begin
   inherited Create;
   FRole := ARole;
   FTemp := TLabTempDb.Create;
-  FServer := TRestServerDB.CreateWithOwnModel(
+  Reopen;
+end;
+
+procedure TReplicationNode.Reopen;
+begin
+  Require(not Assigned(FServer), 'Node already open');
+  try
+    FServer := TRestServerDB.CreateWithOwnModel(
     [TOrmScaleReplicaRow, TOrmTableDeleted], FTemp.Path, False);
-  FServer.DB.LockingMode := lmNormal;
-  FServer.DB.WALMode := True;
-  FServer.DB.Synchronous := smFull;
-  Require(FServer.DB.WALMode and (FServer.DB.Synchronous = smFull),
-    'Unexpected SQLite durability settings');
-  FServer.Server.CreateMissingTables;
+    FServer.DB.LockingMode := lmNormal;
+    FServer.DB.WALMode := True;
+    FServer.DB.Synchronous := smFull;
+    Require(FServer.DB.WALMode and (FServer.DB.Synchronous = smFull),
+      'Unexpected SQLite durability settings');
+    FServer.Server.CreateMissingTables;
+  except
+    FreeAndNil(FServer);
+    raise;
+  end;
+end;
+
+procedure TReplicationNode.Close;
+begin
+  FreeAndNil(FServer);
+end;
+
+procedure TReplicationNode.RequireOpen;
+begin
+  Require(Assigned(FServer), 'Node is closed');
 end;
 
 destructor TReplicationNode.Destroy;
 begin
-  FServer.Free;
+  Close;
   FTemp.Free;
   inherited Destroy;
 end;
 
 procedure TReplicationNode.RequirePrimary;
 begin
+  RequireOpen;
   Require(FRole = rrPrimary, 'Only primary may mutate');
 end;
 
@@ -124,6 +150,7 @@ function TReplicationNode.Read(ID: TID; out Payload: RawUtf8;
 var
   Row: TOrmScaleReplicaRow;
 begin
+  RequireOpen;
   Payload := '';
   Revision := 0;
   Row := TOrmScaleReplicaRow.Create;
@@ -142,11 +169,13 @@ end;
 
 function TReplicationNode.Current: TRecordVersion;
 begin
+  RequireOpen;
   Result := FServer.Server.RecordVersionCurrent(TOrmScaleReplicaRow);
 end;
 
 function TReplicationNode.RowCount: Int64;
 begin
+  RequireOpen;
   Result := FServer.Orm.TableRowCount(TOrmScaleReplicaRow);
 end;
 
@@ -154,6 +183,7 @@ procedure TReplicationNode.ReportSQLite;
 var
   V: RawUtf8;
 begin
+  RequireOpen;
   FServer.DB.Execute('SELECT sqlite_version()', V);
   WriteLn('SQLITE_VERSION ', V);
   FServer.DB.Execute('SELECT sqlite_source_id()', V);
@@ -161,14 +191,17 @@ begin
 end;
 
 function TReplicationNode.SynchronizeFrom(
-  Primary: TReplicationNode): TRecordVersion;
+  Primary: TReplicationNode; ChunkRowLimit: Integer): TRecordVersion;
 begin
   Require((FRole = rrReplica) and Assigned(Primary), 'Invalid replica source');
   Require((Primary <> Self) and (Primary.FRole = rrPrimary),
     'Expected a separate primary');
-  // No transport, concurrent writer or custom replication algorithm in A.
+  RequireOpen;
+  Primary.RequireOpen;
+  Require(ChunkRowLimit >= 0, 'Invalid chunk limit');
+  // Single-threaded native pull. No custom replication algorithm.
   Result := FServer.Server.RecordVersionSynchronizeSlave(
-    TOrmScaleReplicaRow, Primary.FServer.Orm);
+    TOrmScaleReplicaRow, Primary.FServer.Orm, ChunkRowLimit);
   Require(Result >= 0, 'Native synchronization failed');
 end;
 
