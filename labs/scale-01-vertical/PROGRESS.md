@@ -71,3 +71,8 @@ D3A independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](
 
 
 D3B independently reviewed local functional PASS and SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3b.md). 1119/1119, HeapTrc zero, 4 event crash windows and 8 screening cells, 12 DBs independently checked. Poll remains default; no isolated performance advantage. D3C next.
+
+
+## SCALE-01D3C — Mixed catalog lock screening candidate / NOT RUN
+
+[Contract](MIXED-LOCK-SCREEN.md) / [IT](MIXED-LOCK-SCREEN.it.md). Four short matched cells, RTL analytics OFF, mutable hot key and paced single writer with post-ACK oracle; no Pascal changes. RTL native and targeted critical/RW wire gates only. `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.

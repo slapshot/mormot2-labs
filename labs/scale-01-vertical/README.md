@@ -65,3 +65,6 @@ D3B candidate (NOT RUN): [watermark notification](WAIT-SCREEN.md), `python3 scri
 
 
 D3B [verified notification screening](../../docs/evidence/2026-12-14-scale-01d3b.md); event functional PASS, poll remains default, capacity NOT QUALIFIED.
+
+
+D3C candidate (NOT RUN): [mixed catalog lock screen](MIXED-LOCK-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`.

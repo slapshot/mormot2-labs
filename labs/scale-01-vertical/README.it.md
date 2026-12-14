@@ -56,3 +56,6 @@ D3B candidato (NON ESEGUITO): [notifica watermark](WAIT-SCREEN.it.md), `python3 
 
 
 D3B [screening notifiche verificato](../../docs/evidence/2026-12-14-scale-01d3b.it.md); EVENT PASS funzionale, POLL default, capacità NON QUALIFICATA.
+
+
+D3C candidato (NON ESEGUITO): [screening lock catalogo misto](MIXED-LOCK-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`.

@@ -20,3 +20,6 @@ D3A candidate: [HTTP pool engineering](POOL-SCREEN.md); matched local DURABLE sc
 
 
 D3B candidate: [matched polling/event screening](WAIT-SCREEN.md), two repetitions per connection/policy, pool32 fixed, targeted event crash regressions before load.
+
+
+D3C candidate: [mixed catalog lock screen](MIXED-LOCK-SCREEN.md). Short paired screening, analytics OFF, no direct lock timing claim.

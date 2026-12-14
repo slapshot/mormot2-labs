@@ -417,11 +417,11 @@ def sample_process(pid):
     return result
 
 
-def wrk_trial(server, wrk, directory, seconds, connections, threads, path):
+def wrk_trial(server, wrk, directory, seconds, connections, threads, path, oracle=LUA):
     status = 200 if path == "/plain" else 302
     value = "scale-01" if status == 200 else fixture_target(1)
     args = [wrk, "-t", str(threads), "-c", str(connections), "-d", f"{seconds}s",
-            "--latency", "--timeout", "5s", "-s", str(LUA),
+            "--latency", "--timeout", "5s", "-s", str(oracle),
             f"http://127.0.0.1:{server.port}{path}", "--", str(status), value]
     directory.mkdir()
     (directory / "command.json").write_text(json.dumps(args) + "\n")
@@ -1217,6 +1217,112 @@ def capacity_screen(binaries, report, args, result, pool_screen=False, wait_scre
     result["screen_uncertain_waits"] = sum(r.get("server_uncertain_waits", 0) for r in rows)
 
 
+def mixed_lock_trial(server, wrk, directory, seconds, threads, initial_target):
+    """One paced writer and wrk readers of l1. Only the writer mutates l1."""
+    directory.mkdir()
+    stop = threading.Event()
+    entered = threading.Event()
+    history = []
+    rate = 50
+    def writer():
+        target = initial_target
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", server.port, timeout=5)) as conn:
+            entered.set()
+            while not stop.is_set():
+                started = time.monotonic()
+                target = TARGET + "changed" if target == fixture_target(1) else fixture_target(1)
+                expect(server.port, "/links", 204, method="POST",
+                       payload=mutation("l1", target), conn=conn)
+                ack = time.monotonic()
+                # Single writer: no subsequent mutation until this read completes.
+                expect(server.port, "/r/l1", 302, location=target, conn=conn)
+                checked = time.monotonic()
+                history.append({"started": started, "ack": ack, "checked": checked,
+                                "target": target, "mutation_ms": (ack-started)*1000,
+                                "post_ack_ms": (checked-ack)*1000})
+                stop.wait(max(0, 1/rate - (checked-started)))
+        return target
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(writer)
+        try:
+            require(entered.wait(5), "Mixed writer did not start")
+            metrics = wrk_trial(server, wrk, directory / "reads", seconds,
+                                64, threads, "/r/l1",
+                                oracle=ROOT / "labs" / LAB / "validate-mixed-lock.lua")
+        finally:
+            stop.set()
+            try:
+                final_target = future.result(timeout=12)
+            finally:
+                (directory / "writes.json").write_text(json.dumps(history, indent=2) + "\n")
+    require(len(history) >= 1, "Writer made no progress")
+    expect(server.port, "/r/l1", 302, location=final_target)
+    # Writer runs just before/after wrk. Keep its own timing denominator.
+    elapsed = history[-1]["checked"] - history[0]["started"]
+    latencies = sorted(x["mutation_ms"] for x in history)
+    def percentile(p):
+        return latencies[max(0, (len(latencies)*p + 99)//100 - 1)]
+    gaps = [b["ack"] - a["ack"] for a, b in zip(history, history[1:])]
+    metrics.update(writer_acks=len(history), writer_post_ack_checks=len(history),
+                   writer_span_seconds=elapsed, writer_ack_rps=len(history)/max(elapsed, 1e-9),
+                   writer_target_max_rps=rate,
+                   writer_p50_ms=percentile(50), writer_p95_ms=percentile(95),
+                   writer_p99_ms=percentile(99), writer_max_ms=max(latencies),
+                   writer_max_inter_ack_seconds=max(gaps) if gaps else None,
+                   final_target=final_target)
+    (directory / "result.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    return metrics
+
+
+def mixed_lock_screen(binary, report, args, result):
+    wrk = shutil.which("wrk")
+    require(wrk is not None, "BLOCKED: wrk not installed")
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT).stdout.strip()
+    result["mixed_lock_protocol"] = {"allocator": "rtl", "analytics": "off",
+        "links": 50000, "connections": 64, "listeners": 1, "workers": 4,
+        "warmup_seconds": 5, "measure_seconds": 10, "writer_target_max_rps": 50,
+        "client_threads": args.client_threads, "workload": "local fixed mutable l1",
+        "repetitions": 2}
+    rows = result["mixed_lock_screen"] = []
+    for repeat, policies in ((1, ("critical", "rw")), (2, ("rw", "critical"))):
+        for policy in policies:
+            directory = report / f"d3c-{policy}-r{repeat}"
+            directory.mkdir()
+            db = directory / "fixture.db"
+            with Server(binary, directory / "server", profile="rtl",
+                        mode="resident", count=50000, db=db, policy=policy,
+                        workers=4) as server:
+                expect(server.port, "/r/l1", 302, location=fixture_target(1))
+                warm = mixed_lock_trial(server, wrk, directory / "warmup",
+                                        5, args.client_threads, fixture_target(1))
+                measured = mixed_lock_trial(server, wrk, directory / "measured",
+                                            10, args.client_threads, warm["final_target"])
+                stats = capacity_metrics(server)
+                require(stats["mutations"] == warm["writer_acks"] + measured["writer_acks"],
+                        "Writer counter mismatch")
+                expect(server.port, "/r/l50000", 302, location=fixture_target(50000))
+            with contextlib.closing(sqlite3.connect(db.as_uri() + "?mode=ro", uri=True)) as conn:
+                require(conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
+                        "Mixed lock DB integrity")
+                require(conn.execute("SELECT count(*) FROM links").fetchone() == (50000,),
+                        "Mixed lock row count")
+                require(conn.execute("SELECT target,expires,active FROM links WHERE code='l1'").fetchone()
+                        == (measured["final_target"], 0, 1), "Final persisted target mismatch")
+            row = dict(measured, warmup=warm, policy=policy, repeat=repeat,
+                       final_metrics=stats, sql_oracle="PASS")
+            rows.append(row)
+            (report / "mixed-lock-screen.json").write_text(json.dumps(rows, indent=2) + "\n")
+            print(f"D3C {policy} r{repeat}: {row['correct_rps']:.0f} reads/s, "
+                  f"{row['writer_ack_rps']:.1f} writes/s, "
+                  f"writer p99={row['writer_p99_ms']:.3f} ms, "
+                  f"reader p99={row['p99_ms']:.3f} ms", flush=True)
+    require(len(rows) == 4, "Incomplete mixed lock matrix")
+    result["V4_capacity"] = "MIXED LOCK SCREEN EXECUTED / not qualified"
+
+
 def archive(report):
     """Stage in the same directory, validate, publish without clobbering."""
     target = report.parent / (report.name + ".tar.xz")
@@ -1248,7 +1354,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -1258,7 +1364,8 @@ def main():
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D3B" if args.profile == "wait-screen" else
+    campaign = ("SCALE-01D3C" if args.profile == "mixed-lock-screen" else
+                "SCALE-01D3B" if args.profile == "wait-screen" else
                 "SCALE-01D3A" if args.profile == "pool-screen" else
                 "SCALE-01D2" if args.profile == "capacity-screen" else
                 "SCALE-01D1" if args.profile == "observability" else
@@ -1293,14 +1400,21 @@ def main():
                            "sqlite_oracle_version": sqlite3.sqlite_version})
             require(result["fpc"] == "3.2.5", "Expected FPC 3.2.5")
             binaries = {}
-            for profile in ("debug", "rtl", "server"):
+            # D3C changes only the external driver; D3B already qualified Pascal.
+            build_profiles = ("rtl",) if campaign == "SCALE-01D3C" else ("debug", "rtl", "server")
+            for profile in build_profiles:
                 binary = build(report, profile, env)
                 binaries[profile] = binary
                 result["binaries"][profile] = digest(binary)
                 result["native"][profile] = native_suite(binary, report, profile, env)
             # Same release binaries are used for independent wire and screening.
-            for profile in ("rtl", "server"):
-                result["wire"][profile] = smoke(binaries[profile], report, profile)
+            if campaign == "SCALE-01D3C":
+                result["wire"]["rtl"] = [persistent_wire(binaries["rtl"], report / f"wire-{policy}",
+                                                         "rtl", "resident", 10000, policy)
+                                         for policy in ("critical", "rw")]
+            else:
+                for profile in ("rtl", "server"):
+                    result["wire"][profile] = smoke(binaries[profile], report, profile)
             if campaign in ("SCALE-01B", "SCALE-01C1", "SCALE-01C2"):
                 result["concurrent_wire"] = {p: concurrent_smoke(binaries[p], report, p)
                                              for p in ("rtl", "server")}
@@ -1323,6 +1437,9 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
+            if campaign == "SCALE-01D3C":
+                mixed_lock_screen(binaries["rtl"], report, args, result)
+                result["status"] = "MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED"
             if campaign == "SCALE-01D3B":
                 windows = report / "event-crash-windows"
                 windows.mkdir()
