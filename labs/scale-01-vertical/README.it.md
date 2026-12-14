@@ -74,3 +74,6 @@ D4A candidato (NON ESEGUITO): [screening distribuzioni](DISTRIBUTION-SCREEN.it.m
 
 
 D4A [screening distribuzioni verificato](../../docs/evidence/2026-12-14-scale-01d4a.it.md); capacità non qualificata.
+
+
+D4B/D5 candidato (NON ESEGUITO): [gate finalisti verticale](VERTICAL-FINAL.it.md), `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`. D5 autonomo/completo opzionale.

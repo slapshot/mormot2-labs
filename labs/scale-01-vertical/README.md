@@ -83,3 +83,6 @@ D4A candidate (NOT RUN): [distributed-key screen](DISTRIBUTION-SCREEN.md), `pyth
 
 
 D4A [verified distributed-key screening](../../docs/evidence/2026-12-14-scale-01d4a.md); capacity not qualified.
+
+
+D4B/D5 candidate (NOT RUN): [vertical finalist gate](VERTICAL-FINAL.md), `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`. Optional standalone/full D5.

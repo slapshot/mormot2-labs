@@ -9,6 +9,7 @@ function init(args)
   assert(mode == "durable" and (distribution == "uniform" or distribution == "zipf"))
   assert(count and count >= 1 and seed and seed > 0)
   state = (seed + worker_index * 104729) % 2147483646 + 1
+  mixed = args[5] == "mixed"
   logn = math.log(count + 1)
   checked, ok302, refused503, bad, maxseq = 0, 0, 0, 0, 0
   issued, rank1, top100, top1000 = 0, 0, 0, 0
@@ -45,6 +46,7 @@ function response(status, headers, body)
   end
   local rank = location and string.match(location, "^https://example%.invalid/v1/([1-9]%d*)$")
   rank = rank and tonumber(rank)
+  if mixed and location == "https://example.invalid/v2/1" then rank = 1 end
   if status == 302 and rank and rank <= count then
     if mode == "off" and id == nil then
       ok302 = ok302 + 1

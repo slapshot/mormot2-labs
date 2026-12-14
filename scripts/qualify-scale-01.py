@@ -5,6 +5,7 @@ No remote hosts, no installs, no Git mutation. The runner is deliberately not
 an open-loop capacity test or an analytics/journal qualification.
 """
 import argparse
+import asyncio
 import concurrent.futures
 import contextlib
 import csv
@@ -1036,7 +1037,7 @@ def capacity_parser_selftest():
 
 
 def capacity_trial(server, wrk, directory, seconds, connections, threads,
-                   distribution=None, seed=1701):
+                   distribution=None, seed=1701, mixed=False, after_load=None):
     directory.mkdir()
     mode = server.analytics_mode
     args = [wrk, "-t", str(threads), "-c", str(connections), "-d", f"{seconds}s",
@@ -1047,6 +1048,8 @@ def capacity_trial(server, wrk, directory, seconds, connections, threads,
         require(distribution in ("uniform", "zipf"), "Unknown distribution")
         args[args.index("-s") + 1] = str(ROOT / "labs" / LAB / "validate-distribution.lua")
         args[-1:] = [distribution, str(server.count), str(seed)]
+        if mixed:
+            args.append("mixed")
     (directory / "command.json").write_text(json.dumps(args) + "\n")
     before = capacity_metrics(server)
     (directory / "before.json").write_text(json.dumps(before, indent=2) + "\n")
@@ -1075,6 +1078,8 @@ def capacity_trial(server, wrk, directory, seconds, connections, threads,
             proc.wait(timeout=10)
             (directory / "samples.json").write_text(json.dumps(samples) + "\n")
     cpu_after = os.times()
+    if after_load is not None:
+        after_load()  # stop the writer before stable drain
     raw_log = (directory / "wrk.log").read_text(errors="replace")
     row = parse_capacity(raw_log)
     if distribution is not None:
@@ -1533,7 +1538,7 @@ def distribution_wave(server, seed):
     return accepted
 
 
-def distributed_sql(click_db, catalog_db, count, accepted):
+def distributed_sql(click_db, catalog_db, count, accepted, mutable_target=None):
     with contextlib.closing(sqlite3.connect(click_db.as_uri() + "?mode=ro", uri=True)) as conn:
         require(conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
                 "Distributed click DB integrity")
@@ -1558,8 +1563,10 @@ def distributed_sql(click_db, catalog_db, count, accepted):
         rows, wrong = conn.execute(
             "SELECT count(*),coalesce(sum(CASE WHEN code<>'l'||CAST(substr(code,2) AS INTEGER) "
             "OR CAST(substr(code,2) AS INTEGER) NOT BETWEEN 1 AND ? "
-            "OR target<>'https://example.invalid/v1/'||substr(code,2) "
-            "OR expires<>0 OR active<>1 THEN 1 ELSE 0 END),0) FROM links", (count,)).fetchone()
+            "OR target<>(CASE WHEN code='l1' THEN ? ELSE "
+            "'https://example.invalid/v1/'||substr(code,2) END) "
+            "OR expires<>0 OR active<>1 THEN 1 ELSE 0 END),0) FROM links",
+            (count, mutable_target or fixture_target(1))).fetchone()
         require(rows == count and wrong == 0, "Distributed catalog state mismatch")
     return {"rows": n, "max_seq": high, "catalog_rows": rows,
             "click_db_bytes": click_db.stat().st_size,
@@ -1628,6 +1635,308 @@ def distribution_screen(binary, report, args, result):
     result["V4_capacity"] = "DISTRIBUTION SCREEN EXECUTED / not qualified"
 
 
+def paced_writer_trial(server, directory, initial_target, run):
+    """One writer; bounded rate; exact post-ACK read before next mutation."""
+    directory.mkdir()
+    stop = threading.Event()
+    entered = threading.Event()
+    history = []
+    rate = 50
+    alternate = TARGET + "v2/1"
+
+    def writer():
+        target = initial_target
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", server.port, timeout=5)) as conn:
+            entered.set()
+            while not stop.is_set():
+                started = time.monotonic()
+                target = alternate if target == fixture_target(1) else fixture_target(1)
+                expect(server.port, "/links", 204, method="POST",
+                       payload=mutation("l1", target), conn=conn)
+                ack = time.monotonic()
+                conn.request("GET", "/r/l1")
+                response = conn.getresponse()
+                location = response.getheader("Location")
+                event_id = response.getheader("X-Scale-Click-Id")
+                response.read()
+                require(response.status == 302 and location == target and
+                        event_id is not None and re.fullmatch(r"1:[1-9]\d*", event_id),
+                        "Mixed writer post-ACK visibility/ID failed")
+                checked = time.monotonic()
+                history.append({"started": started, "ack": ack, "checked": checked,
+                                "target": target, "event_id": event_id,
+                                "mutation_ms": (ack-started)*1000,
+                                "post_ack_ms": (checked-ack)*1000})
+                stop.wait(max(0, 1/rate - (checked-started)))
+        return target
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        future = pool.submit(writer)
+        def finish():
+            stop.set()
+            return future.result(timeout=12)
+        try:
+            require(entered.wait(5), "Mixed writer did not start")
+            metrics = run(finish)
+        finally:
+            try:
+                final_target = finish()
+            finally:
+                (directory / "writes.json").write_text(json.dumps(history, indent=2) + "\n")
+    require(history, "Mixed writer made no progress")
+    ids = {x["event_id"]: "l1" for x in history}
+    require(len(ids) == len(history), "Duplicate writer ID")
+    latencies = sorted(x["mutation_ms"] for x in history)
+    post = sorted(x["post_ack_ms"] for x in history)
+    def pct(values, p):
+        return values[max(0, (len(values)*p + 99)//100 - 1)]
+    elapsed = history[-1]["checked"] - history[0]["started"]
+    gaps = [b["ack"] - a["ack"] for a, b in zip(history, history[1:])]
+    metrics.update(writer_acks=len(history), writer_ack_rps=len(history)/max(elapsed, 1e-9),
+                   writer_span_seconds=elapsed, writer_p95_ms=pct(latencies,95),
+                   writer_p99_ms=pct(latencies,99), writer_max_ms=max(latencies),
+                   writer_post_ack_p99_ms=pct(post,99),
+                   writer_max_inter_ack_seconds=max(gaps) if gaps else None,
+                   final_target=final_target)
+    (directory / "result.json").write_text(json.dumps(metrics, indent=2) + "\n")
+    return metrics, ids
+
+
+def merge_ids(destination, source):
+    require(not (destination.keys() & source.keys()), "Duplicate observed event identity")
+    destination.update(source)
+
+
+def mixed_durable_screen(binary, report, args, result):
+    wrk = shutil.which("wrk")
+    require(wrk is not None, "BLOCKED: wrk not installed")
+    capacity_parser_selftest()
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT).stdout.strip()
+    result["mixed_durable_protocol"] = {"catalog": 1000000, "distribution": "zipf1",
+        "allocator": "rtl", "analytics": "durable", "response": "deferred",
+        "pool": 4, "connections": 64, "writer_target_max_rps": 50,
+        "warmup_seconds": 5, "measure_seconds": 10, "repetitions": 2}
+    rows = result["mixed_durable_screen"] = []
+    for repeat, policies in ((1, ("critical", "rw")), (2, ("rw", "critical"))):
+        for policy in policies:
+            require(shutil.disk_usage(report).free >= 2 * 1024**3, "Less than 2 GiB free")
+            directory = report / f"d4b-{policy}-r{repeat}"
+            directory.mkdir()
+            click_db, catalog_db = directory / "clicks.db", directory / "links.db"
+            with Server(binary, directory / "server", profile="rtl", mode="resident",
+                        count=1000000, db=catalog_db, workers=4, policy=policy,
+                        click_db=click_db, click_capacity=4096, click_mode="durable",
+                        response_policy="deferred") as server:
+                accepted = distribution_wave(server, 3701)
+                (directory / "exact-wave.json").write_text(json.dumps(accepted, indent=2) + "\n")
+                capacity_drain(server)
+                warm, ids = paced_writer_trial(server, directory / "warmup", fixture_target(1),
+                    lambda finish: capacity_trial(server, wrk, directory / "warmup" / "reads",
+                        5, 64, args.client_threads, "zipf", 1701, mixed=True, after_load=finish))
+                merge_ids(accepted, ids)
+                measured, ids = paced_writer_trial(server, directory / "measured", warm["final_target"],
+                    lambda finish: capacity_trial(server, wrk, directory / "measured" / "reads",
+                        10, 64, args.client_threads, "zipf", 2701, mixed=True, after_load=finish))
+                merge_ids(accepted, ids)
+                require(capacity_metrics(server)["mutations"] ==
+                        warm["writer_acks"] + measured["writer_acks"], "D4B mutation count")
+            stats = deferred_final(server)
+            sql = distributed_sql(click_db, catalog_db, 1000000, accepted, measured["final_target"])
+            require(stats["click_committed"] == sql["rows"] and
+                    stats["click_durable_seq"] == sql["max_seq"] and
+                    stats["click_peak"] <= 4096 and stats["deferred_peak"] <= 4096 and
+                    stats["click_batch_max"] <= 128, "D4B final accounting/bounds")
+            observed = len(accepted) + warm["http_302"] + measured["http_302"]
+            refused = warm["http_503"] + measured["http_503"]
+            confirmed = stats["deferred_attempt_302"]
+            uncertain = stats["deferred_attempt_503"]
+            require(max(warm["max_observed_seq"], measured["max_observed_seq"]) <= sql["max_seq"]
+                    and observed <= confirmed and refused <= stats["click_rejected"] +
+                    stats["deferred_rejected"] + uncertain, "D4B response accounting")
+            row = dict(measured, policy=policy, repeat=repeat, warmup=warm,
+                       final_metrics=stats, sql=sql, confirmed_not_observed_302=confirmed-observed,
+                       server_uncertain_waits=uncertain)
+            rows.append(row)
+            (report / "mixed-durable-screen.json").write_text(json.dumps(rows, indent=2) + "\n")
+            print(f"D4B {policy} r{repeat}: {row['correct_rps']:.1f} reads/s, "
+                  f"p99={row['p99_ms']:.3f} ms, writer={row['writer_ack_rps']:.1f}/s, "
+                  f"writer p99={row['writer_p99_ms']:.3f} ms", flush=True)
+    require(len(rows) == 4, "Incomplete D4B matrix")
+    return rows
+
+
+def rate_phase(server, directory, rate, seconds, seed):
+    from scale_01_rate import run_rate
+    directory.mkdir()
+    before = capacity_metrics(server)
+    proc_before = sample_process(server.proc.pid)
+    def sample():
+        return {"server": sample_process(server.proc.pid), "metrics": capacity_metrics(server)}
+    with (directory / "observed.tsv").open("w", buffering=262144) as output:
+        row = asyncio.run(run_rate(server.port, server.count, rate, seconds, seed, output, sample))
+    end, drain = capacity_drain(server)
+    proc_after = sample_process(server.proc.pid)
+    row["server_before"] = proc_before
+    row["server_after"] = proc_after
+    row["metrics_before"] = before
+    row["metrics_after"] = end
+    row["drain_to_stable_seconds"] = drain
+    counters = row["counts"]
+    (directory / "result.json").write_text(json.dumps(row, indent=2) + "\n")
+    # Semantic failure is not an overload observation.
+    require(counters.get("semantic",0) == 0 and counters.get("protocol",0) == 0,
+            "D5 exact HTTP oracle failure")
+    uncertain = (end["click_wait_failed"] - before["click_wait_failed"] +
+                 end["click_wait_timeout"] - before["click_wait_timeout"])
+    accepted = end["click_accepted"] - before["click_accepted"]
+    confirmed = end["click_wait_confirmed"] - before["click_wait_confirmed"]
+    require(counters.get("ok",0) <= confirmed <= accepted and
+            accepted == end["click_committed"] - before["click_committed"] and
+            confirmed + uncertain == accepted, "D5 phase durable accounting")
+    require(end["deferred_pending"] == end["click_pending"] == 0, "D5 drain")
+    require(counters.get("refused",0) <=
+            end["deferred_rejected"] - before["deferred_rejected"] +
+            end["click_rejected"] - before["click_rejected"] + uncertain,
+            "D5 refusal accounting")
+    samples = [s for s in row["samples"] if "metrics" in s and 0 <= s["elapsed"] < seconds]
+    errors = sum("sample_error" in s for s in row["samples"])
+    def stable(field):
+        if len(samples) < 6:
+            return False
+        series = [field(s) for s in samples]
+        n = len(series)//3
+        # Compare first/last third means with explicit noise allowance.
+        return sum(series[-n:])/n - sum(series[:n])/n <= max(4, .10*max(series))
+    backlog = (stable(lambda s:s["queue"]) and
+               stable(lambda s:s["metrics"]["click_pending"]) and
+               stable(lambda s:s["metrics"]["deferred_pending"]))
+    row.update(server_uncertain_waits=uncertain, confirmed_not_observed_302=confirmed-counters.get("ok",0),
+               backlog_stable_screen=backlog, metrics_sample_errors=errors)
+    row["rate_gate_pass"] = (counters.get("ok",0) == row["offered"] and
+        uncertain == errors == 0 and backlog and row["p95_ms"] is not None and
+        row["p95_ms"] <= 10.5 and row["p99_ms"] <= 25)
+    (directory / "result.json").write_text(json.dumps(row, indent=2) + "\n")
+    print(f"D5 {directory.name}: offered={rate}/s, useful={row['correct_rps']:.1f}/s, "
+          f"p95={row['p95_ms']} ms, p99={row['p99_ms']} ms, "
+          f"gate={'PASS' if row['rate_gate_pass'] else 'FAIL'}, counts={counters}", flush=True)
+    # Samples and histograms stay in per-phase artifacts; avoid duplicating them in summary.
+    return {k:v for k,v in row.items() if k not in
+            ("samples","latency_histogram_0p1ms","good_latency_histogram_0p1ms")}
+
+
+def exact_rate_sql(click_db, observed_files, expected):
+    with contextlib.closing(sqlite3.connect(click_db.as_uri() + "?mode=ro", uri=True)) as conn:
+        conn.execute("CREATE TEMP TABLE observed(seq INTEGER PRIMARY KEY, code TEXT NOT NULL)")
+        def records(path):
+            with path.open() as source:
+                for line in source:
+                    seq, rank = map(int,line.split())
+                    yield seq, f"l{rank}"
+        for path in observed_files:
+            conn.executemany("INSERT INTO observed VALUES (?,?)", records(path))
+        require(conn.execute("SELECT count(*) FROM observed").fetchone() == (expected,),
+                "D5 observed ID count/duplicate mismatch")
+        require(conn.execute(
+            "SELECT count(*) FROM observed o LEFT JOIN main.clicks c "
+            "ON c.run_id=1 AND c.seq=o.seq WHERE c.seq IS NULL OR c.code<>o.code"
+            ).fetchone() == (0,), "D5 exact ID-to-payload reconciliation failed")
+    return expected
+
+
+def select_d4b_policy(rows):
+    eligible = []
+    for policy in ("critical", "rw"):
+        group = [r for r in rows if r["policy"] == policy]
+        if len(group) == 2 and all(r["http_503"] == r["transport_errors"] ==
+                r["warmup"]["http_503"] == r["warmup"]["transport_errors"] ==
+                r["server_uncertain_waits"] == 0 and
+                r["writer_ack_rps"] > 0 and r["warmup"]["writer_ack_rps"] > 0
+                for r in group):
+            paced = all(min(r["writer_ack_rps"], r["warmup"]["writer_ack_rps"]) >= 40
+                        for r in group)
+            eligible.append((not paced, max(r["p99_ms"] for r in group),
+                             -min(r["correct_rps"] for r in group), policy))
+    require(eligible, "No D4B finalist: errors/refusals or no writer progress")
+    return min(eligible)[3]
+
+
+def rate_qualification(binary, report, args, result, policy):
+    directory = report / "d5"
+    directory.mkdir()
+    click_db, catalog_db = directory / "clicks.db", directory / "links.db"
+    full = args.d5_full
+    warm_seconds, repeat_seconds, soak_seconds = (15,60,600) if full else (5,20,60)
+    result["d5_protocol"] = {"catalog":1000000, "distribution":"zipf1", "allocator":"rtl",
+        "policy":policy, "mode":"durable", "response":"deferred", "wait":"poll",
+        "workers":4, "connections":64, "queue":4096, "client_queue":256,
+        "workload":"read-only; mixed writer separately tested in D4B",
+        "generator":"stdlib asyncio local intended-start", "full_duration":full,
+        "warmup_seconds":warm_seconds, "repeat_seconds":repeat_seconds,
+        "soak_seconds":soak_seconds, "rates":[2000,4000,6000,8000],
+        "scope":"loopback shared host; no isolated/remote-generator qualification"}
+    phases = result["d5_phases"] = []
+    candidate = None
+    repeats_pass = False
+    soak_pass = False
+    with Server(binary, directory / "server", profile="rtl", mode="resident",
+                count=1000000, db=catalog_db, workers=4, policy=policy,
+                click_db=click_db, click_capacity=4096, click_mode="durable",
+                response_policy="deferred") as server:
+        def phase(name, rate, seconds, seed):
+            require(shutil.disk_usage(report).free >= 2 * 1024**3, "Less than 2 GiB free")
+            row = rate_phase(server, directory / name, rate, seconds, seed)
+            row["name"] = name
+            phases.append(row)
+            (directory / "phases.json").write_text(json.dumps(phases, indent=2) + "\n")
+            return row
+        # Ramp stops at the first failing measured rate. Warmup is retained,
+        # not used for SLO classification, but semantic faults always fail.
+        for rate in (2000,4000,6000,8000):
+            phase(f"ramp-{rate}-warm",rate,5,1701)
+            row = phase(f"ramp-{rate}",rate,10,2701)
+            if not row["rate_gate_pass"]:
+                break
+            candidate = rate
+        if candidate is None:
+            phase("ramp-1000-warm",1000,5,1701)
+            if phase("ramp-1000",1000,10,2701)["rate_gate_pass"]:
+                candidate = 1000
+        result["d5_selected_rate"] = candidate
+        if candidate is not None:
+            passed = []
+            for repeat in range(1,4):
+                phase(f"repeat-{repeat}-warm",candidate,warm_seconds,1701+repeat)
+                passed.append(phase(f"repeat-{repeat}",candidate,repeat_seconds,
+                                    2701+repeat)["rate_gate_pass"])
+                if not passed[-1]:
+                    break  # fail-fast, do not consume remaining test time
+            repeats_pass = len(passed) == 3 and all(passed)
+            if repeats_pass:
+                phase("soak-warm",candidate,warm_seconds,4701)
+                soak_pass = phase("soak",candidate,soak_seconds,5701)["rate_gate_pass"]
+    stats = deferred_final(server)
+    sql = distributed_sql(click_db,catalog_db,1000000,{})
+    observed = sum(row["counts"].get("ok",0) for row in phases)
+    matched = exact_rate_sql(click_db,[directory / row["name"] / "observed.tsv" for row in phases],observed)
+    require(stats["click_committed"] == sql["rows"] and
+            stats["click_durable_seq"] == sql["max_seq"] and
+            stats["deferred_attempt_302"] >= matched and
+            stats["deferred_peak"] <= 4096 and stats["click_peak"] <= 4096 and
+            stats["click_batch_max"] <= 128, "D5 final SQL/bounds")
+    result["d5_final"] = {"metrics":stats, "sql":sql, "exact_observed_ids":matched,
+        "confirmed_not_observed_302":stats["deferred_attempt_302"]-matched,
+        "repeats_pass":repeats_pass, "soak_pass":soak_pass}
+    if repeats_pass and soak_pass:
+        result["V4_capacity"] = ("LOCAL FULL-DURATION RATE GATE PASS / isolation NOT QUALIFIED"
+                                 if full else "LOCAL SHORT RATE GATE PASS / full duration NOT RUN")
+    else:
+        result["V4_capacity"] = "NO LOCAL RATE QUALIFIED / capacity NOT QUALIFIED"
+    return repeats_pass and soak_pass
+
+
 def archive(report):
     """Stage in the same directory, validate, publish without clobbering."""
     target = report.parent / (report.name + ".tar.xz")
@@ -1659,17 +1968,24 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen", "deferred-screen", "distribution-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen", "deferred-screen", "distribution-screen", "vertical-final", "rate-final"), default="smoke")
+    parser.add_argument("--d5-full", action="store_true", help="Full 3x60s and 600s soak")
+    parser.add_argument("--d5-policy", choices=("critical", "rw"), help="Explicit finalist for standalone rate-final")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
+    require(not args.d5_full or args.profile in ("vertical-final","rate-final"), "--d5-full requires a D5 profile")
+    require((args.d5_policy is not None) == (args.profile == "rate-final"),
+            "--d5-policy is required only for standalone rate-final")
     require(1 <= args.client_threads <= 16 and
             args.client_threads <= args.connections <= 4096, "Invalid load budget")
     require(args.profile != "capacity-screen" or args.client_threads <= 64,
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D4A" if args.profile == "distribution-screen" else
+    campaign = ("SCALE-01D5" if args.profile == "rate-final" else
+                "SCALE-01D4B-D5" if args.profile == "vertical-final" else
+                "SCALE-01D4A" if args.profile == "distribution-screen" else
                 "SCALE-01D3D" if args.profile == "deferred-screen" else
                 "SCALE-01D3C" if args.profile == "mixed-lock-screen" else
                 "SCALE-01D3B" if args.profile == "wait-screen" else
@@ -1708,14 +2024,14 @@ def main():
             require(result["fpc"] == "3.2.5", "Expected FPC 3.2.5")
             binaries = {}
             # D3C changes only the external driver; D3B already qualified Pascal.
-            build_profiles = (("rtl",) if campaign in ("SCALE-01D3C", "SCALE-01D4A") else
+            build_profiles = (("rtl",) if campaign in ("SCALE-01D3C", "SCALE-01D4A", "SCALE-01D4B-D5", "SCALE-01D5") else
                               ("debug", "rtl") if campaign == "SCALE-01D3D" else
                               ("debug", "rtl", "server"))
             for profile in build_profiles:
                 binary = build(report, profile, env)
                 binaries[profile] = binary
                 result["binaries"][profile] = digest(binary)
-                if campaign != "SCALE-01D4A":
+                if campaign not in ("SCALE-01D4A", "SCALE-01D4B-D5", "SCALE-01D5"):
                     result["native"][profile] = native_suite(binary, report, profile, env)
                 else:
                     result["native"][profile] = "NOT RERUN: unchanged Pascal; D3D historical gate"
@@ -1724,8 +2040,8 @@ def main():
                 result["wire"]["rtl"] = [persistent_wire(binaries["rtl"], report / f"wire-{policy}",
                                                          "rtl", "resident", 10000, policy)
                                          for policy in ("critical", "rw")]
-            elif campaign == "SCALE-01D4A":
-                result["wire"]["rtl"] = "Targeted exact distribution waves in screening cells"
+            elif campaign in ("SCALE-01D4A", "SCALE-01D4B-D5", "SCALE-01D5"):
+                result["wire"]["rtl"] = "Targeted exact HTTP/SQL checks in workload cells"
             elif campaign == "SCALE-01D3D":
                 result["wire"]["debug_deferred"] = deferred_wave(binaries["debug"], report / "deferred-wave")
             else:
@@ -1753,6 +2069,22 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
+            if campaign == "SCALE-01D5":
+                result["d5_policy"] = args.d5_policy
+                qualified = rate_qualification(binaries["rtl"], report, args, result, args.d5_policy)
+                result["status"] = result["V4_capacity"]
+                if not qualified:
+                    rc = 3
+            if campaign == "SCALE-01D4B-D5":
+                rows = mixed_durable_screen(binaries["rtl"], report, args, result)
+                result["d4b_status"] = "SCREEN COMPLETE"
+                policy = select_d4b_policy(rows)
+                result["d5_policy"] = policy
+                print(f"D5 finalist lock: {policy}", flush=True)
+                qualified = rate_qualification(binaries["rtl"], report, args, result, policy)
+                result["status"] = result["V4_capacity"]
+                if not qualified:
+                    rc = 3
             if campaign == "SCALE-01D4A":
                 distribution_screen(binaries["rtl"], report, args, result)
                 result["status"] = "DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED"

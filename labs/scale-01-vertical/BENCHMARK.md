@@ -29,3 +29,6 @@ D3D candidate: [deferred response spike](DEFERRED-SCREEN.md), two 5s/10s matched
 
 
 D4A candidate: [distributed-key screen](DISTRIBUTION-SCREEN.md). Four 5s/10s cells at 50k/1M; domain oracle during load, exact separate waves.
+
+
+D4B/D5 candidate: [mixed workload and local offered-rate gate](VERTICAL-FINAL.md). Default short HOME profile, optional original full-duration protocol for D5; isolated host and broader semantics remain distinct.

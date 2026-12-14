@@ -95,3 +95,8 @@ D3D independently reviewed LOCAL SPIKE PASS / capacity NOT QUALIFIED: [evidence]
 
 
 D4A independently reviewed DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d4a.md). Four cells, eight DBs, 256 exact wave identities, 496280 persisted events. 1M uniform 8476 durable redirects/s at ~252 MiB RSS, three measured cells meet both provisional latency thresholds. No native/crash rerun. D4B next.
+
+
+## SCALE-01D4B/D5 — Mixed durable and local offered-rate candidate / NOT RUN
+
+[Contract](VERTICAL-FINAL.md) / [IT](VERTICAL-FINAL.it.md). Four mixed D4B cells followed by adaptive local read-only D5, single RTL build and no historical regression reruns. `--profile vertical-final`; optional `--d5-full`; standalone `--profile rate-final --d5-policy <finalist>`. Local short/full duration distinguished from isolation qualification. KB and manuscript evidence follow-up pending execution.
