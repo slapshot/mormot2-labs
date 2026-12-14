@@ -62,3 +62,6 @@ D3A [verified pool screening](../../docs/evidence/2026-12-14-scale-01d3a.md); no
 
 
 D3B candidate (NOT RUN): [watermark notification](WAIT-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 2`. Poll remains default; optional final durable CLI argument `event`.
+
+
+D3B [verified notification screening](../../docs/evidence/2026-12-14-scale-01d3b.md); event functional PASS, poll remains default, capacity NOT QUALIFIED.

@@ -17,3 +17,6 @@ Run `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 
 Eight matched closed-loop screening cells: RTL DURABLE, pool32, 64/256 connections, poll/event, two repetitions with order reversed within each pair on second repetition. Fresh 50k RESIDENT l1 fixture, critical lock, one async listener, queue4096, max batch128, deadline5ms, WAL/FULL, no TLS, same wrk oracle, 10s warmup/20s measured. Four minutes nominal load excluding builds, crash windows, drain, archive. Compare matched repetitions (not merely historical D3A); report 302/s, p95/p99 of all statuses, timeout/error, CPU/RSS/PSS, wait/append/apply, batch, backlog and final SQL aggregate. No individual benchmark ID history. No sustainable-capacity claim. A notification does not release a blocked HTTP callback slot. Default stays poll until qualification and decision. D3C lock, D3D deferred response if justified, D4 workload, D5 capacity pending.
 
 Evidence: build/evidence/SCALE-01D3B-wait-screen-*.tar.xz and SHA256. No upstream or product changes.
+
+
+Executed: [verified evidence](../../docs/evidence/2026-12-14-scale-01d3b.md). Local functional PASS, screening complete, capacity not qualified. Poll remains default; no established isolated performance win.

@@ -68,3 +68,6 @@ D3A independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](
 ## SCALE-01D3B — Durable notification candidate / NOT RUN
 
 [Contract](WAIT-SCREEN.md) / [IT](WAIT-SCREEN.it.md). Optional private per-wait TEvent, shared predicate, native race/lifetime tests and four event crash windows; eight matched pool32 RTL cells. Poll remains default. `python3 scripts/qualify-scale-01.py --profile wait-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D3B independently reviewed local functional PASS and SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3b.md). 1119/1119, HeapTrc zero, 4 event crash windows and 8 screening cells, 12 DBs independently checked. Poll remains default; no isolated performance advantage. D3C next.
