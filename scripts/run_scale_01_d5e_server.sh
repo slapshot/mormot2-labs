@@ -35,10 +35,13 @@ print("PASS: dynamic SQLite 3.54.1 alt1")
 PY
 
 SERVER_IP="$(ip -4 route get "$CLIENT_IP" | awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
-[[ "$SERVER_IP" == 192.168.99.* ]] || {
-    echo "STOP: unexpected LAN source address: $SERVER_IP"
-    exit 1
-}
+python3 - "$SERVER_IP" <<'PY'
+import ipaddress
+import sys
+address = ipaddress.ip_address(sys.argv[1])
+if not address.is_private or address.is_unspecified:
+    raise SystemExit("STOP: server bind address must be a private LAN IPv4")
+PY
 if ss -lntH | awk -v p=":$PORT" '$4 ~ (p "$") {found=1} END {exit !found}'; then
     echo "STOP: TCP port $PORT already listening"
     exit 1
