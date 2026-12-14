@@ -55,3 +55,8 @@ D1 verified local functional PASS at 1928f80: [evidence](../../docs/evidence/202
 
 
 D2 independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d2.md). 12 cells, 624/624, zero semantic/transport errors, 8 DBs checked, archive publication succeeded. D3 pool size hypothesis before waiter changes.
+
+
+## SCALE-01D3A — HTTP pool engineering candidate / NOT RUN
+
+[Protocol](POOL-SCREEN.md) / [IT](POOL-SCREEN.it.md). Eight matched DURABLE RTL cells, pool 4/8/16/32 at 64/256 connections, D2 oracle reused. CLI guard extended only for single-listener async DURABLE; waiter unchanged. `python3 scripts/qualify-scale-01.py --profile pool-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.

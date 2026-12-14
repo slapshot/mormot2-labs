@@ -14,3 +14,6 @@ Correctness: zero false 404/incorrect Location for stable active mappings; ackno
 
 
 D2 concrete candidate: [closed-loop capacity screening protocol](CAPACITY-SCREEN.md). This is a fixed-key exploratory screen, not the offered-rate finalist gate.
+
+
+D3A candidate: [HTTP pool engineering](POOL-SCREEN.md); matched local DURABLE screening before waiter changes.

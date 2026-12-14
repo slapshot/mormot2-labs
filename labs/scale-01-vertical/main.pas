@@ -461,7 +461,9 @@ begin
     not TryStrToInt(ParamStr(4), Workers) or
     not TryStrToInt(ParamStr(6), Count) then Exit;
   if (Port < 1024) or (Port > 65535) or (Listeners < 1) or (Listeners > 4) or
-     (Workers < 1) or (Workers > 16) or (Workers * Listeners > 16) or
+     (Workers < 1) or (Workers > 32) or (Workers * Listeners > 32) or
+     ((Workers * Listeners > 16) and ((Listeners <> 1) or
+       (ParamStr(10) <> 'async') or (ParamStr(12) <> 'durable'))) or
      (Count < 1) or (Count > SCALE_MAX_LINKS) then Exit;
   if ParamStr(5) = 'memory' then Mode := scMemory
   else if ParamStr(5) = 'resident' then Mode := scResident

@@ -44,3 +44,6 @@ D2 candidato: [screening capacità](CAPACITY-SCREEN.it.md), `python3 scripts/qua
 
 
 D2 [risultati screening verificati](../../docs/evidence/2026-12-14-scale-01d2.it.md); capacità non qualificata.
+
+
+D3A candidato (NON ESEGUITO): [dimensionamento pool HTTP](POOL-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile pool-screen --client-threads 2`.

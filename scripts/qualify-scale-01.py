@@ -1097,82 +1097,97 @@ def capacity_sql(path, mode):
     return {"rows": count, "max_seq": high, "db_bytes": path.stat().st_size}
 
 
-def capacity_screen(binaries, report, args, result):
+def capacity_screen(binaries, report, args, result, pool_screen=False):
     wrk = shutil.which("wrk")
     require(wrk is not None, "BLOCKED: wrk not installed")
     capacity_parser_selftest()
     result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
                                             stdout=subprocess.PIPE,
                                             stderr=subprocess.STDOUT).stdout.strip()
+    label = "D3A" if pool_screen else "D2"
+    result_key = "pool_screen" if pool_screen else "capacity_screen"
+    matrix = []
+    if pool_screen:
+        # Keep RTL fixed; reverse the pool order in the second connection group.
+        for connections, pools in ((64, (4, 8, 16, 32)),
+                                   (256, (32, 16, 8, 4))):
+            matrix.extend((connections, "rtl", "durable", w) for w in pools)
+    else:
+        for c_index, connections in enumerate((64, 256)):
+            profiles = ("rtl", "server") if c_index == 0 else ("server", "rtl")
+            for p_index, profile in enumerate(profiles):
+                modes = ("off", "async", "durable")
+                shift = (c_index + p_index) % len(modes)
+                matrix.extend((connections, profile, mode, 4)
+                              for mode in modes[shift:] + modes[:shift])
     result["capacity_protocol"] = {"mode": "closed-loop fixed key", "links": 50000,
                                    "warmup_seconds": 10, "measure_seconds": 20,
                                    "click_capacity": 4096, "lock": "critical",
-                                   "listeners": 1, "workers": 4,
-                                   "tls": False, "generator": "loopback"}
-    rows = result["capacity_screen"] = []
-    for c_index, connections in enumerate((64, 256)):
-        profiles = ("rtl", "server") if c_index == 0 else ("server", "rtl")
-        for p_index, profile in enumerate(profiles):
-            modes = ("off", "async", "durable")
-            shift = (c_index + p_index) % len(modes)
-            for mode in modes[shift:] + modes[:shift]:
-                require(shutil.disk_usage(report).free >= 2 * 1024**3,
-                        "D2 safety preflight: less than 2 GiB free")
-                directory = report / f"d2-{connections}-{profile}-{mode}"
-                directory.mkdir()
-                click_db = None if mode == "off" else directory / "clicks.db"
-                with Server(binaries[profile], directory / "server", profile=profile,
-                            mode="resident", count=50000, workers=4,
-                            db=directory / "links.db", click_db=click_db,
-                            click_capacity=4096, click_mode=mode) as server:
-                    warm = capacity_trial(server, wrk, directory / "warmup", 10,
-                                          connections, args.client_threads)
-                    measured = capacity_trial(server, wrk, directory / "measured", 20,
-                                              connections, args.client_threads)
-                row = dict(measured, mode=mode, profile=profile, connections=connections,
-                           warmup=warm)
-                if click_db is not None:
-                    stats = dict((k, int(v)) for k, v in re.findall(
-                        r"^(click_\w+) (\d+)$",
-                        server.log.read_text(errors="replace").split("ANALYTICS_FINAL\n", 1)[1],
-                        re.MULTILINE))
-                    sql = capacity_sql(click_db, mode)
-                    require(stats["click_accepted"] == stats["click_committed"] == sql["rows"] and
-                            stats["click_pending"] == stats["click_queued"] ==
-                            stats["click_unconfirmed"] == stats["click_failed"] == 0,
-                            "D2 final drain accounting mismatch")
-                    require(0 <= stats["click_peak"] <= 4096 and
-                            0 <= stats["click_batch_max"] <= 128,
-                            "D2 capacity/batch bound violated")
-                    observed = warm["http_302"] + measured["http_302"]
-                    refused = warm["http_503"] + measured["http_503"]
-                    require(max(warm["max_observed_seq"], measured["max_observed_seq"]) <= sql["max_seq"],
-                            "D2 observed identity outside persisted sequence")
-                    confirmed = stats["click_accepted"]
-                    uncertain = 0
-                    if mode == "durable":
-                        confirmed = stats["click_wait_confirmed"]
-                        uncertain = stats["click_wait_failed"] + stats["click_wait_timeout"]
-                        require(stats["click_durable_seq"] == sql["max_seq"] and
-                                confirmed + uncertain == sql["rows"],
-                                "D2 durable final watermark/wait accounting mismatch")
-                    require(observed <= confirmed and refused <= stats["click_rejected"] + uncertain,
-                            "D2 observed responses exceed server accounting")
-                    row.update(final_metrics=stats, sql=sql,
-                               confirmed_not_observed_302=confirmed - observed,
-                               server_uncertain_waits=uncertain,
-                               server_rejections_not_observed_or_uncertain=(
-                                   stats["click_rejected"] + uncertain - refused))
-                else:
-                    require(warm["http_503"] == measured["http_503"] == 0,
-                            "OFF unexpectedly refused")
-                rows.append(row)
-                (report / "capacity-screen.json").write_text(json.dumps(rows, indent=2) + "\n")
-                print(f"D2 {profile}/{mode} c={connections}: "
-                      f"{row['correct_rps']:.1f} correct/s, {row['http_503']} HTTP 503, "
-                      f"p99(all)={row['p99_ms']:.3f} ms, "
-                      f"transport_errors={row['transport_errors']}", flush=True)
-    require(len(rows) == 12, "Incomplete D2 matrix")
+                                   "listeners": 1,
+                                   "workers": [4, 8, 16, 32] if pool_screen else 4,
+                                   "tls": False, "generator": "loopback",
+                                   "client_threads": args.client_threads,
+                                   "matrix": matrix}
+    rows = result[result_key] = []
+    for connections, profile, mode, workers in matrix:
+        require(shutil.disk_usage(report).free >= 2 * 1024**3,
+                "D2 safety preflight: less than 2 GiB free")
+        directory = report / f"{label.lower()}-{connections}-{profile}-{mode}-w{workers}"
+        directory.mkdir()
+        click_db = None if mode == "off" else directory / "clicks.db"
+        with Server(binaries[profile], directory / "server", profile=profile,
+                    mode="resident", count=50000, workers=workers,
+                    db=directory / "links.db", click_db=click_db,
+                    click_capacity=4096, click_mode=mode) as server:
+            warm = capacity_trial(server, wrk, directory / "warmup", 10,
+                                  connections, args.client_threads)
+            measured = capacity_trial(server, wrk, directory / "measured", 20,
+                                      connections, args.client_threads)
+        row = dict(measured, mode=mode, profile=profile, connections=connections,
+                   warmup=warm, workers=workers,
+                   linux_processing_threads_expected=workers - 1)
+        if click_db is not None:
+            stats = dict((k, int(v)) for k, v in re.findall(
+                r"^(click_\w+) (\d+)$",
+                server.log.read_text(errors="replace").split("ANALYTICS_FINAL\n", 1)[1],
+                re.MULTILINE))
+            sql = capacity_sql(click_db, mode)
+            require(stats["click_accepted"] == stats["click_committed"] == sql["rows"] and
+                    stats["click_pending"] == stats["click_queued"] ==
+                    stats["click_unconfirmed"] == stats["click_failed"] == 0,
+                    "D2 final drain accounting mismatch")
+            require(0 <= stats["click_peak"] <= 4096 and
+                    0 <= stats["click_batch_max"] <= 128,
+                    "D2 capacity/batch bound violated")
+            observed = warm["http_302"] + measured["http_302"]
+            refused = warm["http_503"] + measured["http_503"]
+            require(max(warm["max_observed_seq"], measured["max_observed_seq"]) <= sql["max_seq"],
+                    "D2 observed identity outside persisted sequence")
+            confirmed = stats["click_accepted"]
+            uncertain = 0
+            if mode == "durable":
+                confirmed = stats["click_wait_confirmed"]
+                uncertain = stats["click_wait_failed"] + stats["click_wait_timeout"]
+                require(stats["click_durable_seq"] == sql["max_seq"] and
+                        confirmed + uncertain == sql["rows"],
+                        "D2 durable final watermark/wait accounting mismatch")
+            require(observed <= confirmed and refused <= stats["click_rejected"] + uncertain,
+                    "D2 observed responses exceed server accounting")
+            row.update(final_metrics=stats, sql=sql,
+                       confirmed_not_observed_302=confirmed - observed,
+                       server_uncertain_waits=uncertain,
+                       server_rejections_not_observed_or_uncertain=(
+                           stats["click_rejected"] + uncertain - refused))
+        else:
+            require(warm["http_503"] == measured["http_503"] == 0,
+                    "OFF unexpectedly refused")
+        rows.append(row)
+        (report / (result_key + ".json")).write_text(json.dumps(rows, indent=2) + "\n")
+        print(f"{label} {profile}/{mode} c={connections} pool={workers}: "
+              f"{row['correct_rps']:.1f} correct/s, {row['http_503']} HTTP 503, "
+              f"p99(all)={row['p99_ms']:.3f} ms, "
+              f"transport_errors={row['transport_errors']}", flush=True)
+    require(len(rows) == (8 if pool_screen else 12), "Incomplete screening matrix")
     result["V4_capacity"] = "SCREEN EXECUTED / not qualified"
     # Preserve overload observations but do not label them functional failures.
     result["screen_transport_errors"] = sum(
@@ -1211,7 +1226,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -1221,7 +1236,8 @@ def main():
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D2" if args.profile == "capacity-screen" else
+    campaign = ("SCALE-01D3A" if args.profile == "pool-screen" else
+                "SCALE-01D2" if args.profile == "capacity-screen" else
                 "SCALE-01D1" if args.profile == "observability" else
                 "SCALE-01C2" if args.profile == "durable" else
                 "SCALE-01C1" if args.profile == "analytics" else
@@ -1284,8 +1300,9 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
-            if campaign == "SCALE-01D2":
-                capacity_screen(binaries, report, args, result)
+            if campaign in ("SCALE-01D2", "SCALE-01D3A"):
+                capacity_screen(binaries, report, args, result,
+                                pool_screen=campaign == "SCALE-01D3A")
                 result["status"] = "SCREEN COMPLETE / capacity NOT QUALIFIED"
     except BaseException as exc:
         result["status"] = "FAIL or BLOCKED"
