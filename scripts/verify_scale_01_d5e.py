@@ -166,8 +166,8 @@ def main():
     shutil.copy2(client_archive, imported / client_archive.name)
     if sidecar.is_file():
         shutil.copy2(sidecar, imported / sidecar.name)
-    roots = [p for p in imported.iterdir() if p.is_dir() and p.name.startswith("SCALE-01D5E-client-")]
-    require(len(roots) == 1, "Expected exactly one D5E client archive root")
+    roots = [p for p in imported.iterdir() if p.is_dir() and (p / "result.json").is_file()]
+    require(len(roots) == 1, "Expected exactly one client archive root containing result.json")
     client_root = roots[0]
     client_result = json.loads((client_root / "result.json").read_text())
     require(client_result.get("campaign") == "SCALE-01D5E", "Unexpected client campaign")
