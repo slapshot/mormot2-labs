@@ -68,3 +68,6 @@ D3B [verified notification screening](../../docs/evidence/2026-12-14-scale-01d3b
 
 
 D3C candidate (NOT RUN): [mixed catalog lock screen](MIXED-LOCK-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`.
+
+
+D3C [verified mixed lock screening](../../docs/evidence/2026-12-14-scale-01d3c.md); RW finalist, critical default, capacity not qualified.

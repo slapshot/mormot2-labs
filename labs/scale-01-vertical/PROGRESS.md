@@ -76,3 +76,6 @@ D3B independently reviewed local functional PASS and SCREEN COMPLETE / capacity 
 ## SCALE-01D3C — Mixed catalog lock screening candidate / NOT RUN
 
 [Contract](MIXED-LOCK-SCREEN.md) / [IT](MIXED-LOCK-SCREEN.it.md). Four short matched cells, RTL analytics OFF, mutable hot key and paced single writer with post-ACK oracle; no Pascal changes. RTL native and targeted critical/RW wire gates only. `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D3C independently reviewed MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3c.md). 373/373 RTL, two targeted wire gates, four cells, six DBs checked. RW reader throughput +7.61% descriptive mean and lower p99 in both repetitions; retain critical default, RW D4 finalist. No Pascal changes.

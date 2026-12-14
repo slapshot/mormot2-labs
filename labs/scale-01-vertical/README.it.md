@@ -59,3 +59,6 @@ D3B [screening notifiche verificato](../../docs/evidence/2026-12-14-scale-01d3b.
 
 
 D3C candidato (NON ESEGUITO): [screening lock catalogo misto](MIXED-LOCK-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile mixed-lock-screen --client-threads 2`.
+
+
+D3C [screening lock misto verificato](../../docs/evidence/2026-12-14-scale-01d3c.it.md); RW finalista, critical default, capacità non qualificata.
