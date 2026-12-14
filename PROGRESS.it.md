@@ -1,8 +1,12 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 14 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · C3-R1 PASS · prossima qualificazione framework.
+Aggiornato 14 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · C3-R1 PASS · FULL-R1C PASS · preparazione pubblicazione.
 
-## 14 dicembre — FULL-R1B e decisione editoriale
+## 14 dicembre — FULL-R1C PASS
+
+- [Evidenza suite ufficiale verificata](docs/evidence/2026-12-14-restmemory-upstream-01c-full-r1c.it.md): stessi binari, percorsi corti, quattro bind AF_UNIX PASS. Ufficiale 0/211808360 fallimenti, C3 0/211720444; verificata somma dei 21 gruppi per variante, exit 0. Blocker socket risolto. Suite headless disponibile, NTP disabilitato, Oracle saltato, DuckDB server senza asserzioni. Labs estesi, Debian e review lifecycle aperti. Post: tentativi sperimentali e approfondimento internals mORMot2, senza svalutare competenze generali. Refactoring solo dopo pubblicazione.
+
+## Cronologia 14 dicembre — FULL-R1B e decisione editoriale
 
 Archivio FULL-R1B SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468181a01f1ed`: entrambe le build riuscite, ufficiale 5/211006554 fallimenti, C3 5/211218009, stessa cascata Multi thread process dopo bind socket Unix. Lunghezza percorso ipotesi da verificare con directory corte. SQLite Memory (1600877), Insert failure (15) e Storage track changes (50) superati su entrambe. Nessun PASS completo. Congelare C3. Post FluxBB a partire dal difetto, stralci C1/C2/C3, costi e limiti, PDF completo con grafici. Possibile estrazione di metodi privati per ammissione, cattura, invio/validazione e finalizzazione SOLO DOPO pubblicazione forum; citarla come spunto di discussione upstream e riqualificare il refactoring. Nessun refactoring o integrazione prodotto ora.
 
@@ -13,8 +17,8 @@ Archivio FULL-R1B SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a1846
 - Fix A/B/D upstream nel commit `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C separata. C1 port locale `0b6e475c8411e7528cd336cc32c22faa8b68553d`; sorgenti Labs eseguiti `512f0f37d4a5366a96896b997746f9db0e14fe46`. Questo commit documentale non è una nuova esecuzione.
 - R1 bloccato al linking (oggetti statici ignorati da Git); R1B 124 asserzioni, 112 superate e 12 fallimenti attesi, 10 esecuzioni; R3A 270/270, 8 debug; R4A 510/510, 24 esecuzioni; R4B 126/126 workload, 20 coppie misurate per dimensione. Quattro gate completati con exit 0; dettagli e limiti nella nota.
 - [C2-R1B evidenza verificata](docs/evidence/2026-12-14-restmemory-upstream-01c-c2-r1b.it.md): R1 preflight fallito conservato; R1B 598/598 asserzioni, 22/22 esecuzioni, 11 HeapTrc senza blocchi residui, 171/171 workload, exit 0. Commit locale `83dcba688640c8632d0f9fa082faab9ed1ce5f8e`. A 100k C2 vs C1: insert +0,080%, sparse −4,805%, dense −0,004%, idle −9,938%, HWM −1,800%. Statistiche ricalcolate.
-- [C3-R1 evidenza verificata](docs/evidence/2026-12-14-restmemory-upstream-01c-c3-r1.it.md): 640/640 asserzioni (598 C3 + 21 edge ciascuno C2/C3), 24 esecuzioni, 13 HeapTrc senza blocchi, 300 workload; C3 locale `e2b75fd6530e1cbe865f0d740ac51875595d7bd0`. A 100k idle C3/ufficiale −38,095%, C3/C2 −41,020%, HWM −0,780%. Congelare C3 per suite ufficiale headless comparativa, Labs estesi e review. Paper con grafici da aggiornare.
-- Post FluxBB e pubblicazione PDF pianificati, non eseguiti. C2/C3 tentativi sperimentali, nessuna promessa prestazionale o produttiva. Nessun merge dev/main; regressioni ufficiali A/B/D indipendenti e revisione estesa ancora aperte.
+- [C3-R1 evidenza verificata](docs/evidence/2026-12-14-restmemory-upstream-01c-c3-r1.it.md): 640/640 asserzioni (598 C3 + 21 edge ciascuno C2/C3), 24 esecuzioni, 13 HeapTrc senza blocchi, 300 workload; C3 locale `e2b75fd6530e1cbe865f0d740ac51875595d7bd0`. A 100k idle C3/ufficiale −38,095%, C3/C2 −41,020%, HWM −0,780%. Congelare C3; suite ufficiale headless comparativa PASS (FULL-R1C); Labs estesi e review ancora aperti. Paper con grafici da aggiornare.
+- Post FluxBB e pubblicazione PDF pianificati, non eseguiti. C2/C3 tentativi sperimentali, nessuna promessa prestazionale o produttiva. Nessun merge dev/main; Insert Failure e Storage Track Changes ufficiali PASS su entrambe; revisione estesa ancora aperta.
 
 ---
 
