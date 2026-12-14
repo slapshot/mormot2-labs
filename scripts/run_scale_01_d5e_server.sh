@@ -67,6 +67,19 @@ FREE_KIB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
     echo "STOP: less than 3 GiB free"
     exit 1
 }
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_DIR="$ROOT/build/evidence/SCALE-01D5E-server-$RUN_ID"
+mkdir -p "$RUN_DIR"
+archive_on_exit() {
+    local rc=$?
+    if [[ -d "$RUN_DIR" && ! -f "$RUN_DIR.tar.xz" ]]; then
+        printf 'launcher_exit_code=%s\n' "$rc" > "$RUN_DIR/launcher-exit.txt"
+        tar -cJf "$RUN_DIR.tar.xz" -C "$(dirname "$RUN_DIR")" "$(basename "$RUN_DIR")" || true
+        if [[ -f "$RUN_DIR.tar.xz" ]]; then sha256sum "$RUN_DIR.tar.xz" > "$RUN_DIR.tar.xz.sha256"; fi
+        echo "FAILURE_EVIDENCE=$RUN_DIR.tar.xz"
+    fi
+}
+trap archive_on_exit EXIT
 
 export MORMOT_DIR
 export LAB_MORMOT_SHA="$MORMOT_SHA"
@@ -76,14 +89,15 @@ export LAB_BUILD_PROFILE=benchmark
 export LAB_MEMORY_MANAGER=rtl
 
 echo "===== BUILD RTL RELEASE ====="
-bash "$ROOT/scripts/build-labs.sh" scale-01-vertical
+if ! bash "$ROOT/scripts/build-labs.sh" scale-01-vertical > "$RUN_DIR/build.log" 2>&1; then
+    cat "$RUN_DIR/build.log"
+    echo "STOP: RTL release build failed; failure evidence will be archived"
+    exit 1
+fi
+cat "$RUN_DIR/build.log"
 
 BIN="$ROOT/build/benchmarks/scale-01-vertical/scale-01-vertical"
 test -x "$BIN"
-
-RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
-RUN_DIR="$ROOT/build/evidence/SCALE-01D5E-server-$RUN_ID"
-mkdir -p "$RUN_DIR"
 if [[ "$AUTO_CLIENT" == "1" ]]; then
     [[ -n "$CLIENT_USER" ]] || {
         echo "STOP: set SCALE_D5E_CLIENT_USER for automatic remote execution"
@@ -148,6 +162,7 @@ cleanup() {
         wait "$MONITOR_PID" || true
     fi
     exec 3>&- 2>/dev/null || true
+    archive_on_exit
 }
 trap cleanup EXIT INT TERM
 
@@ -225,7 +240,6 @@ wait "$MONITOR_PID" || true
 MONITOR_PID=""
 exec 3>&-
 rm -f "$FIFO"
-trap - EXIT INT TERM
 
 echo "===== SERVER FINAL METRICS ====="
 grep -A100 -E '^(DEFERRED_FINAL|ANALYTICS_FINAL)$' "$RUN_DIR/server.log" || true
@@ -245,3 +259,4 @@ if [[ -n "$CLIENT_ARCHIVE" && -f "$CLIENT_ARCHIVE" ]]; then
     echo "D5E_VERIFY_EXIT=$VERIFY_RC"
 fi
 echo "===== D5E SERVER STOPPED ====="
+trap - EXIT INT TERM
