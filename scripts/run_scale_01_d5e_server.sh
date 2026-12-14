@@ -9,6 +9,12 @@ CLIENT_IP="${SCALE_D5E_CLIENT_IP:?Set SCALE_D5E_CLIENT_IP to the private LAN IPv
 PORT="18080"
 COUNT="1000000"
 WORKERS="4"
+AUTO_CLIENT="${SCALE_D5E_AUTO_CLIENT:-0}"
+CLIENT_USER="${SCALE_D5E_CLIENT_USER:-}"
+REMOTE=""
+REMOTE_DIR=""
+REMOTE_OUT=""
+CLIENT_ARCHIVE=""
 
 cd "$ROOT"
 echo "===== SCALE-01D5E SERVER PREFLIGHT ====="
@@ -69,6 +75,20 @@ test -x "$BIN"
 RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
 RUN_DIR="$ROOT/build/evidence/SCALE-01D5E-server-$RUN_ID"
 mkdir -p "$RUN_DIR"
+if [[ "$AUTO_CLIENT" == "1" ]]; then
+    [[ -n "$CLIENT_USER" ]] || {
+        echo "STOP: set SCALE_D5E_CLIENT_USER for automatic remote execution"
+        exit 1
+    }
+    REMOTE="$CLIENT_USER@$CLIENT_IP"
+    echo "===== REMOTE CLIENT PREFLIGHT ====="
+    ssh "$REMOTE" 'python3 -c "import sys; assert sys.version_info >= (3,11); print(sys.version)"'
+    ssh "$REMOTE" 'mkdir -p ~/scale-01-d5e'
+    scp "$ROOT/scripts/scale_01_rate.py" "$ROOT/scripts/scale_01_d5e_client.py" "$REMOTE:~/scale-01-d5e/"
+    REMOTE_HOME="$(ssh "$REMOTE" 'printf %s "$HOME"')"
+    REMOTE_DIR="$REMOTE_HOME/scale-01-d5e"
+    REMOTE_OUT="$REMOTE_DIR/run-$RUN_ID"
+fi
 printf '%s\n' "$SERVER_IP" > "$RUN_DIR/server-ip.txt"
 printf '%s\n' "$CLIENT_IP" > "$RUN_DIR/client-ip.txt"
 printf '%s\n' "$PORT" > "$RUN_DIR/server-port.txt"
@@ -165,9 +185,24 @@ if command -v ufw >/dev/null 2>&1; then
     echo "Firewall note: if UFW is active, allow only:"
     echo "  sudo ufw allow from $CLIENT_IP to any port $PORT proto tcp"
 fi
-echo "Run the D5E client from Debian dr-proxy now."
-echo "Press ENTER here only after the client has finished."
-read -r _
+if [[ "$AUTO_CLIENT" == "1" ]]; then
+    echo "===== REMOTE D5E FULL CAMPAIGN ====="
+    set +e
+    ssh "$REMOTE" "python3 '$REMOTE_DIR/scale_01_d5e_client.py' --host '$SERVER_IP' --port '$PORT' --full --output '$REMOTE_OUT'"
+    CLIENT_RC=$?
+    set -e
+    echo "REMOTE_CLIENT_EXIT=$CLIENT_RC"
+    if scp "$REMOTE:$REMOTE_OUT.tar.xz" "$REMOTE:$REMOTE_OUT.tar.xz.sha256" "$RUN_DIR/"; then
+        CLIENT_ARCHIVE="$RUN_DIR/$(basename "$REMOTE_OUT").tar.xz"
+        echo "CLIENT_ARCHIVE=$CLIENT_ARCHIVE"
+    else
+        echo "WARNING: client archive transfer failed; server evidence will still be preserved"
+    fi
+else
+    echo "Run the D5E client from the second LAN host now."
+    echo "Press ENTER here only after the client has finished."
+    read -r _
+fi
 
 echo "===== GRACEFUL SERVER SHUTDOWN ====="
 printf '\n' >&3
@@ -188,4 +223,12 @@ sha256sum "$ARCHIVE" | tee "$ARCHIVE.sha256"
 echo "SERVER_EVIDENCE=$RUN_DIR"
 echo "SERVER_ARCHIVE=$ARCHIVE"
 echo "SERVER_CHECKSUM=$ARCHIVE.sha256"
+if [[ -n "$CLIENT_ARCHIVE" && -f "$CLIENT_ARCHIVE" ]]; then
+    echo "===== INDEPENDENT D5E VERIFICATION ====="
+    set +e
+    python3 "$ROOT/scripts/verify_scale_01_d5e.py" --server-dir "$RUN_DIR" --client-archive "$CLIENT_ARCHIVE"
+    VERIFY_RC=$?
+    set -e
+    echo "D5E_VERIFY_EXIT=$VERIFY_RC"
+fi
 echo "===== D5E SERVER STOPPED ====="
