@@ -22,3 +22,5 @@ HTTP/catalogo residente, letture concorrenti, analytics ASYNC/DURABLE e recovery
 
 ## SCALE-02 — prima la replica nativa
 Ricerca verticale chiusa con capacità DURABLE non qualificata; non ripetere D5/D5E invariati. A sorgente esaminato / candidato / NON ESEGUITO; [laboratorio e sequenza](../labs/scale-02-horizontal/README.it.md). B lifecycle, C HAProxy, D read model, E confini HA.
+
+SCALE-02A eseguito: [PASS funzionale locale](evidence/2026-12-14-scale-02a.it.md), 56/56, HeapTrc zero; prossimo B1. Nessuna qualifica remota o HA.

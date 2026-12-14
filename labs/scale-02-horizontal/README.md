@@ -1,6 +1,6 @@
 # SCALE-02A — Native ORM replication: source review and candidate gate
 
-Status: SOURCE REVIEWED / CANDIDATE / NOT RUN. Pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`. No dependency changes.
+Status: LOCAL FUNCTIONAL PASS (2026-12-14). Pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`. No dependency changes.
 
 ## Native mechanism
 - [TRecordVersion](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/orm/mormot.orm.base.pas#L150-L160) is a distinct Int64 type, not a wall clock or a global transaction ID.
@@ -19,3 +19,6 @@ export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
 bash scripts/qualify-scale-02a.sh
 ```
 Set MORMOT_DIR and FPC_BIN to the established toolchain. The targeted runner records the actual revision, SQLite version/source ID, native assertions, HeapTrc, exit status, log archive and SHA256, including failed builds. A missing native log or HeapTrc prevents PASS. A failure is an investigation result, not a reason to weaken the gate. B will add reopen, transport, bounded paging, catch-up and readiness; C proxy/read scaling; D resident models; E HA analysis. No product modifications.
+
+## Executed result
+[Evidence](../../docs/evidence/2026-12-14-scale-02a.md): 56/56 assertions, zero HeapTrc leaks, archive SHA256 independently matched, SQLite 3.54.1 alt1. Two SQLite files in one process only. No transport, restart, paging or HA qualification.

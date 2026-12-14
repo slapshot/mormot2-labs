@@ -1,6 +1,6 @@
 # SCALE-02A — Replica ORM nativa: sorgente e gate candidato
 
-Stato: SORGENTE ESAMINATO / CANDIDATO / NON ESEGUITO. Pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`. Nessuna modifica alle dipendenze. [Riferimenti sorgente puntuali](README.md).
+Stato: PASS FUNZIONALE LOCALE (2026-12-14). Pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`. Nessuna modifica alle dipendenze. [Riferimenti sorgente puntuali](README.md).
 
 ## Meccanismo nativo
 TRecordVersion è un Int64 distinto, monotono per tabella, non un timestamp globale. TOrmTableDeleted registra le cancellazioni. Il pull nativo legge righe versionate e marcatori, li combina per versione e applica un batch. Il massimo viene ricostruito dalle righe e dai marcatori. -1 indica errore; zero è valido per una tabella vuota. Si replica lo stato, non un log completo di ogni evento: aggiornamenti intermedi possono essere accorpati. Il push usa un canale bidirezionale, catch-up e sottoscrizione con controllo versione. Disconnessioni, callback, confini transazionali e recovery non sono ancora qualificati. Scritture SQL dirette: controllo negativo, non assumere intercettazione. Versione uguale non prova durabilità, freshness, atomicità fra tabelle o consegna di eventi.
@@ -14,3 +14,6 @@ export LAB_MORMOT_SHA=18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff
 bash scripts/qualify-scale-02a.sh
 ```
 Impostare MORMOT_DIR e FPC_BIN secondo la toolchain esistente. Il runner mirato conserva revisione effettiva, SQLite version/source ID, assert, HeapTrc, exit status, archivio e SHA256 anche se la compilazione fallisce. Log nativo o HeapTrc mancanti impediscono PASS. Non attenuare il gate per ottenere PASS. B: lifecycle, restart, trasporto, paging e freshness; C: proxy; D: read model residente; E: HA. Nessuna modifica ai prodotti.
+
+## Risultato eseguito
+[Evidenze](../../docs/evidence/2026-12-14-scale-02a.it.md): 56/56 assert, HeapTrc zero, SHA256 archivio verificato indipendentemente, SQLite 3.54.1 alt1. Due file SQLite nello stesso processo; trasporto, restart, paging e HA non qualificati.
