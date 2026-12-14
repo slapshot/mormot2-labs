@@ -92,3 +92,6 @@ D3D independently reviewed LOCAL SPIKE PASS / capacity NOT QUALIFIED: [evidence]
 ## SCALE-01D4A — Distributed-key workload screening candidate / NOT RUN
 
 [Contract](DISTRIBUTION-SCREEN.md) / [IT](DISTRIBUTION-SCREEN.it.md). Four short RTL RW deferred durable cells at 50k/1M, uniform/Zipf1; deterministic sampler counters, exact independent wave per fixture, streaming SQL checks. External driver only, one release build, no historical gate repetition. `python3 scripts/qualify-scale-01.py --profile distribution-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D4A independently reviewed DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d4a.md). Four cells, eight DBs, 256 exact wave identities, 496280 persisted events. 1M uniform 8476 durable redirects/s at ~252 MiB RSS, three measured cells meet both provisional latency thresholds. No native/crash rerun. D4B next.
