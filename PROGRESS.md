@@ -1,13 +1,14 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-14 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R4B PASS · C2-R1 preflight blocked.
+Updated 2026-12-14 (Europe/Rome) · Branch `feature/lab-restmemory-01` · C2-R1B PASS · C3-R1 prepared, not executed.
 
 ## Current handoff (supersedes historical next steps below)
 
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.
-- C2-R1 archive SHA-256 verified; exit 1 during preflight because the R4A binaries.sha256 path was missing on the workstation. No compilation or runtime result, not a C2 correctness failure. Retry with the four exact binary hashes extracted from the archived R4A manifest, without depending on the extracted directory. Preserve C1; only change expected-result array allocation, then qualify debug/release and compare official/C1/C2 with balanced order.
+- [C2-R1B verified evidence](docs/evidence/2026-12-14-restmemory-upstream-01c-c2-r1b.md): R1 preflight failure preserved; R1B 598/598 native assertions, 22/22 executions, 11 zero-block HeapTrc reports, 171/171 workloads, exit 0. C2 local commit `83dcba688640c8632d0f9fa082faab9ed1ce5f8e`. At 100k C2 vs C1 paired median insert +0.080%, sparse −4.805%, dense −0.004%, idle −9.938%, HWM −1.800%. Evidence independently recomputed.
+- C3-R1 prepared, not executed: clean capture fast path, skip clean Add prefix, 640 planned native assertions and 300 four-way benchmark processes. Preserve reference binaries and exact Labs source. Then full official console suite and extended Labs qualification against official baseline and selected candidate; report limitations, independent A/B/D tests and outstanding lifecycle risks. Update paper after measurement.
 - Forum response in FluxBB BBCode and PDF on author's website are planned, not posted. C2/C3 are experimental optimization attempts; no performance or production claim before evidence. No merge to dev/main; A/B/D independent official regression and extended review remain open.
 
 ---
