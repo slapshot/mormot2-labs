@@ -90,10 +90,12 @@ if [[ "$AUTO_CLIENT" == "1" ]]; then
         exit 1
     }
     REMOTE="$CLIENT_USER@$CLIENT_IP"
+    SSH_CONTROL="/tmp/scale-01-d5e-$UID-$RUN_ID-%C"
+    SSH_OPTS=(-o ControlMaster=auto -o ControlPersist=900 -o ControlPath="$SSH_CONTROL")
     echo "===== REMOTE CLIENT PREFLIGHT ====="
-    ssh "$REMOTE" 'python3 -c "import sys; assert sys.version_info >= (3,11); print(sys.version)"'
+    ssh "${SSH_OPTS[@]}" "$REMOTE" 'python3 -c "import sys; assert sys.version_info >= (3,11); print(sys.version)"'
     ssh "$REMOTE" 'mkdir -p ~/scale-01-d5e'
-    scp "$ROOT/scripts/scale_01_rate.py" "$ROOT/scripts/scale_01_d5e_client.py" "$REMOTE:~/scale-01-d5e/"
+    scp -o ControlMaster=auto -o ControlPersist=900 -o ControlPath="$SSH_CONTROL" "$ROOT/scripts/scale_01_rate.py" "$ROOT/scripts/scale_01_d5e_client.py" "$REMOTE:~/scale-01-d5e/"
     REMOTE_HOME="$(ssh "$REMOTE" 'printf %s "$HOME"')"
     REMOTE_DIR="$REMOTE_HOME/scale-01-d5e"
     ssh "$REMOTE" "python3 -m py_compile '$REMOTE_DIR/scale_01_rate.py' '$REMOTE_DIR/scale_01_d5e_client.py'"
@@ -202,12 +204,13 @@ if [[ "$AUTO_CLIENT" == "1" ]]; then
     CLIENT_RC=$?
     set -e
     echo "REMOTE_CLIENT_EXIT=$CLIENT_RC"
-    if scp "$REMOTE:$REMOTE_OUT.tar.xz" "$REMOTE:$REMOTE_OUT.tar.xz.sha256" "$RUN_DIR/"; then
+    if scp -o ControlMaster=auto -o ControlPersist=900 -o ControlPath="$SSH_CONTROL" "$REMOTE:$REMOTE_OUT.tar.xz" "$REMOTE:$REMOTE_OUT.tar.xz.sha256" "$RUN_DIR/"; then
         CLIENT_ARCHIVE="$RUN_DIR/$(basename "$REMOTE_OUT").tar.xz"
         echo "CLIENT_ARCHIVE=$CLIENT_ARCHIVE"
     else
         echo "WARNING: client archive transfer failed; server evidence will still be preserved"
     fi
+    ssh "${SSH_OPTS[@]}" -O exit "$REMOTE" >/dev/null 2>&1 || true
 else
     echo "Run the D5E client from the second LAN host now."
     echo "Press ENTER here only after the client has finished."
