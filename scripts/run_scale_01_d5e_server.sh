@@ -25,6 +25,15 @@ test "$(git -C "$MORMOT_DIR" rev-parse HEAD)" = "$MORMOT_SHA"
 test -z "$(git -C "$MORMOT_DIR" status --porcelain)"
 test "$(fpc -iV)" = "3.2.5"
 python3 --version
+python3 - <<'PY'
+from pathlib import Path
+for name in ("scale_01_rate.py", "scale_01_d5e_client.py",
+             "scale_01_d5e_monitor.py", "verify_scale_01_d5e.py"):
+    path = Path("scripts") / name
+    compile(path.read_text(), str(path), "exec")
+    print("PYTHON SYNTAX PASS:", path)
+PY
+bash -n "$ROOT/scripts/run_scale_01_d5e_server.sh"
 
 python3 - <<'PY'
 import ctypes
@@ -87,6 +96,7 @@ if [[ "$AUTO_CLIENT" == "1" ]]; then
     scp "$ROOT/scripts/scale_01_rate.py" "$ROOT/scripts/scale_01_d5e_client.py" "$REMOTE:~/scale-01-d5e/"
     REMOTE_HOME="$(ssh "$REMOTE" 'printf %s "$HOME"')"
     REMOTE_DIR="$REMOTE_HOME/scale-01-d5e"
+    ssh "$REMOTE" "python3 -m py_compile '$REMOTE_DIR/scale_01_rate.py' '$REMOTE_DIR/scale_01_d5e_client.py'"
     REMOTE_OUT="$REMOTE_DIR/run-$RUN_ID"
 fi
 printf '%s\n' "$SERVER_IP" > "$RUN_DIR/server-ip.txt"
