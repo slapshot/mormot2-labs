@@ -1,3 +1,19 @@
+# Stato corrente — RESTMEMORY-UPSTREAM-01C
+
+Aggiornato 14 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R4B PASS · preflight C2-R1 bloccato.
+
+## Ripartenza attuale (prevale sulla cronologia sottostante)
+
+- [Nota tecnica v0.1 in inglese, bozza prepubblicazione](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): contratto C1, risultati, confronti, pin e checksum. Evidenze grezze private.
+- Fix A/B/D upstream nel commit `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C separata. C1 port locale `0b6e475c8411e7528cd336cc32c22faa8b68553d`; sorgenti Labs eseguiti `512f0f37d4a5366a96896b997746f9db0e14fe46`. Questo commit documentale non è una nuova esecuzione.
+- R1 bloccato al linking (oggetti statici ignorati da Git); R1B 124 asserzioni, 112 superate e 12 fallimenti attesi, 10 esecuzioni; R3A 270/270, 8 debug; R4A 510/510, 24 esecuzioni; R4B 126/126 workload, 20 coppie misurate per dimensione. Quattro gate completati con exit 0; dettagli e limiti nella nota.
+- C2-R1: checksum archivio verificato, exit 1 in preflight per manifest binaries.sha256 R4A assente sulla workstation. Nessuna compilazione/test C2. Ripetere con i quattro hash estratti dal manifest archiviato, senza dipendere dalla directory precedente. Conservare C1; C2 cambia solo allocazione risultati attesi, poi qualificazione debug/release e benchmark bilanciato Official/C1/C2.
+- Post FluxBB e pubblicazione PDF pianificati, non eseguiti. C2/C3 tentativi sperimentali, nessuna promessa prestazionale o produttiva. Nessun merge dev/main; regressioni ufficiali A/B/D indipendenti e revisione estesa ancora aperte.
+
+---
+
+## Cronologia precedente (12 dicembre, conservata)
+
 # Stato corrente — RESTMEMORY-01G
 
 Aggiornato 12 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-01` · R7E PASS · prossima preparazione delle segnalazioni upstream.
