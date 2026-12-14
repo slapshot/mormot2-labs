@@ -94,11 +94,11 @@ if [[ "$AUTO_CLIENT" == "1" ]]; then
     SSH_OPTS=(-o ControlMaster=auto -o ControlPersist=900 -o ControlPath="$SSH_CONTROL")
     echo "===== REMOTE CLIENT PREFLIGHT ====="
     ssh "${SSH_OPTS[@]}" "$REMOTE" 'python3 -c "import sys; assert sys.version_info >= (3,11); print(sys.version)"'
-    ssh "$REMOTE" 'mkdir -p ~/scale-01-d5e'
+    ssh "${SSH_OPTS[@]}" "$REMOTE" 'mkdir -p ~/scale-01-d5e'
     scp -o ControlMaster=auto -o ControlPersist=900 -o ControlPath="$SSH_CONTROL" "$ROOT/scripts/scale_01_rate.py" "$ROOT/scripts/scale_01_d5e_client.py" "$REMOTE:~/scale-01-d5e/"
-    REMOTE_HOME="$(ssh "$REMOTE" 'printf %s "$HOME"')"
+    REMOTE_HOME="$(ssh "${SSH_OPTS[@]}" "$REMOTE" 'printf %s "$HOME"')"
     REMOTE_DIR="$REMOTE_HOME/scale-01-d5e"
-    ssh "$REMOTE" "python3 -m py_compile '$REMOTE_DIR/scale_01_rate.py' '$REMOTE_DIR/scale_01_d5e_client.py'"
+    ssh "${SSH_OPTS[@]}" "$REMOTE" "python3 -m py_compile '$REMOTE_DIR/scale_01_rate.py' '$REMOTE_DIR/scale_01_d5e_client.py'"
     REMOTE_OUT="$REMOTE_DIR/run-$RUN_ID"
 fi
 printf '%s\n' "$SERVER_IP" > "$RUN_DIR/server-ip.txt"
@@ -200,7 +200,7 @@ fi
 if [[ "$AUTO_CLIENT" == "1" ]]; then
     echo "===== REMOTE D5E FULL CAMPAIGN ====="
     set +e
-    ssh "$REMOTE" "python3 '$REMOTE_DIR/scale_01_d5e_client.py' --host '$SERVER_IP' --port '$PORT' --full --output '$REMOTE_OUT'"
+    ssh "${SSH_OPTS[@]}" "$REMOTE" "python3 '$REMOTE_DIR/scale_01_d5e_client.py' --host '$SERVER_IP' --port '$PORT' --full --output '$REMOTE_OUT'"
     CLIENT_RC=$?
     set -e
     echo "REMOTE_CLIENT_EXIT=$CLIENT_RC"
