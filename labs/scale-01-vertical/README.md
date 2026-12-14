@@ -86,3 +86,6 @@ D4A [verified distributed-key screening](../../docs/evidence/2026-12-14-scale-01
 
 
 D4B/D5 candidate (NOT RUN): [vertical finalist gate](VERTICAL-FINAL.md), `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`. Optional standalone/full D5.
+
+
+[D4B/D5 HOME evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md): D4B complete, D5 capacity NOT QUALIFIED.

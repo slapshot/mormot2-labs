@@ -77,3 +77,6 @@ D4A [screening distribuzioni verificato](../../docs/evidence/2026-12-14-scale-01
 
 
 D4B/D5 candidato (NON ESEGUITO): [gate finalisti verticale](VERTICAL-FINAL.it.md), `python3 scripts/qualify-scale-01.py --profile vertical-final --client-threads 2`. D5 autonomo/completo opzionale.
+
+
+[Evidenze D4B/D5 HOME](../../docs/evidence/2026-12-14-scale-01d4b-d5.it.md): D4B completo, D5 capacità NON QUALIFICATA.

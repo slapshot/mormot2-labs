@@ -100,3 +100,6 @@ D4A independently reviewed DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED
 ## SCALE-01D4B/D5 — Mixed durable and local offered-rate candidate / NOT RUN
 
 [Contract](VERTICAL-FINAL.md) / [IT](VERTICAL-FINAL.it.md). Four mixed D4B cells followed by adaptive local read-only D5, single RTL build and no historical regression reruns. `--profile vertical-final`; optional `--d5-full`; standalone `--profile rate-final --d5-policy <finalist>`. Local short/full duration distinguished from isolation qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D4B independently reviewed SCREEN COMPLETE; D5 NO LOCAL RATE QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md). RW finalist, four mixed cells, D5 first repeat failed SLO/client drops; all 139607 D5 IDs independently reconciled, no acknowledged loss in tested scope. Standalone D5 next, no D4B rerun.
