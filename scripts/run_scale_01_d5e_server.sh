@@ -162,6 +162,7 @@ cleanup() {
         wait "$MONITOR_PID" || true
     fi
     exec 3>&- 2>/dev/null || true
+    rm -f "${FIFO:-}"
     archive_on_exit
 }
 trap cleanup EXIT INT TERM
