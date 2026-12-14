@@ -184,35 +184,48 @@ def main():
         "REMOTE FULL RATE GATE PASS",
         "REMOTE SHORT RATE GATE PASS / FULL DURATION NOT RUN",
     )
+    database_integrity_pass = (
+        database["click_integrity"] == "ok" and
+        database["catalog_integrity"] == "ok" and
+        database["catalog_rows"] == 1_000_000 and
+        database["catalog_invalid_rows"] == 0 and
+        database["click_rows"] == final["click_accepted"] and
+        database["observed_payload_mismatches"] == 0 and
+        database["journal_rows"] == 0
+    )
+    workload_observed = final["click_accepted"] > 0 and database["observed_ids"] > 0
+    persistence_and_accounting_pass = (
+        server_accounting and database_integrity_pass and workload_observed and
+        observed_matches_server
+    )
     final_report = {
         "campaign": "SCALE-01D5E",
         "client_archive": client_archive.name,
         "client_archive_sha256": archive_digest,
         "client_status": client_result.get("status"),
+        "client_failure_stage": client_result.get("failure_stage"),
+        "client_error": client_result.get("error"),
         "client_selected_rate": client_selected,
         "client_phases": client_result.get("phases", []),
         "server_accounting_pass": server_accounting,
+        "workload_observed": workload_observed,
         "observed_matches_server_302": observed_matches_server,
+        "database_integrity_pass": database_integrity_pass,
         "database": database,
         "server_final_metrics": final,
-        "persistence_and_accounting_pass": server_accounting and
-            database["click_integrity"] == "ok" and
-            database["catalog_integrity"] == "ok" and
-            database["click_rows"] == final["click_accepted"] and
-            database["observed_payload_mismatches"] == 0 and
-            database["journal_rows"] == 0,
+        "persistence_and_accounting_pass": persistence_and_accounting_pass,
         "capacity_gate_pass": client_capacity_pass,
         "scope": "separate LAN client/server; includes LAN latency; not isolated disk or WAN qualification",
     }
     final_report["overall_status"] = (
         "REMOTE FULL RATE QUALIFIED"
-        if final_report["persistence_and_accounting_pass"] and observed_matches_server
-        and client_result.get("status") == "REMOTE FULL RATE GATE PASS" else
+        if persistence_and_accounting_pass and client_result.get("status") == "REMOTE FULL RATE GATE PASS" else
         "REMOTE SHORT SCREEN PASS / FULL QUALIFICATION OPEN"
-        if final_report["persistence_and_accounting_pass"] and observed_matches_server
-        and client_result.get("status") == "REMOTE SHORT RATE GATE PASS / FULL DURATION NOT RUN" else
+        if persistence_and_accounting_pass and client_result.get("status") == "REMOTE SHORT RATE GATE PASS / FULL DURATION NOT RUN" else
         "PERSISTENCE VERIFIED / CAPACITY NOT QUALIFIED"
-        if final_report["persistence_and_accounting_pass"] else
+        if persistence_and_accounting_pass else
+        "DATABASE INTEGRITY ONLY / NO WORKLOAD"
+        if database_integrity_pass and not workload_observed else
         "EVIDENCE REVIEW REQUIRED"
     )
     report_path = server_root / "verification.json"

@@ -24,10 +24,15 @@ def require(condition, message):
 def http_get(host, port, path, timeout=3):
     conn = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
-        conn.request("GET", path, headers={"Connection": "close", "Host": f"{host}:{port}"})
-        response = conn.getresponse()
-        body = response.read(65536)
-        return response.status, body
+        try:
+            conn.request("GET", path, headers={"Connection": "close", "Host": f"{host}:{port}"})
+            response = conn.getresponse()
+            body = response.read(65536)
+            return response.status, body
+        except (OSError, http.client.HTTPException) as exc:
+            raise RuntimeError(
+                f"HTTP GET {path} to {host}:{port} failed: {type(exc).__name__}: {exc}"
+            ) from exc
     finally:
         conn.close()
 
@@ -191,8 +196,11 @@ def main():
     phases = report["phases"]
     selected_rate = None
     exit_code = 0
+    current_stage = "remote health preflight"
 
     def phase(name, rate, seconds, seed):
+        nonlocal current_stage
+        current_stage = f"phase {name}: remote metrics and offered-rate workload"
         row = run_phase(args.host, args.port, args.count, rate, seconds, seed,
                         output / name, args.connections)
         row["name"] = name
@@ -201,10 +209,16 @@ def main():
         return row
 
     try:
+        print(f"D5E remote preflight: {args.host}:{args.port}", flush=True)
+        current_stage = "remote health preflight"
         status, body = http_get(args.host, args.port, "/health")
         require(status == 200 and body == b"alive", "Remote health check failed")
+        print("D5E remote preflight: /health PASS", flush=True)
+        current_stage = "remote readiness preflight"
         status, body = http_get(args.host, args.port, "/ready")
         require(status == 200 and body == b"ready", "Remote readiness check failed")
+        print("D5E remote preflight: /ready PASS", flush=True)
+        current_stage = "initial remote metrics"
         report["server_metrics_initial"] = server_metrics(args.host, args.port)
 
         candidate = None
@@ -266,6 +280,8 @@ def main():
             exit_code = 3
     except Exception as exc:
         report["status"] = "HARNESS ERROR"
+        report["failure_stage"] = current_stage
+        report["error_type"] = type(exc).__name__
         report["error"] = repr(exc)
         exit_code = 2
     finally:

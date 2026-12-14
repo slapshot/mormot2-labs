@@ -81,3 +81,17 @@ bash scripts/run_scale_01_d5e_server.sh
 ```
 
 La modalità automatica verifica Python remoto >=3.11, copia i due script client, avvia il server, esegue da remoto la campagna D5E completa, recupera archivio/checksum client, arresta il server in modo graceful e avvia il verificatore indipendente. Registra il codice di uscita client; anche un FAIL di capacità conserva e verifica le evidenze. L'identità SSH proviene da agent/configurazione locale; nessuna chiave o credenziale è conservata nel repository. Se la modalità automatica è assente o zero, il launcher attende il client eseguito manualmente e poi Enter per lo shutdown graceful.
+
+
+## Primo tentativo remoto del 2026-12-14 — preflight di connettività fallito
+
+La prima esecuzione D5E completa ha compilato e avviato correttamente il server su `192.168.99.180:18080`; i controlli locali health/readiness sono passati. Il client Debian `192.168.99.103` è poi andato in timeout prima di qualsiasi fase di carico. I contatori server sono rimasti a zero richieste, zero click accettati e zero righe journal. Entrambi i controlli SQLite di integrità sono passati e il catalogo da un milione di righe è canonico. Questo **non è un risultato di capacità** e non qualifica la persistenza DURABLE sotto carico. Le evidenze indicano il percorso TCP/HTTP client-server (firewall host, ACL di rete o route), ma non identificano quale controllo abbia bloccato la connessione.
+
+Prima di ripetere la campagna completa, verificare che TCP `18080` da `192.168.99.103` a `192.168.99.180` sia consentito sulla LAN privata di laboratorio. Se UFW è attivo sul server, aggiungere soltanto questa regola limitata all'IP sorgente:
+
+```bash
+sudo ufw allow from 192.168.99.103 to any port 18080 proto tcp
+sudo ufw status verbose
+```
+
+Il client ora registra la fase esatta del preflight e l'endpoint HTTP in caso di errore. Il verificatore distingue l'integrità strutturale del database dalla persistenza sotto carico: un database vuoto con zero eventi accettati non viene più dichiarato PASS di persistenza.

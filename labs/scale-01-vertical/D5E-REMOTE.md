@@ -81,3 +81,17 @@ bash scripts/run_scale_01_d5e_server.sh
 ```
 
 Automatic mode checks remote Python >=3.11, copies the two client scripts, starts the server, runs the full D5E campaign remotely, retrieves the client archive/checksum, gracefully stops the server, and invokes the independent verifier. The client exit code is recorded; a capacity FAIL still preserves and verifies evidence. The SSH identity is taken from the local SSH agent/configuration; no key or credential is stored in the repository. If automatic mode is unset or zero, the launcher waits for a manually run client and Enter for graceful shutdown.
+
+
+## 2026-12-14 first remote attempt — connectivity preflight failure
+
+The first full D5E invocation built and started the server successfully on `192.168.99.180:18080`; its local health/readiness checks passed. The Debian client `192.168.99.103` then timed out before any workload phase. Server counters remained at zero requests, zero accepted clicks, and zero journal rows. Both SQLite integrity checks passed and the one-million-row catalog was canonical. This is **not a capacity result** and does not qualify durable persistence under load. The evidence points to the client-to-server TCP/HTTP path (host firewall, network ACL, or route); it does not identify which control blocked the connection.
+
+Before repeating the full campaign, verify that TCP `18080` from `192.168.99.103` to `192.168.99.180` is allowed on the private lab network. If UFW is active on the server, add only this source-scoped rule:
+
+```bash
+sudo ufw allow from 192.168.99.103 to any port 18080 proto tcp
+sudo ufw status verbose
+```
+
+The client now records the exact preflight stage and HTTP endpoint on failure. The verifier distinguishes database structural integrity from persistence-under-workload: an empty database with zero accepted events is no longer reported as a persistence PASS.
