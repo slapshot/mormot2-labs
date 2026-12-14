@@ -18,3 +18,6 @@ Default HOME short duration: 5s warmup +20s measured x3, then 5s warmup +60s soa
 
 
 Executed HOME: [verified evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md). D4B complete, RW selected. D5 no local rate qualified; repeats/soak incomplete. Do not rerun D4B for D5 follow-up.
+
+
+Executed standalone on Omarchy shop: [D5 evidence](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.md). 2k ramp PASS, repeated 2k FAIL on 64 client pre-send expiries; half-rate 1k fallback FAIL on latency and client drops. No soak; no local sustainable rate qualified. All 149347 observed IDs independently reconciled; both DBs integrity OK. D4B not repeated.

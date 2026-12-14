@@ -12,3 +12,6 @@ HOME breve: 5s+20s x3, 5s+60s soak, massimo 260s nominali complessivi di carico 
 
 
 Eseguito HOME: [evidenza verificata](../../docs/evidence/2026-12-14-scale-01d4b-d5.it.md). D4B completo, RW finalista, D5 capacità non qualificata. Prossimo D5 autonomo.
+
+
+Eseguito standalone su Omarchy negozio: [evidenze D5](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.it.md). Rampa 2k PASS, ripetizione 2k FAIL per 64 scadenze pre-invio client; fallback 1k FAIL per latenza e drop client. Nessun soak e nessun rate sostenibile qualificato. 149347 ID riconciliati indipendentemente; entrambi i DB integri. D4B non ripetuto.

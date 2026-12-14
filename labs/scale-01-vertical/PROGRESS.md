@@ -105,3 +105,8 @@ D4A independently reviewed DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED
 D4B independently reviewed SCREEN COMPLETE; D5 NO LOCAL RATE QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md). RW finalist, four mixed cells, D5 first repeat failed SLO/client drops; all 139607 D5 IDs independently reconciled, no acknowledged loss in tested scope. Standalone D5 next, no D4B rerun.
 
 D5 standalone runner now retries one half-rate candidate after repeat/soak failure; no D4B rerun.
+
+
+## SCALE-01D5 standalone — Omarchy shop / NOT QUALIFIED
+
+[Independent evidence](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.md) / [IT](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.it.md). 2k ramp passed, first 2k repeat failed on 64/40k bounded-client pre-send expiries; one half-rate 1k fallback also failed latency/drop gate. No further repeats/soak. Archive SHA256 independently verified. Both DBs integrity OK; 149347 unique observed IDs exactly reconciled, contiguous persisted sequences, zero acknowledged loss/503/uncertain waits. No sustainable rate qualified; D4B not repeated.

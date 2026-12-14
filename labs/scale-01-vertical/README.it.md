@@ -80,3 +80,6 @@ D4B/D5 candidato (NON ESEGUITO): [gate finalisti verticale](VERTICAL-FINAL.it.md
 
 
 [Evidenze D4B/D5 HOME](../../docs/evidence/2026-12-14-scale-01d4b-d5.it.md): D4B completo, D5 capacità NON QUALIFICATA.
+
+
+[D5 standalone negozio](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.it.md): persistenza verificata, capacità locale NON QUALIFICATA; nessun soak.
