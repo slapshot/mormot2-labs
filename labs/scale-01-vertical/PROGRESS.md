@@ -87,3 +87,8 @@ D3C independently reviewed MIXED LOCK SCREEN COMPLETE / capacity NOT QUALIFIED: 
 
 
 D3D independently reviewed LOCAL SPIKE PASS / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3d.md). 746/746, native/live HeapTrc zero, two RTL crash windows, exact wave and bounded probe, ten DBs checked. 6599 vs 425 durable redirects/s in one matched pair; deferred finalist D4, blocking default retained. Lifecycle and D5 gates remain open.
+
+
+## SCALE-01D4A — Distributed-key workload screening candidate / NOT RUN
+
+[Contract](DISTRIBUTION-SCREEN.md) / [IT](DISTRIBUTION-SCREEN.it.md). Four short RTL RW deferred durable cells at 50k/1M, uniform/Zipf1; deterministic sampler counters, exact independent wave per fixture, streaming SQL checks. External driver only, one release build, no historical gate repetition. `python3 scripts/qualify-scale-01.py --profile distribution-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.

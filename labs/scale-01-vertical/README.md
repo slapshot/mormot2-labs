@@ -77,3 +77,6 @@ D3D candidate (NOT RUN): [deferred HTTP response](DEFERRED-SCREEN.md), `python3 
 
 
 D3D [verified deferred response spike](../../docs/evidence/2026-12-14-scale-01d3d.md); local functional PASS, deferred finalist, blocking default, capacity not qualified.
+
+
+D4A candidate (NOT RUN): [distributed-key screen](DISTRIBUTION-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile distribution-screen --client-threads 2`.

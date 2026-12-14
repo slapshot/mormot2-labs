@@ -68,3 +68,6 @@ D3D candidato (NON ESEGUITO): [risposta HTTP differita](DEFERRED-SCREEN.it.md), 
 
 
 D3D [spike risposta differita verificato](../../docs/evidence/2026-12-14-scale-01d3d.it.md); PASS locale, deferred finalista, blocking default, capacità non qualificata.
+
+
+D4A candidato (NON ESEGUITO): [screening distribuzioni](DISTRIBUTION-SCREEN.it.md), `python3 scripts/qualify-scale-01.py --profile distribution-screen --client-threads 2`.

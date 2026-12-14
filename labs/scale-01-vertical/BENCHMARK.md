@@ -26,3 +26,6 @@ D3C candidate: [mixed catalog lock screen](MIXED-LOCK-SCREEN.md). Short paired s
 
 
 D3D candidate: [deferred response spike](DEFERRED-SCREEN.md), two 5s/10s matched cells, targeted functional gates before screening.
+
+
+D4A candidate: [distributed-key screen](DISTRIBUTION-SCREEN.md). Four 5s/10s cells at 50k/1M; domain oracle during load, exact separate waves.

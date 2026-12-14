@@ -1035,13 +1035,18 @@ def capacity_parser_selftest():
         raise RuntimeError("D2 parser accepted invalid fixture")
 
 
-def capacity_trial(server, wrk, directory, seconds, connections, threads):
+def capacity_trial(server, wrk, directory, seconds, connections, threads,
+                   distribution=None, seed=1701):
     directory.mkdir()
     mode = server.analytics_mode
     args = [wrk, "-t", str(threads), "-c", str(connections), "-d", f"{seconds}s",
             "--latency", "--timeout", "6s", "-s",
             str(ROOT / "labs" / LAB / "validate-capacity.lua"),
             f"http://127.0.0.1:{server.port}/r/l1", "--", mode, fixture_target(1)]
+    if distribution is not None:
+        require(distribution in ("uniform", "zipf"), "Unknown distribution")
+        args[args.index("-s") + 1] = str(ROOT / "labs" / LAB / "validate-distribution.lua")
+        args[-1:] = [distribution, str(server.count), str(seed)]
     (directory / "command.json").write_text(json.dumps(args) + "\n")
     before = capacity_metrics(server)
     (directory / "before.json").write_text(json.dumps(before, indent=2) + "\n")
@@ -1070,7 +1075,30 @@ def capacity_trial(server, wrk, directory, seconds, connections, threads):
             proc.wait(timeout=10)
             (directory / "samples.json").write_text(json.dumps(samples) + "\n")
     cpu_after = os.times()
-    row = parse_capacity((directory / "wrk.log").read_text(errors="replace"))
+    raw_log = (directory / "wrk.log").read_text(errors="replace")
+    row = parse_capacity(raw_log)
+    if distribution is not None:
+        match = re.findall(r"^SCALE_D4 (\d+) (\d+) (\d+) (\d+)$", raw_log, re.MULTILINE)
+        require(len(match) == 1, "Missing distribution accounting")
+        issued, rank1, top100, top1000 = map(int, match[0])
+        require(issued >= row["responses"] > 0 and 0 <= rank1 <= top100 <= top1000 <= issued,
+                "Invalid distribution accounting")
+        # Broad sampler sanity bounds, not a statistical qualification.
+        # Count generated requests (including any not completed by driver exit).
+        if distribution == "uniform":
+            probabilities = [min(k, server.count) / server.count for k in (1, 100, 1000)]
+        else:
+            harmonic = sum(1 / k for k in range(1, server.count + 1))
+            probabilities = [sum(1 / i for i in range(1, min(k, server.count) + 1)) /
+                             harmonic for k in (1, 100, 1000)]
+        for actual, p in zip((rank1, top100, top1000), probabilities):
+            tolerance = 8 * (p * (1 - p) / issued) ** 0.5 + 0.002
+            require(abs(actual / issued - p) <= tolerance,
+                    "Distribution generator outside broad sanity envelope")
+        row.update(distribution=distribution, seed=seed, issued=issued,
+                   rank1=rank1, top100=top100, top1000=top1000,
+                   expected_rank_fractions=dict(zip(("rank1", "top100", "top1000"),
+                                                   probabilities)))
     end, drain = capacity_drain(server)
     (directory / "drained.json").write_text(json.dumps(end, indent=2) + "\n")
     row["drain_to_stable_seconds"] = drain
@@ -1477,6 +1505,129 @@ def deferred_screen(binaries, report, args, result):
     result["V4_capacity"] = "DEFERRED SCREEN EXECUTED / not qualified"
 
 
+def distribution_wave(server, seed):
+    """Exact per-request oracle, separate from wrk's concurrent domain check."""
+    keys = [1, server.count] + random.Random(seed).sample(range(2, server.count), 62)
+    accepted = {}
+    def worker(part):
+        rows = {}
+        with contextlib.closing(http.client.HTTPConnection(
+                "127.0.0.1", server.port, timeout=5)) as conn:
+            for k in part:
+                conn.request("GET", f"/r/l{k}")
+                response = conn.getresponse()
+                target = response.getheader("Location")
+                event_id = response.getheader("X-Scale-Click-Id")
+                response.read()
+                require(response.status == 302 and target == fixture_target(k) and
+                        event_id is not None and re.fullmatch(r"1:[1-9]\d*", event_id),
+                        "Exact distributed read oracle failed")
+                require(event_id not in rows, "Duplicate event identity")
+                rows[event_id] = f"l{k}"
+        return rows
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        for rows in pool.map(worker, [keys[i::4] for i in range(4)]):
+            require(not (accepted.keys() & rows.keys()), "Duplicate wave identity")
+            accepted.update(rows)
+    require(len(accepted) == 64, "Incomplete exact wave")
+    return accepted
+
+
+def distributed_sql(click_db, catalog_db, count, accepted):
+    with contextlib.closing(sqlite3.connect(click_db.as_uri() + "?mode=ro", uri=True)) as conn:
+        require(conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
+                "Distributed click DB integrity")
+        require(conn.execute("SELECT run_id FROM runs").fetchall() == [(1,)],
+                "Distributed run namespace")
+        n, low, high, wrong = conn.execute(
+            "SELECT count(*),coalesce(min(seq),0),coalesce(max(seq),0),"
+            "coalesce(sum(CASE WHEN run_id<>1 OR occurred<=0 OR "
+            "code<>'l'||CAST(substr(code,2) AS INTEGER) OR "
+            "CAST(substr(code,2) AS INTEGER) NOT BETWEEN 1 AND ? "
+            "THEN 1 ELSE 0 END),0) FROM clicks", (count,)).fetchone()
+        require(wrong == 0 and low == 1 and high == n, "Distributed click range")
+        for identity, code in accepted.items():
+            seq = int(identity.split(":")[1])
+            require(conn.execute("SELECT code FROM clicks WHERE run_id=1 AND seq=?",
+                                 (seq,)).fetchone() == (code,), "Exact wave SQL mismatch")
+        require(conn.execute("SELECT count(*) FROM click_journal").fetchone() == (0,),
+                "Distributed journal not drained")
+    with contextlib.closing(sqlite3.connect(catalog_db.as_uri() + "?mode=ro", uri=True)) as conn:
+        require(conn.execute("PRAGMA integrity_check").fetchall() == [("ok",)],
+                "Distributed catalog integrity")
+        rows, wrong = conn.execute(
+            "SELECT count(*),coalesce(sum(CASE WHEN code<>'l'||CAST(substr(code,2) AS INTEGER) "
+            "OR CAST(substr(code,2) AS INTEGER) NOT BETWEEN 1 AND ? "
+            "OR target<>'https://example.invalid/v1/'||substr(code,2) "
+            "OR expires<>0 OR active<>1 THEN 1 ELSE 0 END),0) FROM links", (count,)).fetchone()
+        require(rows == count and wrong == 0, "Distributed catalog state mismatch")
+    return {"rows": n, "max_seq": high, "catalog_rows": rows,
+            "click_db_bytes": click_db.stat().st_size,
+            "catalog_db_bytes": catalog_db.stat().st_size, "exact_wave_ids": len(accepted)}
+
+
+def distribution_screen(binary, report, args, result):
+    wrk = shutil.which("wrk")
+    require(wrk is not None, "BLOCKED: wrk not installed")
+    capacity_parser_selftest()
+    result["wrk_version"] = subprocess.run([wrk, "--version"], text=True,
+                                            stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT).stdout.strip()
+    result["distribution_protocol"] = {"allocator": "rtl", "analytics": "durable",
+        "response_policy": "deferred", "wait_policy": "poll", "policy": "rw",
+        "pool": 4, "connections": 64, "click_capacity": 4096,
+        "warmup_seconds": 5, "measure_seconds": 10, "client_threads": args.client_threads,
+        "catalog_sizes": [50000, 1000000], "zipf_exponent": 1,
+        "warmup_seed": 1701, "measured_seed": 2701, "wave_seed": 3701,
+        "generator": "loopback closed-loop"}
+    rows = result["distribution_screen"] = []
+    for count, distributions in ((50000, ("uniform", "zipf")),
+                                 (1000000, ("zipf", "uniform"))):
+        for distribution in distributions:
+            require(shutil.disk_usage(report).free >= 2 * 1024**3, "Less than 2 GiB free")
+            directory = report / f"d4a-{count}-{distribution}"
+            directory.mkdir()
+            click_db, catalog_db = directory / "clicks.db", directory / "links.db"
+            started = time.monotonic()
+            with Server(binary, directory / "server", profile="rtl", mode="resident",
+                        count=count, db=catalog_db, workers=4, policy="rw",
+                        click_db=click_db, click_capacity=4096, click_mode="durable",
+                        response_policy="deferred") as server:
+                startup = time.monotonic() - started
+                accepted = distribution_wave(server, 3701)
+                (directory / "exact-wave.json").write_text(json.dumps(accepted, indent=2) + "\n")
+                capacity_drain(server)
+                warm = capacity_trial(server, wrk, directory / "warmup", 5, 64,
+                                      args.client_threads, distribution, 1701)
+                measured = capacity_trial(server, wrk, directory / "measured", 10, 64,
+                                          args.client_threads, distribution, 2701)
+            stats = deferred_final(server)
+            sql = distributed_sql(click_db, catalog_db, count, accepted)
+            require(stats["click_committed"] == sql["rows"] and
+                    stats["click_durable_seq"] == sql["max_seq"] and
+                    0 <= stats["click_peak"] <= 4096 and
+                    0 <= stats["deferred_peak"] <= 4096 and
+                    0 <= stats["click_batch_max"] <= 128, "D4A final accounting/bounds")
+            observed = len(accepted) + warm["http_302"] + measured["http_302"]
+            refused = warm["http_503"] + measured["http_503"]
+            confirmed = stats["deferred_attempt_302"]
+            uncertain = stats["deferred_attempt_503"]
+            require(max(warm["max_observed_seq"], measured["max_observed_seq"]) <= sql["max_seq"]
+                    and observed <= confirmed and
+                    refused <= stats["click_rejected"] + stats["deferred_rejected"] + uncertain,
+                    "D4A observed responses outside durable accounting")
+            row = dict(measured, catalog_count=count, startup_seconds=startup, warmup=warm,
+                       final_metrics=stats, sql=sql, confirmed_not_observed_302=confirmed-observed,
+                       server_uncertain_waits=uncertain)
+            rows.append(row)
+            (report / "distribution-screen.json").write_text(json.dumps(rows, indent=2) + "\n")
+            print(f"D4A {count} {distribution}: {row['correct_rps']:.1f} correct/s, "
+                  f"p99(all)={row['p99_ms']:.3f} ms, 503={row['http_503']}, "
+                  f"top100={row['top100']/row['issued']:.4f}", flush=True)
+    require(len(rows) == 4, "Incomplete D4A matrix")
+    result["V4_capacity"] = "DISTRIBUTION SCREEN EXECUTED / not qualified"
+
+
 def archive(report):
     """Stage in the same directory, validate, publish without clobbering."""
     target = report.parent / (report.name + ".tar.xz")
@@ -1508,7 +1659,7 @@ def archive(report):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen", "deferred-screen"), default="smoke")
+    parser.add_argument("--profile", choices=("smoke", "screen", "compare", "concurrency", "lock-screen", "analytics", "durable", "observability", "capacity-screen", "pool-screen", "wait-screen", "mixed-lock-screen", "deferred-screen", "distribution-screen"), default="smoke")
     parser.add_argument("--connections", type=int, default=64)
     parser.add_argument("--client-threads", type=int, default=2)
     args = parser.parse_args()
@@ -1518,7 +1669,8 @@ def main():
             "D2 client threads exceed minimum connections")
     EVIDENCE.mkdir(parents=True, exist_ok=True)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    campaign = ("SCALE-01D3D" if args.profile == "deferred-screen" else
+    campaign = ("SCALE-01D4A" if args.profile == "distribution-screen" else
+                "SCALE-01D3D" if args.profile == "deferred-screen" else
                 "SCALE-01D3C" if args.profile == "mixed-lock-screen" else
                 "SCALE-01D3B" if args.profile == "wait-screen" else
                 "SCALE-01D3A" if args.profile == "pool-screen" else
@@ -1556,19 +1708,24 @@ def main():
             require(result["fpc"] == "3.2.5", "Expected FPC 3.2.5")
             binaries = {}
             # D3C changes only the external driver; D3B already qualified Pascal.
-            build_profiles = (("rtl",) if campaign == "SCALE-01D3C" else
+            build_profiles = (("rtl",) if campaign in ("SCALE-01D3C", "SCALE-01D4A") else
                               ("debug", "rtl") if campaign == "SCALE-01D3D" else
                               ("debug", "rtl", "server"))
             for profile in build_profiles:
                 binary = build(report, profile, env)
                 binaries[profile] = binary
                 result["binaries"][profile] = digest(binary)
-                result["native"][profile] = native_suite(binary, report, profile, env)
+                if campaign != "SCALE-01D4A":
+                    result["native"][profile] = native_suite(binary, report, profile, env)
+                else:
+                    result["native"][profile] = "NOT RERUN: unchanged Pascal; D3D historical gate"
             # Same release binaries are used for independent wire and screening.
             if campaign == "SCALE-01D3C":
                 result["wire"]["rtl"] = [persistent_wire(binaries["rtl"], report / f"wire-{policy}",
                                                          "rtl", "resident", 10000, policy)
                                          for policy in ("critical", "rw")]
+            elif campaign == "SCALE-01D4A":
+                result["wire"]["rtl"] = "Targeted exact distribution waves in screening cells"
             elif campaign == "SCALE-01D3D":
                 result["wire"]["debug_deferred"] = deferred_wave(binaries["debug"], report / "deferred-wave")
             else:
@@ -1596,6 +1753,9 @@ def main():
                 rc = 3
             if args.profile == "lock-screen" and not lock_screen(binaries, report, args, result):
                 rc = 3
+            if campaign == "SCALE-01D4A":
+                distribution_screen(binaries["rtl"], report, args, result)
+                result["status"] = "DISTRIBUTION SCREEN COMPLETE / capacity NOT QUALIFIED"
             if campaign == "SCALE-01D3D":
                 result["deferred_crash_windows"] = []
                 for phase in (1, 2):
