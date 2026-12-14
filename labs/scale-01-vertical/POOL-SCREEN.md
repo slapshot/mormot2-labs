@@ -15,3 +15,6 @@ Reuse D2 parser, Lua oracle, procfs/backlog sampling, phase deltas, stable drain
 If batch/throughput rises with pool count, the hypothesis gains support; if flat, investigate upstream callback execution, storage and queueing. Larger pool may increase latency/CPU/RSS or expose storage saturation; do not select a production default by peak RPS alone. D3B native notification alternative and D3C lock comparison remain separate; D3D deferred-response architecture only after source review and demonstrated need. D4 workload, D5 isolated sustainable capacity pending.
 
 Evidence: build/evidence/SCALE-01D3A-pool-screen-*.tar.xz and SHA256. No product or upstream changes.
+
+
+Executed: [verified evidence](../../docs/evidence/2026-12-14-scale-01d3a.md). Screening complete, capacity not qualified.

@@ -60,3 +60,6 @@ D2 independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](.
 ## SCALE-01D3A — HTTP pool engineering candidate / NOT RUN
 
 [Protocol](POOL-SCREEN.md) / [IT](POOL-SCREEN.it.md). Eight matched DURABLE RTL cells, pool 4/8/16/32 at 64/256 connections, D2 oracle reused. CLI guard extended only for single-listener async DURABLE; waiter unchanged. `python3 scripts/qualify-scale-01.py --profile pool-screen --client-threads 2`. No capacity qualification. KB and manuscript evidence follow-up pending execution.
+
+
+D3A independently reviewed SCREEN COMPLETE / capacity NOT QUALIFIED: [evidence](../../docs/evidence/2026-12-14-scale-01d3a.md). Eight cells, 624/624, HeapTrc zero, eight DBs checked, 4511 durable 302/s best observed. Batch maxima match expected slots. D3B next, no SLO/capacity claim.

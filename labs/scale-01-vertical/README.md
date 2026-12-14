@@ -56,3 +56,6 @@ D2 [verified screening results](../../docs/evidence/2026-12-14-scale-01d2.md); n
 
 
 D3A candidate (NOT RUN): [HTTP pool screening](POOL-SCREEN.md), `python3 scripts/qualify-scale-01.py --profile pool-screen --client-threads 2`.
+
+
+D3A [verified pool screening](../../docs/evidence/2026-12-14-scale-01d3a.md); not capacity qualification.
