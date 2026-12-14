@@ -83,3 +83,6 @@ D4B/D5 candidato (NON ESEGUITO): [gate finalisti verticale](VERTICAL-FINAL.it.md
 
 
 [D5 standalone negozio](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.it.md): persistenza verificata, capacità locale NON QUALIFICATA; nessun soak.
+
+
+D5E candidato (NON ESEGUITO): [generatore LAN separato](D5E-REMOTE.it.md), telemetria processo/storage server, driver asyncio remoto e verificatore SQLite offline. Launcher sul server con SQLite qualificata, client su seconda macchina Linux LAN privata. `--full` esegue 3x60s e soak 600s.

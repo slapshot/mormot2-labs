@@ -32,3 +32,6 @@ D4A candidate: [distributed-key screen](DISTRIBUTION-SCREEN.md). Four 5s/10s cel
 
 
 D4B/D5 candidate: [mixed workload and local offered-rate gate](VERTICAL-FINAL.md). Default short HOME profile, optional original full-duration protocol for D5; isolated host and broader semantics remain distinct.
+
+
+D5E separate-generator gate: [remote client and server-side I/O telemetry](D5E-REMOTE.md). One qualified SQLite server host, one separate private-LAN client, intended-start accounting and offline SQL ID reconciliation. Short screen by default; `--full` for 3x60s + 600s soak. This does not claim isolated disk fsync or WAN capacity.

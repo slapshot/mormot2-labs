@@ -13,3 +13,8 @@ V4: execute benchmark matrix (BENCHMARK.md); compare options, report capacity wi
 
 ## Deliverables
 main.pas and focused Pascal units, shared core in labs/support as justified, registered native suite, independent wire oracle, reproducible benchmark runner; bilingual README/index, progress, source audit and evidence. If a VM is unavailable, local runs are useful but label them local; actual 4-vCPU VM results remain pending.
+
+
+## V5 candidate — D5E separate LAN generator
+
+The next capacity gate runs the unchanged synthetic server on the already-qualified SQLite 3.54.1 alt1 host and moves only the asyncio offered-rate generator to a second private-LAN Linux host. Explicit single-interface bind is an optional final CLI argument; default remains loopback. Restrict firewall ingress to the one client. No TLS/auth means never expose beyond the isolated lab LAN. Remote end-to-end latency includes LAN. See [D5E contract](D5E-REMOTE.md) / [IT](D5E-REMOTE.it.md).

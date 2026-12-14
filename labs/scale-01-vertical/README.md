@@ -89,3 +89,6 @@ D4B/D5 candidate (NOT RUN): [vertical finalist gate](VERTICAL-FINAL.md), `python
 
 
 [D4B/D5 HOME evidence](../../docs/evidence/2026-12-14-scale-01d4b-d5.md): D4B complete, D5 capacity NOT QUALIFIED.
+
+
+D5E candidate (NOT RUN): [separate LAN generator](D5E-REMOTE.md), server-side process/storage telemetry, remote asyncio offered-rate driver and offline exact SQLite verifier. Run server launcher on the qualified SQLite host, then client script on a second private-LAN Linux host. `--full` runs 3x60s plus 600s soak.

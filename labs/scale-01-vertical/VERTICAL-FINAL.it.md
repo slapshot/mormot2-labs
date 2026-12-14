@@ -15,3 +15,8 @@ Eseguito HOME: [evidenza verificata](../../docs/evidence/2026-12-14-scale-01d4b-
 
 
 Eseguito standalone su Omarchy negozio: [evidenze D5](../../docs/evidence/2026-12-14-scale-01d5-rate-final-shop.it.md). Rampa 2k PASS, ripetizione 2k FAIL per 64 scadenze pre-invio client; fallback 1k FAIL per latenza e drop client. Nessun soak e nessun rate sostenibile qualificato. 149347 ID riconciliati indipendentemente; entrambi i DB integri. D4B non ripetuto.
+
+
+## SCALE-01D5E — generatore LAN separato
+
+Il D5 locale non ha qualificato la capacità: il generatore sullo stesso host ha avuto drop nella coda client bounded. D5E sposta soltanto il generatore su un secondo host LAN privata e conserva la baseline server SQLite qualificata. [Contratto D5E](D5E-REMOTE.it.md). Non ancora eseguito; nessuna capacità dichiarata.
