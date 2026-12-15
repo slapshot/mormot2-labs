@@ -1,5 +1,10 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 15 dicembre — Protocollo di profilazione C4-04A progettato
+
+- Nuovo branch isolato dal tag Labs qualificato f4ed4ffc; entrambi i tag verificati. [Protocollo](docs/evidence/2026-12-15-restmemory-c4-04a-plan.it.md). Ispezione del sorgente: scansione posizionale, cancellazione con compattazione, helper pubblici di tracking senza lock diretto, StorageLock(false) esclusivo.
+- Prossimo gate A0: replay summarizer corretto sui 450 log originali immutabili; poi A1/A2 progettazione/qualificazione sonde. Nessuna strumentazione implementata o eseguita; nessuna modifica algoritmica o merge.
+
 ## 15 dicembre — campagna unica C4-03 eseguita; PASS con correzione del report RSS
 
 - [Risultati aggregati qualificati](docs/evidence/2026-12-15-restmemory-c4-03-unified-results.it.md): archivio RESTMEMORY-C4-03-UNIFIED-20261215-195133-BwSnflK3.tar.xz, SHA-256 495204e58d6386b018e945ba73067345791c1bf5940ee9157cffc526d6f5f2e7, exit 0.
