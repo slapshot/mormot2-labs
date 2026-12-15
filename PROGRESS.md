@@ -1,6 +1,6 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B planned.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B candidate ready, NOT RUN.
 
 ## 15 December — C4-01A verified PASS
 
@@ -27,7 +27,7 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
-- **C4-01A PASS:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01a.md) · [runner](scripts/qualify-restmemory-c4-01a.sh). Freeze C3/C4. **Next gate C4-01B (planned):** recover C3-R1 archive and original edge probe, paired lifecycle/reentrancy and dirty-position tests, available official regressions. Lock/write-cost instrumentation separate from release. No C4-02 until C4-01 qualified.
+- **C4-01B ready, NOT RUN:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md) · [runner](scripts/qualify-restmemory-c4-01b.sh). Historical probe preserved, 107 new assertions per profile/variant. Historical static dependency pins recovered. C4-01A remains PASS; run local preflight and C3/C4 native comparison. Official regressions and remaining lifecycle review open; no C4-02 before qualification.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.
