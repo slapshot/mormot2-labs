@@ -2161,6 +2161,7 @@ begin
      ((ParamStr(1) = 'flush-bench') or (ParamStr(1) = 'flush-diagnose') or
       (ParamStr(1) = 'flush-observe')) and
      TryStrToInt(ParamStr(2), BenchRows) and
+     (BenchOrder >= 0) and (BenchOrder <= 5) and
      ((BenchRows=1000) or (BenchRows=10000) or (BenchRows=100000)) then
   begin
     try
