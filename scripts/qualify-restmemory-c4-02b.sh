@@ -356,6 +356,14 @@ metrics = (
     'sparse_tail_us', 'idle100_us', 'peak_rss_kib'
 )
 data = {}
+position_orders = (
+    'single-first,single-middle,single-last',
+    'single-first,single-last,single-middle',
+    'single-middle,single-first,single-last',
+    'single-middle,single-last,single-first',
+    'single-last,single-first,single-middle',
+    'single-last,single-middle,single-first',
+)
 
 with (root / 'samples.tsv').open('w', newline='') as f:
     writer = csv.writer(f, delimiter='\t', lineterminator='\n')
@@ -373,6 +381,7 @@ with (root / 'samples.tsv').open('w', newline='') as f:
                 peak = int(h[0])
                 assert rows == pn == n and sparse == n // 100
                 assert int(order) == expected_order
+                assert positions == position_orders[expected_order]
                 expected_sparse = 'head-tail' if expected_order % 2 == 0 else 'tail-head'
                 assert sparse_order == expected_sparse
                 values = [insert, sparse_head, dense, first, middle, last, sparse_tail, idle, peak]
