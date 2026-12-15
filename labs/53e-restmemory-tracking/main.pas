@@ -1950,6 +1950,7 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     FirstDirtyUs,MiddleDirtyUs,LastDirtyUs,SparseTailUs: Int64;
     PositionTimes: array[0..2] of Int64;
     ExpectedAmount,V: RawUtf8;
+    SparseOrder: string;
   procedure VerifyRows(const AmountExpr: RawUtf8);
   var Actual: Int64; Predicate: RawUtf8;
   begin
@@ -2136,11 +2137,13 @@ begin
     WriteLn('FLUSH_POSITION_BENCH rows=',N,' first_dirty_us=',FirstDirtyUs,
       ' middle_dirty_us=',MiddleDirtyUs,' last_dirty_us=',LastDirtyUs,
       ' sparse_tail_us=',SparseTailUs);
+    if (PositionOrder mod 2)=0 then SparseOrder := 'head-tail'
+    else SparseOrder := 'tail-head';
     WriteLn('FLUSH_ORDER order=',PositionOrder,' positions=',
       PositionNames[PositionOrders[PositionOrder,0]],',',
       PositionNames[PositionOrders[PositionOrder,1]],',',
       PositionNames[PositionOrders[PositionOrder,2]],
-      ' sparse=',IfThen((PositionOrder mod 2)=0,'head-tail','tail-head'));
+      ' sparse=',SparseOrder);
     Flush(Output);
   finally
     R.Free;
