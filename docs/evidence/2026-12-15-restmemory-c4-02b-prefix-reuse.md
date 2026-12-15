@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-02B — Reuse the clean prefix during capture
 
-**Status: implemented, NOT QUALIFIED.** Framework candidate commit: `4057ba7ec219c60e0e183d0115647e35c4698cb1` on `research/restmemory-c4-02b`.
+**Status: native and paired performance qualification PASS; candidate remains isolated, not merged.** Framework candidate commit: `4057ba7ec219c60e0e183d0115647e35c4698cb1` on `research/restmemory-c4-02b`.
 
 ## Hypothesis
 
@@ -34,6 +34,12 @@ The existing Lab 53E native probes cover first/middle/last dirty records, consec
 - Performance gate: 1k/10k/100k rows, one warmup and 24 matched pairs per size. Six permutations balance first/middle/last order; sparse head/tail order alternates. Same FPC, SQLite, allocator and static dependencies.
 - Report absolute medians, paired candidate/baseline percentage changes, inclusive IQR, direction counts and VmHWM. A sparse-tail gain is not sufficient by itself: first-dirty and dense workloads must not regress materially.
 
-## Decision rule
+## Qualification result
 
-Accept only if all native probes and HeapTrc pass, all SQL payload oracles pass, and the paired results show a repeatable gain in sparse workloads without material regressions in first-dirty, dense, deletion, or memory behavior. Otherwise revise or discard the candidate. No merge, upstream push, or product integration is authorized by this gate.
+The gate completed with exit 0: 1,708/1,708 native assertions passed across 52 probe executions; all 26 debug HeapTrc reports showed zero unfreed blocks. The 150 benchmark processes produced 24 matched pairs per size (1k/10k/100k), six balanced first/middle/last orders and alternating sparse head/tail order. No sample was missing or malformed.
+
+At 100k rows, middle improved by 38.571%, last by 53.392%, and sparse tail by 40.279% paired median; all 24/24 pairs improved for each. First-dirty (-0.718%), dense (-0.427%), insert (-0.254%) and peak RSS (+0.029%) were effectively neutral. The 10k peak RSS result (+1.186%, 160 KiB) and 100k idle flush result (+4.303%, IQR crosses zero) are recorded as small/inconclusive observations. Full results: [C4-02B qualified results](2026-12-15-restmemory-c4-02b-results.md).
+
+## Decision
+
+The acceptance criteria are met for the native tracking/flush optimization. Keep the framework candidate isolated pending an explicit integration decision. No merge into the baseline, upstream push, pull request or product integration was performed. Broader persistence durability, crash recovery and concurrent lifecycle remain out of scope.

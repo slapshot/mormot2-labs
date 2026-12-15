@@ -1,7 +1,7 @@
 # RESTMEMORY — Famiglia Lab 53
 [English](RESTMEMORY.md)
 
-Stato: sorgenti candidati e audit parziale, NON ESEGUITI. Numerazione 53 per rispettare le riserve 45–52 della roadmap. Pin di audit: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; nessun cambio delle dipendenze globali.
+Stato: l'audit dei sorgenti e i programmi sperimentali Lab 53 restano separati dal prodotto. Il candidato tracking/flush C4-02B ha superato la qualificazione native e prestazionale paired al pin; restano aperti i gate più ampi di durabilità, crash recovery, concorrenza e integrazione. Numerazione 53 per rispettare le riserve 45–52 della roadmap. Pin di audit: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; nessun cambio delle dipendenze globali.
 
 ## Audit
 Il server FullMemory crea uno storage per classe ORM; supporta CRUD e SQL limitato. Lo storage usa hash ID e hash per campi univoci, scansioni per gli altri campi; l'accesso diretto richiede lock, le copie sono del chiamante. Il sorgente upstream indica circa 100.000 righe come limite d'impiego previsto ed esclude il commit ACID su disco. Il test ufficiale copre CRUD, batch, query semplici e riapertura; non qualifica write-behind durevole. Consultare i link puntuali nella [versione inglese](RESTMEMORY.md).
@@ -12,13 +12,17 @@ Riutilizzare i Lab 03, 23C2, 24B, 25 e 38; non duplicare code, identity map o un
 
 ## Gate
 - 00: audit parziale.
-- 01A/53A, 01B/53B, 01D/53D, 01E/53E: sorgenti candidati.
+- 01A/53A, 01B/53B, 01D/53D: sorgenti candidati. 01E/53E: candidato C4-02B tracking/flush qualificato; probe più ampi issue/retry e lifecycle restano separati.
 - 01C/53C: baseline sequenziale candidata (resta confronto multi-backend); 01F: concorrenza; 01G: primo riproduttore candidato per rifiuto INSERT/retry in 53E, altri guasti pianificati; 01H: baseline SQLite.
 - 02A–D: group commit, backpressure, journal/replay, ibrido, subordinati alle evidenze.
 - 03A–E: lifecycle, segnali/crash, boot ID, snapshot atomici, soak.
 - 04: integrazione condizionata alla definizione dei contratti.
 
 ACK post-commit non equivale ad ammissione in RAM. Misurare acquisizione, persistenza e dati recuperabili separatamente; throughput, p50/p95/p99, lock, RSS/PSS, I/O wait, recovery. SIGKILL non equivale a power loss. Non modificare la persistenza del prodotto.
+
+## C4-02B — ottimizzazione tracking/flush qualificata
+
+[Risultati ed evidenze C4-02B](evidence/2026-12-15-restmemory-c4-02b-results.it.md): 1.708/1.708 asserzioni native, 26 report HeapTrc puliti, 150 processi benchmark e 24 coppie abbinate per cardinalità. A 100k righe, single-middle, single-last e sparse-tail migliorano rispettivamente del 38,571%, 53,392% e 40,279%, ciascuno in 24/24 coppie. Il candidato modifica soltanto due posizioni iniziali dei cicli in `CaptureTrackedChanges`; non dimostra durabilità su disco o garanzie di crash recovery. Il branch framework resta isolato in attesa di una decisione d'integrazione separata.
 
 ## Qualifica iniziale
 ```bash

@@ -1,7 +1,7 @@
 # RESTMEMORY — Lab 53 family
 [Italiano](RESTMEMORY.it.md)
 
-Status: candidate sources and partial source audit, NOT RUN. The numbering avoids the historical roadmap's 45–52 reservations. No production code, infrastructure or private evidence is included. Initial inspection pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; no global dependency pin change.
+Status: Lab 53 source audit and experimental programs remain separate from product code. The C4-02B tracking/flush candidate passed its pinned native and paired performance qualification; broader persistence durability, crash recovery, concurrency and integration gates remain open. The numbering avoids the historical roadmap's 45–52 reservations. No production code or infrastructure is included. Initial inspection pin: `18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff`; no global dependency pin change.
 
 ## Source audit
 - [FullMemory server](https://github.com/synopse/mORMot2/blob/18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff/src/rest/mormot.rest.memserver.pas): one storage per model class, restricted SQL, explicit file snapshot and destructor save.
@@ -36,7 +36,7 @@ The TOrm entity is a synthetic persistence record; no domain object or productio
 | 01B / 53B | Storage search and identity | Candidate |
 | 01C / 53C | Sequential ORM baseline 1k/10k/100k, RSS/HWM; comparative/lock metrics pending | Candidate partial |
 | 01D / 53D | JSON/SynLZ snapshots | Candidate |
-| 01E / 53E | Tracking, normal flush and strict issue probe | Candidate |
+| 01E / 53E | Tracking and normal flush; C4-02B prefix-reuse candidate qualified. Strict issue/retry and broader lifecycle probes remain separate | C4-02B PASS; broader scope open |
 | 01F | Concurrent flush, barriers, one writer | Planned |
 | 01G | First strict rejected INSERT/retry probe in 53E; uncertain commit and other faults pending | Candidate partial |
 | 01H | SQLite disk, tmpfs, :memory: comparative baseline | Planned |
@@ -45,6 +45,10 @@ The TOrm entity is a synthetic persistence record; no domain object or productio
 | 04 | Integration prototype | Conditional |
 
 Do not build speculative infrastructure until native semantics are established. Use 1/2/4/8/16 producers only after sequential correctness. Benchmarks must separate accepted, committed and recoverable counts, p50/p95/p99, lock time, RSS/PSS, IO wait and recovery. No claims before execution.
+
+## C4-02B — qualified tracking/flush optimization
+
+[C4-02B results and evidence](evidence/2026-12-15-restmemory-c4-02b-results.md): 1,708/1,708 native assertions, 26 clean HeapTrc reports, 150 benchmark processes and 24 matched pairs per cardinality. At 100k rows, single-middle, single-last and sparse-tail improved by 38.571%, 53.392% and 40.279% respectively, each in 24/24 pairs. The candidate changes only two loop starting positions in `CaptureTrackedChanges`; it does not establish disk durability or crash-recovery guarantees. The framework branch remains isolated pending a separate integration decision.
 
 ## Contracts and lifecycle
 ACK post-commit is distinct from RAM admission. Group commit preserves post-commit ACK; write-behind changes the loss window; journal-first requires a durable, replayable record before ACK. A successful native flush return is not sufficient proof of durability. SIGKILL is not power loss. All destructive tests use isolated fixtures. No production integration until contracts and recovery oracles are explicit.

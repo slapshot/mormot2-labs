@@ -1,16 +1,16 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02b` · C4-02A completed · C4-02B candidate implemented, qualification NOT RUN.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02b` · C4-02A completed · C4-02B native and paired performance qualification PASS; candidate remains isolated.
 
-## 15 December — C4-02A characterization completed; C4-02B candidate implemented, NOT RUN
+## 15 December — C4-02A characterization and C4-02B qualification completed
 
 - C4-02A archive: `RESTMEMORY-C4-02A-20261215-174359-Eb0aXK04.tar.xz`; SHA-256 `05b756b8cad76a3c8a851664e8ccc33bab80911c73476f9ba5f21fe19365be66`; archive gate exit 0. 150 benchmark processes (C3/C4 × 3 sizes × 25 repetitions), 24 matched pairs per size plus one warmup. All logs contain the pinned SQLite source ID and both benchmark records; no sample is missing.
 - C4-01 is a structural extraction, not an optimization. At 100k rows, paired median C4/C3 changes: insert +0.493%; sparse head -0.041%; dense +1.173%; single first +3.512%; middle -5.072%; last -1.569%; sparse tail -2.256%; 100 idle flushes -0.583%; VmHWM -0.117%. Dense 100k has an IQR of +0.760% to +2.039% and C4 is slower in 20/24 pairs: record as a small possible extraction overhead, not a general regression claim.
 - C4-02A phase order was fixed (first→middle→last; sparse head→tail). Absolute position differences are therefore confounded by warm-cache/order effects and are not accepted as proof of position cost. See [C4-02A results](docs/evidence/2026-12-15-restmemory-c4-02a-results.md).
 - Source inspection found that, with no pending deletions, `firstDirty` is discovered under `StorageLock`; the Add pass already starts there, but the partial-Update and flag-clear passes restart at index zero. The prefix before `firstDirty` is still clean while the lock remains held.
 - C4-02B framework candidate: branch `research/restmemory-c4-02b`, commit `4057ba7ec219c60e0e183d0115647e35c4698cb1`. Exactly two additional `inc(p, firstDirty)` operations start the Update and clear loops at the proven-clean prefix boundary. When deletions exist, `firstDirty=0`, preserving the full scan. No fields, allocations, mutation-path changes, lock-boundary changes, batch ordering changes, or API changes.
-- Balanced benchmark branch: `feature/lab-restmemory-c4-02b`; benchmark source commit `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; qualification runner added in commit `9372e557717b30d47290924a600aa537e2ed7dc5`. Six permutations balance first/middle/last phase order; sparse head/tail order alternates. The qualification runner compares frozen C4 baseline `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07` with C4-02B and runs 1,708 native assertions plus 24 paired benchmark repetitions per size. **NOT RUN**.
-- Next: run `scripts/qualify-restmemory-c4-02b.sh` from the workstation. No merge, upstream push, or product integration before native and benchmark review.
+- Balanced benchmark branch: `feature/lab-restmemory-c4-02b`; benchmark source commit `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; qualification runner added in commit `9372e557717b30d47290924a600aa537e2ed7dc5`. Six permutations balance first/middle/last phase order; sparse head/tail order alternates. Qualification completed: archive `RESTMEMORY-C4-02B-20261215-180512-VScstuqh.tar.xz` (SHA-256 `34b5105c2c7b05bfcc2cb369216ba1ccc3df96db3a85c382090aa65d85c16c32`, exit 0), 1,708/1,708 native assertions, 52/52 probe executions, 26 clean HeapTrc reports, 150 benchmark processes and 24 matched pairs per cardinality. At 100k, paired median changes: middle -38.571%, last -53.392%, sparse tail -40.279%; each improved in 24/24 pairs. See [C4-02B qualified results](docs/evidence/2026-12-15-restmemory-c4-02b-results.md).
+- Candidate is qualified for this tracking/flush scope but remains isolated. No merge into the framework baseline, upstream push or product integration. Broader durability, crash recovery and lifecycle gates remain open.
 
 ## 15 December — C4-01C source/lifecycle review PASS
 

@@ -12,4 +12,4 @@ Gate headless nativo candidato con riuso del core della control room. Qualificar
 
 ## Campagna RESTMEMORY (Lab 53)
 
-[Audit e piano](RESTMEMORY.it.md): cinque nuovi programmi/suite candidati, NON ESEGUITI; le statistiche storiche sopra restano riferite alla qualifica precedente.
+[Audit e piano](RESTMEMORY.it.md): sorgenti Lab 53 e programmi sperimentali sono online nel branch RESTMEMORY. Il candidato tracking/flush C4-02B ha superato la qualificazione native e prestazionale paired (1.708 asserzioni; 24 coppie abbinate per cardinalità); restano aperti i gate più ampi di durabilità, crash recovery e integrazione. Le statistiche storiche sopra restano riferite alla qualifica precedente.

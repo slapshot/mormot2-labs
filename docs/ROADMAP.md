@@ -12,4 +12,4 @@ Candidate native headless gate reusing MVC control room core. Qualify against pi
 
 ## RESTMEMORY campaign (Lab 53)
 
-[Audit and plan](RESTMEMORY.md): five candidate programs/native suites, NOT RUN; historical qualification counts above remain revision-specific.
+[Audit and plan](RESTMEMORY.md): Lab 53 sources and experimental programs are online on the RESTMEMORY feature branch. C4-02B tracking/flush candidate passed native and paired performance qualification (1,708 assertions; 24 matched pairs per cardinality); broader durability, crash-recovery and integration gates remain open. Historical qualification counts above remain revision-specific.
