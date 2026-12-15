@@ -1,14 +1,14 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; runner regressione ufficiale pubblicato, NON ESEGUITO.
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; prima build ufficiale BLOCCATA; runner corretto pubblicato, nuova esecuzione in attesa.
 
 ## 15 dicembre — Review sorgente C4-01C PASS; suite ufficiale NON ESEGUITA
 
 - Review di ammissione flush, ownership capture/snapshot, invio senza lock/validazione risultati e finalizzazione superata; dettagli nel [protocollo C4-01C](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Discovery resta nel capture sotto un unico lock per preservare l'invariante; nessun wrapper aggiuntivo. Distruzione concorrente fuori ambito.
 
-## 15 dicembre — Runner C4-01C pubblicato (NON ESEGUITO)
+## 15 dicembre — Prima build C4-01C BLOCCATA; runner corretto pubblicato, nuova esecuzione in attesa
 
-- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Dopo il primo tentativo, il controllo `git diff --check` è stato reso consapevole delle terminazioni CRLF native dell'unità; verificato su un diff Git CRLF sintetico. Runner aggiornato; regressione ufficiale ancora **non eseguita**. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
+- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Dopo il primo tentativo, il controllo `git diff --check` è stato reso consapevole delle terminazioni CRLF native dell'unità; verificato su un diff Git CRLF sintetico. Due tentativi completi hanno raggiunto la build ufficiale ma si sono fermati prima dell'esecuzione dei test; il runner corretto include ora i percorsi delle unità ECC/JOP mancanti. Nuovo confronto completo in attesa. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
 
 ## 15 dicembre — C4-01B PASS verificato
 

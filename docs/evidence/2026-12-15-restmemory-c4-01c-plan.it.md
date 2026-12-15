@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-01C — Runner regressione headless ufficiale
 
-**Stato: runner pubblicato, NON ESEGUITO.** C4-01B ha superato il gate nativo circoscritto. Questo è il prossimo gate obbligatorio prima della chiusura C4-01 e di qualsiasi ottimizzazione C4-02.
+**Stato: prima esecuzione BLOCCATA durante la build ufficiale; runner corretto pubblicato, confronto completo in attesa di nuova esecuzione.** C4-01B ha superato il gate nativo circoscritto. Questo è il prossimo gate obbligatorio prima della chiusura C4-01 e di qualsiasi ottimizzazione C4-02.
 
 ## Motivazione
 
