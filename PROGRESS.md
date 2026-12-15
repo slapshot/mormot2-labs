@@ -1,14 +1,16 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02a` · C4-01 complete · C4-02A dirty-position characterization implemented, NOT RUN · framework source unchanged.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02b` · C4-02A completed · C4-02B candidate implemented, qualification NOT RUN.
 
-## 15 December — C4-02A dirty-position characterization added; NOT RUN
+## 15 December — C4-02A characterization completed; C4-02B candidate implemented, NOT RUN
 
-- Lab 53E benchmark extension on branch `feature/lab-restmemory-c4-02a`, commit `8775b7ebad63546220f2cd6dacd86aa693be5992`. Framework source is unchanged. The original `FLUSH_BENCH` output remains byte-format compatible; a second `FLUSH_POSITION_BENCH` line reports single dirty rows at first/middle/last and a 1% sparse tail.
-- Workload per fresh process: insert/verify, 1% sparse head/verify, dense/verify, single first/middle/last updates with exact SQL verification after each flush, 1% sparse tail/verify, then 100 clean flushes. SQL checks exact row cardinality, IDs, labels, amounts and no active transaction after each measured phase.
-- Planned comparison: frozen C3 `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` versus C4-01 `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`; FPC 3.2.5, O2, RTL allocator, dynamic SQLite 3.54.1 alt1; 1k/10k/100k rows; one warmup plus 24 matched pairs per size, alternating execution order. Report absolute medians, paired C4/C3 changes, inclusive IQR and process VmHWM.
-- The runner is supplied inline in the conversation for local `cat <<'EOF'` creation; it streams build and benchmark output to the foreground and keeps raw logs/evidence local. This is characterization, not an optimization or speedup claim. Pure per-phase scan/lock timings are not instrumented.
-- Next: execute the characterization, inspect whether dirty position materially affects flush cost, then select or reject the first isolated C4-02 optimization hypothesis. Do not modify the framework candidate before reviewing these results.
+- C4-02A archive: `RESTMEMORY-C4-02A-20261215-174359-Eb0aXK04.tar.xz`; SHA-256 `05b756b8cad76a3c8a851664e8ccc33bab80911c73476f9ba5f21fe19365be66`; archive gate exit 0. 150 benchmark processes (C3/C4 × 3 sizes × 25 repetitions), 24 matched pairs per size plus one warmup. All logs contain the pinned SQLite source ID and both benchmark records; no sample is missing.
+- C4-01 is a structural extraction, not an optimization. At 100k rows, paired median C4/C3 changes: insert +0.493%; sparse head -0.041%; dense +1.173%; single first +3.512%; middle -5.072%; last -1.569%; sparse tail -2.256%; 100 idle flushes -0.583%; VmHWM -0.117%. Dense 100k has an IQR of +0.760% to +2.039% and C4 is slower in 20/24 pairs: record as a small possible extraction overhead, not a general regression claim.
+- C4-02A phase order was fixed (first→middle→last; sparse head→tail). Absolute position differences are therefore confounded by warm-cache/order effects and are not accepted as proof of position cost. See [C4-02A results](docs/evidence/2026-12-15-restmemory-c4-02a-results.md).
+- Source inspection found that, with no pending deletions, `firstDirty` is discovered under `StorageLock`; the Add pass already starts there, but the partial-Update and flag-clear passes restart at index zero. The prefix before `firstDirty` is still clean while the lock remains held.
+- C4-02B framework candidate: branch `research/restmemory-c4-02b`, commit `4057ba7ec219c60e0e183d0115647e35c4698cb1`. Exactly two additional `inc(p, firstDirty)` operations start the Update and clear loops at the proven-clean prefix boundary. When deletions exist, `firstDirty=0`, preserving the full scan. No fields, allocations, mutation-path changes, lock-boundary changes, batch ordering changes, or API changes.
+- Balanced benchmark branch: `feature/lab-restmemory-c4-02b`, current lab head `f46ca0fedf550f245e13d8542415066d9bebb03b`. Six permutations balance first/middle/last phase order; sparse head/tail order alternates. The qualification runner compares frozen C4 baseline `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07` with C4-02B and runs 1,708 native assertions plus 24 paired benchmark repetitions per size. **NOT RUN**.
+- Next: run `scripts/qualify-restmemory-c4-02b.sh` from the workstation. No merge, upstream push, or product integration before native and benchmark review.
 
 ## 15 December — C4-01C source/lifecycle review PASS
 
