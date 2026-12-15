@@ -1,14 +1,20 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C source review PASS; first official build BLOCKED; runner corrected, rerun pending.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C source review PASS; official headless comparison PASS; C4-01 complete; C4-02 planning pending.
 
 ## 15 December — C4-01C source review PASS; official suite NOT RUN
 
 - Source review of flush admission, capture/snapshot ownership, unlocked send/result validation and finalization is PASS; see [C4-01C protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). Discovery remains in capture under one lock by design; no extra wrapper added. Concurrent destruction remains out of scope.
 
-## 15 December — C4-01C first build BLOCKED; corrected runner published, rerun pending
+## 15 December — C4-01C runner history: first attempts BLOCKED, corrected runner passed
 
-- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. CRLF-aware `git diff --check` added after the first run exposed the unit's native CRLF endings; verified against a synthetic CRLF Git diff. Two full attempts reached the official build but stopped before test execution; corrected runner now includes the missing ECC/JOP unit paths. Full comparison rerun pending. Raw logs stay local. The official headless C4-01C suite must PASS before C4-02; concurrent destruction remains out of scope.
+- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `b351ca69066f9478a7121880c270d245b5ed2a4b502e03f3d3e658e020c33377`) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. CRLF-aware `git diff --check` added after the first run exposed the unit's native CRLF endings; verified against a synthetic CRLF Git diff. Two initial attempts reached the official build but stopped before test execution because the ECC/JOP unit paths were missing. The corrected runner added and verifies both directories; the subsequent full comparison passed (see [C4-01C evidence](docs/evidence/2026-12-15-restmemory-c4-01c.md)). The runner now streams compiler and test output directly to the foreground terminal with `tee`, while retaining the same logs in its evidence archive; no background process or `tail -f` is needed. Raw logs stay local. The official headless C4-01C suite must PASS before C4-02; concurrent destruction remains out of scope.
+
+## 15 December — C4-01C official headless comparison PASS; C4-01 complete
+
+- [C4-01C evidence](docs/evidence/2026-12-15-restmemory-c4-01c.md): official 211,886,358 assertions, C3 211,712,414, C4 211,634,604; 21/21 groups and zero failures in every revision; all exits 0. Runtime 54.49s / 53.15s / 54.75s. FPC 3.2.5, x64MM/O3, SQLite 3.54.1, OpenSSL 4.1.1; no unresolved runtime libraries. One identical non-fatal warning per build in `mormot.core.threads.pas(738,15)`.
+- Both uploaded evidence archives passed SHA-256 verification. Full comparison archive: `2b670a288a1255c19897208830645f7f4b059a65af83e0fc383435006841bc06`; separate preflight archive: `5b8f0800796e53a7bfb4bcaca827d75bfce7533877103385e7f11cbf5ad9a5fb`.
+- Final source/lifecycle review PASS: official→C4 diff remains limited to `src/orm/mormot.orm.storage.pas`; extraction preserves capture/send/finalization invariants. No algorithmic optimization, merge or upstream push. C4-01 is complete; C4-02 design/qualification is the next step.
 
 ## 15 December — C4-01B verified PASS
 

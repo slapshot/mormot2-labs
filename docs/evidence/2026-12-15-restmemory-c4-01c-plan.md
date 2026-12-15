@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-01C — Official headless regression runner
 
-**Status: first execution BLOCKED during the official build; corrected runner published, full comparison pending rerun.** C4-01B passed its bounded native gate. This is the next required gate before C4-01 can close and before any C4-02 optimization.
+**Status: PASS — full official/C3/C4 headless comparison and source/lifecycle review complete.** C4-01B passed its bounded native gate. This is the next required gate before C4-01 can close and before any C4-02 optimization.
 
 ## Why this gate
 
@@ -14,7 +14,7 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 
 ## Execution protocol
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `b351ca69066f9478a7121880c270d245b5ed2a4b502e03f3d3e658e020c33377`.
 
 - Three isolated detached worktrees, three independent builds and three sequential full headless runs. No source modifications.
 - FPC 3.2.5, x86-64 O3 and mORMot x64mm configuration, matching the prior FULL-R1C profile.
@@ -23,7 +23,7 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 - Each executable is built and run under a short `/tmp` path to avoid the previously observed Unix-domain socket path-length failure. Runtime temp directories are also short.
 - Run command: `mormot2tests --nontp --fullthreads`. No Oracle credentials or external database credentials are supplied; UI coverage is not built.
 - The parser requires 21 group summaries per variant, identical group names, zero failures in every group, reconciliation of group totals with the overall assertion count, a successful final terminator and exit code zero. Assertion totals may vary in time/concurrency-sensitive tests; equality of totals is not required.
-- The runner uses `core.whitespace=cr-at-eol` for the upstream CRLF Pascal source, preserving all other whitespace checks without rewriting source files. It also explicitly includes and verifies the ECC/JOP unit directories referenced by the official test DPR. The runner creates a local evidence archive even on failure. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
+- The runner uses `core.whitespace=cr-at-eol` for the upstream CRLF Pascal source, preserving all other whitespace checks without rewriting source files. It explicitly includes and verifies the ECC/JOP unit directories referenced by the official test DPR. Compiler and test output are streamed live to the foreground terminal through `tee`, while identical logs are retained in the local evidence archive. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
 
 ## Static source/lifecycle review — PASS (15 December, source-level)
 
@@ -36,12 +36,20 @@ The official-to-C4 diff is confined to the storage unit; C4 extracts three cohes
 
 This is static review plus the C4-01B runtime probes, not a proof for concurrent destruction of the storage object; that lifetime scenario remains unsupported/out of scope. The decomposition is considered sufficient for C4-01; adding more wrappers would not establish a distinct invariant.
 
+## Successful rerun — 15 December 2026
+
+The corrected runner completed all three builds and full headless suites. Official: 21 groups, 211,886,358 assertions, zero failures, exit 0 (54.49 s). C3: 21 groups, 211,712,414 assertions, zero failures, exit 0 (53.15 s). C4: 21 groups, 211,634,604 assertions, zero failures, exit 0 (54.75 s). The 21 group names match across variants and each group/overall total reconciles. See [C4-01C evidence](2026-12-15-restmemory-c4-01c.md).
+
+All three builds linked successfully. The only diagnostic was the same non-fatal `TerminatedSet` inherited-method warning in `mormot.core.threads.pas(738,15)`. No unresolved shared libraries. The full comparison archive and separate preflight archive passed their supplied SHA-256 checksums.
+
+The source/lifecycle review is PASS: the C4 diff remains isolated to the storage unit and preserves the documented capture/send/completion invariants. Concurrent destruction remains out of scope.
+
 ## First execution — blocked at build
 
 The first two full executions passed dependency preflight and source integrity checks, but the official build stopped because the FPC unit search path omitted `src/tools/ecc` and `src/tools/jop`, both explicitly referenced by `test/mormot2tests.dpr`. No test suite ran. The corrected runner adds and verifies both source directories and logs their hashes. See the exact archive SHA-256 values and failure record in `PROGRESS.md`.
 
 ## Limits
 
-This is a headless available-suite regression, not a performance benchmark or universal backend certification. Oracle is not exercised without credentials; DuckDB server coverage may have no assertions; UI is excluded. It does not test concurrent destruction of a live storage object. Static source/lifecycle review PASS as above. The official headless comparison remains the last C4-01C execution gate; concurrent destruction remains out of scope.
+This is a headless available-suite regression, not a performance benchmark or universal backend certification. Oracle is not exercised without credentials; DuckDB server coverage may have no assertions; UI is excluded. It does not test concurrent destruction of a live storage object. Static source/lifecycle review PASS as above. The official headless comparison and source/lifecycle review are PASS; C4-01 is complete. Concurrent destruction remains out of scope.
 
 Historical FULL-R1C (14 Dec) already reported zero failures for official and C3, but this gate rebuilds and reruns all three revisions in one controlled session so C4 is compared against fresh controls. No merge, upstream push, product integration or algorithm optimization is authorized by this runner.

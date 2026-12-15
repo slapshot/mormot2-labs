@@ -1,14 +1,20 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; prima build ufficiale BLOCCATA; runner corretto pubblicato, nuova esecuzione in attesa.
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; confronto headless ufficiale PASS; C4-01 completato; pianificazione C4-02 in attesa.
 
 ## 15 dicembre — Review sorgente C4-01C PASS; suite ufficiale NON ESEGUITA
 
 - Review di ammissione flush, ownership capture/snapshot, invio senza lock/validazione risultati e finalizzazione superata; dettagli nel [protocollo C4-01C](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Discovery resta nel capture sotto un unico lock per preservare l'invariante; nessun wrapper aggiuntivo. Distruzione concorrente fuori ambito.
 
-## 15 dicembre — Prima build C4-01C BLOCCATA; runner corretto pubblicato, nuova esecuzione in attesa
+## 15 dicembre — Storico runner C4-01C: primi tentativi BLOCCATI, runner corretto superato
 
-- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Dopo il primo tentativo, il controllo `git diff --check` è stato reso consapevole delle terminazioni CRLF native dell'unità; verificato su un diff Git CRLF sintetico. Due tentativi completi hanno raggiunto la build ufficiale ma si sono fermati prima dell'esecuzione dei test; il runner corretto include ora i percorsi delle unità ECC/JOP mancanti. Nuovo confronto completo in attesa. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
+- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `b351ca69066f9478a7121880c270d245b5ed2a4b502e03f3d3e658e020c33377`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Dopo il primo tentativo, il controllo `git diff --check` è stato reso consapevole delle terminazioni CRLF native dell'unità; verificato su un diff Git CRLF sintetico. I primi due tentativi hanno raggiunto la build ufficiale ma si sono fermati prima dei test perché mancavano i percorsi delle unità ECC/JOP. Il runner corretto aggiunge e verifica entrambe le directory; il successivo confronto completo è passato (vedere [evidenza C4-01C](docs/evidence/2026-12-15-restmemory-c4-01c.it.md)). Il runner ora mostra direttamente nel terminale foreground l'output di compilazione e test tramite `tee`, conservando gli stessi log nell'archivio delle evidenze; non servono processi in background né `tail -f`. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
+
+## 15 dicembre — Confronto headless ufficiale C4-01C PASS; C4-01 completato
+
+- [Evidenza C4-01C](docs/evidence/2026-12-15-restmemory-c4-01c.it.md): official 211.886.358 asserzioni, C3 211.712.414, C4 211.634.604; 21/21 gruppi e zero fallimenti per ogni revisione; tutti gli exit 0. Durate 54,49 s / 53,15 s / 54,75 s. FPC 3.2.5, x64MM/O3, SQLite 3.54.1, OpenSSL 4.1.1; nessuna libreria runtime irrisolta. Un warning non fatale identico per build in `mormot.core.threads.pas(738,15)`.
+- Entrambi gli archivi di evidenza caricati hanno superato la verifica SHA-256. Archivio confronto completo: `2b670a288a1255c19897208830645f7f4b059a65af83e0fc383435006841bc06`; archivio preflight separato: `5b8f0800796e53a7bfb4bcaca827d75bfce7533877103385e7f11cbf5ad9a5fb`.
+- Review finale sorgente/lifecycle PASS: il diff official→C4 resta limitato a `src/orm/mormot.orm.storage.pas`; l'estrazione conserva le invarianti capture/send/finalizzazione. Nessuna ottimizzazione algoritmica, merge o push upstream. C4-01 è completato; il prossimo passo è progettazione/qualificazione C4-02.
 
 ## 15 dicembre — C4-01B PASS verificato
 

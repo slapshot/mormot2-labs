@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-01C — Runner regressione headless ufficiale
 
-**Stato: prima esecuzione BLOCCATA durante la build ufficiale; runner corretto pubblicato, confronto completo in attesa di nuova esecuzione.** C4-01B ha superato il gate nativo circoscritto. Questo è il prossimo gate obbligatorio prima della chiusura C4-01 e di qualsiasi ottimizzazione C4-02.
+**Stato: PASS — confronto headless official/C3/C4 completo e review sorgente/lifecycle superata.** C4-01B ha superato il gate nativo circoscritto. Questo è il prossimo gate obbligatorio prima della chiusura C4-01 e di qualsiasi ottimizzazione C4-02.
 
 ## Motivazione
 
@@ -14,7 +14,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 
 ## Protocollo
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `b351ca69066f9478a7121880c270d245b5ed2a4b502e03f3d3e658e020c33377`.
 
 - Tre worktree detached isolati, tre build indipendenti e tre esecuzioni headless complete in sequenza. Nessuna modifica ai sorgenti.
 - FPC 3.2.5, x86-64 O3 e configurazione mORMot x64mm, come il precedente profilo FULL-R1C.
@@ -23,7 +23,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 - Ogni eseguibile viene compilato ed eseguito sotto un percorso corto `/tmp`, per evitare il precedente problema di lunghezza dei socket Unix. Anche le directory temporanee runtime sono corte.
 - Comando: `mormot2tests --nontp --fullthreads`. Nessuna credenziale Oracle o di database esterni; UI esclusa dalla build.
 - Il parser richiede 21 riepiloghi di gruppo per variante, nomi dei gruppi identici, zero fallimenti per ogni gruppo, quadratura tra somme dei gruppi e totale, terminatore finale PASS ed exit code zero. I totali di asserzioni possono variare nei test sensibili a tempo/concorrenza; non è richiesta uguaglianza dei conteggi.
-- Il runner usa `core.whitespace=cr-at-eol` per il sorgente Pascal upstream in CRLF, mantenendo gli altri controlli whitespace senza riscrivere i file. Include inoltre esplicitamente e verifica le directory delle unità ECC/JOP referenziate dal DPR ufficiale. Il runner crea un archivio locale anche in caso di fallimento. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
+- Il runner usa `core.whitespace=cr-at-eol` per il sorgente Pascal upstream in CRLF, mantenendo gli altri controlli whitespace senza riscrivere i file. Include esplicitamente e verifica le directory delle unità ECC/JOP referenziate dal DPR ufficiale. L'output di compilazione e test viene mostrato in tempo reale nel terminale foreground tramite `tee`, mentre gli stessi log vengono conservati nell'archivio locale delle evidenze. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
 
 ## Review statica sorgente/lifecycle — PASS (15 dicembre, sola analisi sorgente)
 
@@ -35,6 +35,14 @@ Il diff official→C4 è limitato all'unità storage; C4 estrae tre operazioni c
 - `TrackChangesUnresolved`, `TrackChangesResolve` e la configurazione `TrackChanges` rifiutano o nascondono lo stato in-flight. Le mutazioni durante l'invio senza lock possono impostare nuove dirty mask senza alterare lo snapshot in-flight.
 
 È review statica più i probe runtime C4-01B, non una prova della distruzione concorrente dello storage; tale scenario lifecycle resta non supportato/fuori ambito. La decomposizione è ritenuta sufficiente per C4-01; altri wrapper non introdurrebbero invarianti distinte.
+
+## Nuova esecuzione superata — 15 dicembre 2026
+
+Il runner corretto ha completato tutte e tre le build e le suite headless complete. Official: 21 gruppi, 211.886.358 asserzioni, zero fallimenti, exit 0 (54,49 s). C3: 21 gruppi, 211.712.414 asserzioni, zero fallimenti, exit 0 (53,15 s). C4: 21 gruppi, 211.634.604 asserzioni, zero fallimenti, exit 0 (54,75 s). I nomi dei 21 gruppi coincidono tra le varianti e ogni totale di gruppo/complessivo torna. Vedere [evidenza C4-01C](2026-12-15-restmemory-c4-01c.it.md).
+
+Tutte e tre le build sono state collegate correttamente. L'unica diagnostica è il medesimo warning non fatale sul metodo ereditato `TerminatedSet` in `mormot.core.threads.pas(738,15)`. Nessuna libreria condivisa irrisolta. L'archivio confronto completo e quello separato di preflight hanno superato i rispettivi checksum SHA-256 forniti.
+
+La review sorgente/lifecycle è PASS: il diff C4 resta isolato all'unità storage e conserva le invarianti documentate di capture/send/completion. La distruzione concorrente resta fuori ambito.
 
 ## Prima esecuzione — bloccata durante la build
 
