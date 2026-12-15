@@ -467,11 +467,13 @@ echo 'Six variants per block; 12 balanced execution orders, each repeated twice.
 echo 'Position phase order independently balanced across six permutations.'
 for rows in 1000 10000 100000; do
   for rep in $(seq 0 24); do
-    position_order=$((rep % 6))
     if (( rep == 0 )); then
+      position_order=0
       schedule_index=warmup
       order_variants=(official c1 c2 c3 c4_01 c4_02b)
     else
+      cycle=$(((rep - 1) / 12))
+      position_order=$(((rep - 1 + cycle * 2) % 6))
       schedule_index=$(((rep - 1) % 12))
       read -r -a order_variants <<< "${ORDERS[$schedule_index]}"
     fi
