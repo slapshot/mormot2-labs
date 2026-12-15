@@ -1,6 +1,14 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C source review PASS; official headless comparison PASS; C4-01 complete; C4-02 planning pending.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02a` · C4-01 complete · C4-02A dirty-position characterization implemented, NOT RUN · framework source unchanged.
+
+## 15 December — C4-02A dirty-position characterization added; NOT RUN
+
+- Lab 53E benchmark extension on branch `feature/lab-restmemory-c4-02a`, commit `8775b7ebad63546220f2cd6dacd86aa693be5992`. Framework source is unchanged. The original `FLUSH_BENCH` output remains byte-format compatible; a second `FLUSH_POSITION_BENCH` line reports single dirty rows at first/middle/last and a 1% sparse tail.
+- Workload per fresh process: insert/verify, 1% sparse head/verify, dense/verify, single first/middle/last updates with exact SQL verification after each flush, 1% sparse tail/verify, then 100 clean flushes. SQL checks exact row cardinality, IDs, labels, amounts and no active transaction after each measured phase.
+- Planned comparison: frozen C3 `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` versus C4-01 `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`; FPC 3.2.5, O2, RTL allocator, dynamic SQLite 3.54.1 alt1; 1k/10k/100k rows; one warmup plus 24 matched pairs per size, alternating execution order. Report absolute medians, paired C4/C3 changes, inclusive IQR and process VmHWM.
+- The runner is supplied inline in the conversation for local `cat <<'EOF'` creation; it streams build and benchmark output to the foreground and keeps raw logs/evidence local. This is characterization, not an optimization or speedup claim. Pure per-phase scan/lock timings are not instrumented.
+- Next: execute the characterization, inspect whether dirty position materially affects flush cost, then select or reject the first isolated C4-02 optimization hypothesis. Do not modify the framework candidate before reviewing these results.
 
 ## 15 December — C4-01C source/lifecycle review PASS
 

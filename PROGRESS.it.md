@@ -1,6 +1,14 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; confronto headless ufficiale PASS; C4-01 completato; pianificazione C4-02 in attesa.
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02a` · C4-01 completato · caratterizzazione dirty-position C4-02A implementata, NON ESEGUITA · sorgenti framework invariati.
+
+## 15 dicembre — Caratterizzazione dirty-position C4-02A aggiunta; NON ESEGUITA
+
+- Estensione benchmark Lab 53E sul branch `feature/lab-restmemory-c4-02a`, commit `8775b7ebad63546220f2cd6dacd86aa693be5992`. I sorgenti framework sono invariati. L'output originale `FLUSH_BENCH` mantiene lo stesso formato; una seconda riga `FLUSH_POSITION_BENCH` riporta singole righe dirty in prima/centrale/ultima posizione e sparse tail dell'1%.
+- Workload per processo isolato: insert/verifica, sparse head 1%/verifica, dense/verifica, aggiornamenti singoli first/middle/last con verifica SQL esatta dopo ogni flush, sparse tail 1%/verifica, infine 100 flush puliti. Le query SQL controllano cardinalità esatta, ID, label, amount e assenza di transazioni attive dopo ogni fase misurata.
+- Confronto pianificato: C3 congelato `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` contro C4-01 `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`; FPC 3.2.5, O2, allocator RTL, SQLite dinamica 3.54.1 alt1; 1k/10k/100k righe; un warmup più 24 coppie abbinate per dimensione, ordine di esecuzione alternato. Report: mediane assolute, variazioni paired C4/C3, IQR inclusivo e VmHWM del processo.
+- Il runner viene fornito inline nella conversazione per la creazione locale con `cat <<'EOF'`; mostra build e benchmark nel terminale foreground e conserva log/evidenze grezze localmente. È una caratterizzazione, non una dichiarazione di ottimizzazione o speedup. Non sono strumentati i tempi puri delle singole fasi/lock.
+- Prossimo passo: eseguire la caratterizzazione, verificare se la posizione dirty incide materialmente sul costo del flush, quindi selezionare o scartare la prima ipotesi di ottimizzazione C4-02 isolata. Non modificare il candidato framework prima di aver esaminato questi risultati.
 
 ## 15 dicembre — Review sorgente/lifecycle C4-01C PASS
 
