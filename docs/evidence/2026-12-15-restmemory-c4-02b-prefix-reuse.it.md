@@ -29,7 +29,7 @@ Le prove native esistenti di Lab 53E coprono record dirty first/middle/last, agg
 
 - C4-01 baseline: `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`.
 - C4-02B candidato: `4057ba7ec219c60e0e183d0115647e35c4698cb1`.
-- Branch Labs: `feature/lab-restmemory-c4-02b`; commit sorgente benchmark `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; commit runner qualificazione `f46ca0fedf550f245e13d8542415066d9bebb03b`; head documentale `31319dc6d2241695f6f4b15ea98350cbdad3c16c`.
+- Branch Labs: `feature/lab-restmemory-c4-02b`; commit sorgente benchmark `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; commit runner qualificazione `f46ca0fedf550f245e13d8542415066d9bebb03b`.
 - Gate nativo: 13 probe, 427 asserzioni per build/profilo; baseline e candidato; build debug e benchmark; HeapTrc in debug. Totale atteso: 1.708 asserzioni, 52 esecuzioni probe e 26 report HeapTrc.
 - Gate prestazionale: 1k/10k/100k righe, un warmup e 24 coppie abbinate per dimensione. Sei permutazioni bilanciano l'ordine first/middle/last; l'ordine sparse head/tail si alterna. Stessi FPC, SQLite, allocator e dipendenze statiche.
 - Report di mediane assolute, variazioni percentuali paired candidato/baseline, IQR inclusivo, conteggi direzionali e VmHWM. Un guadagno sparse-tail da solo non basta: first-dirty e dense non devono subire regressioni materiali.
