@@ -1,6 +1,10 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C official regression pending.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C runner published, NOT RUN.
+
+## 15 December — C4-01C runner published (NOT RUN)
+
+- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. Bash and embedded Python syntax checked; **not executed**. Raw logs stay local. C4-01C and final lifecycle review must PASS before C4-02.
 
 ## 15 December — C4-01B verified PASS
 
@@ -31,7 +35,7 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
-- **C4-01B PASS:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md) · [runner](scripts/qualify-restmemory-c4-01b.sh). 1708/1708 assertions, 52/52 executions, 26/26 zero-block HeapTrc reports; C3 and C4 pass the same 427-assertion profile. C4-01C remains: official headless regression on exact official/C3/C4 pins and final lifecycle/ownership review. No C4-02 before C4-01C PASS.
+- **C4-01B PASS:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md) · [runner](scripts/qualify-restmemory-c4-01b.sh). 1708/1708 assertions, 52/52 executions, 26/26 zero-block HeapTrc reports; C3 and C4 pass the same 427-assertion profile. C4-01C runner published, NOT RUN: [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md) · [runner](scripts/qualify-restmemory-c4-01c.sh). Run official/C3/C4 headless regression and final lifecycle/ownership review. No C4-02 before C4-01C PASS.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.

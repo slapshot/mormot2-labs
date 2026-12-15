@@ -1,0 +1,32 @@
+# RESTMEMORY-C4-01C — Official headless regression runner
+
+**Status: runner published, NOT RUN.** C4-01B passed its bounded native gate. This is the next required gate before C4-01 can close and before any C4-02 optimization.
+
+## Why this gate
+
+The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suite includes `TTestSqliteMemory.StorageTrackChanges` in `test/test.orm.sqlite3.pas`, as well as ORM, SQLite, client/server and multithreaded tests. The official-to-C4 framework diff is independently confirmed to contain only `src/orm/mormot.orm.storage.pas`; the test project and relevant ORM/thread test units are identical across official, C3 and C4.
+
+## Revisions
+
+- Official: `80bfb37efa3dadca3d91ba789af220b55e46dc87`
+- C3: `e2b75fd6530e1cbe865f0d740ac51875595d7bd0`
+- C4-01: `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`
+
+## Execution protocol
+
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `78cfbb581bef5ac26806e8349511a669cf759a1e6804442f1cf31c3aef0ed0a2`.
+
+- Three isolated detached worktrees, three independent builds and three sequential full headless runs. No source modifications.
+- FPC 3.2.5, x86-64 O3 and mORMot x64mm configuration, matching the prior FULL-R1C profile.
+- Explicit `NOSQLITE3STATIC` is intentional: the upstream test project otherwise selects its bundled static SQLite 3.51.2. This gate must use the pinned dynamic SQLite 3.54.1 alt1 library/source ID, as did the earlier comparative work.
+- OpenSSL 4.1.1, pinned FPC launcher/compiler, SQLite library and the three static support objects are checked before work begins.
+- Each executable is built and run under a short `/tmp` path to avoid the previously observed Unix-domain socket path-length failure. Runtime temp directories are also short.
+- Run command: `mormot2tests --nontp --fullthreads`. No Oracle credentials or external database credentials are supplied; UI coverage is not built.
+- The parser requires 21 group summaries per variant, identical group names, zero failures in every group, reconciliation of group totals with the overall assertion count, a successful final terminator and exit code zero. Assertion totals may vary in time/concurrency-sensitive tests; equality of totals is not required.
+- The runner creates a local evidence archive even on failure. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
+
+## Limits
+
+This is a headless available-suite regression, not a performance benchmark or universal backend certification. Oracle is not exercised without credentials; DuckDB server coverage may have no assertions; UI is excluded. It does not test concurrent destruction of a live storage object. Final source review of snapshot finalization, lock boundaries, ownership and supported lifecycle rules remains a separate closure item.
+
+Historical FULL-R1C (14 Dec) already reported zero failures for official and C3, but this gate rebuilds and reruns all three revisions in one controlled session so C4 is compared against fresh controls. No merge, upstream push, product integration or algorithm optimization is authorized by this runner.
