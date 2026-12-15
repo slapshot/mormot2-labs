@@ -79,8 +79,18 @@ def main() -> None:
         raise SystemExit(f"expected 450 execution-order rows, got {len(execution_rows)}")
     execution_map: dict[tuple[int, int], list[str]] = {}
     for row in execution_rows:
-        key = (int(row["rows"]), int(row["repetition"]))
+        n, rep = int(row["rows"]), int(row["repetition"])
+        key = (n, rep)
         execution_map.setdefault(key, []).append(row["variant"])
+        expected_position = 0 if rep == 0 else ((rep - 1 + ((rep - 1) // 12) * 2) % 6)
+        expected_schedule = "warmup" if rep == 0 else str((rep - 1) % 12)
+        expected_order = VARIANTS if rep == 0 else ORDER_SCHEDULE[(rep - 1) % 12]
+        if int(row["position_order"]) != expected_position:
+            raise SystemExit(f"position-order schedule mismatch at rows={n}, rep={rep}")
+        if row["schedule_index"] != expected_schedule:
+            raise SystemExit(f"variant schedule index mismatch at rows={n}, rep={rep}")
+        if tuple(row["variant_order"].split()) != expected_order:
+            raise SystemExit(f"variant-order label mismatch at rows={n}, rep={rep}")
     for n in SIZES:
         for rep in range(25):
             actual = tuple(execution_map.get((n, rep), ()))
@@ -95,7 +105,7 @@ def main() -> None:
                     "sparse_rows", *METRICS))
         for n in SIZES:
             for rep in range(25):
-                pos_order = rep % 6
+                pos_order = 0 if rep == 0 else ((rep - 1 + ((rep - 1) // 12) * 2) % 6)
                 schedule = "warmup" if rep == 0 else str((rep - 1) % 12)
                 for variant in VARIANTS:
                     log = (root / "bench" / variant / str(n) / str(rep) / "test.log").read_text(
