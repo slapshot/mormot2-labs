@@ -28,4 +28,4 @@ SCALE-02A executed: [local functional PASS](evidence/2026-12-14-scale-02a.md), 5
 SCALE-02B1: [lifecycle PASS, mixed paging FAIL](evidence/2026-12-15-scale-02b1.md); B1-R1 direct reproduction before transport.
 
 
-SCALE-02B1-R1: direct ORM runtime on pin `18b2c462` confirms paging divergence (22/368 failures; limit 0/3 pass, 1/2 fail). Current master `4bc5260` source-reviewed but runtime not tested: temporary worktree lacked ignored static link assets. [Evidence](evidence/2026-12-15-scale-02b1-r1.md); master-only runner now reuses the local support bundle in an isolated worktree. No upstream patch.
+SCALE-02B1-R1: direct ORM runtime on pin `18b2c462` confirms paging divergence (22/368 failures; limit 0/3 pass, 1/2 fail). Selected upstream master `4bc5260` runtime now confirms the same direct ORM paging defect: 22/368 failures; limit 0/3 pass, 1/2 fail; HeapTrc zero. Corrected isolated-worktree runner successfully linked using local ignored static support assets. [Evidence](evidence/2026-12-15-scale-02b1-r1.md). Pin and selected master both affected; next qualify a merged logical-event limit fix. No upstream patch submitted.
