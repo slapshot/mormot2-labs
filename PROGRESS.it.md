@@ -1,6 +1,16 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02b` · C4-02A completato · qualificazione native e prestazionale paired C4-02B PASS; candidato ancora isolato.
+## 15 dicembre — preparata la comparazione unica C4-03 a sei varianti (NON ESEGUITA)
+
+- Branch dedicato: feature/lab-restmemory-c4-03-unified, derivato dal branch Labs C4-02B già qualificato. Il precedente branch feature/lab-restmemory-c4-02b resta invariato.
+- Piano: docs/evidence/2026-12-15-restmemory-c4-03-unified-plan.it.md e versione inglese.
+- Runner: scripts/qualify-restmemory-c4-03-unified.sh; summarizer dei dati paired: scripts/summarize-restmemory-c4-03-unified.py.
+- Catena framework immutabile verificata su slapshot/mORMot2: Originale 80bfb37e → C1 0b6e475c → C2 83dcba68 → C3 e2b75fd6 → C4-01 724ad6d5 → C4-02B 4057ba7e. Ogni commit adiacente è un commit avanti e modifica soltanto src/orm/mormot.orm.storage.pas. Gli esatti blob sorgente sono fissati nel piano e nel runner.
+- Il sorgente Labs misurato resta fissato a 05858a54e9f58eb3ce92b327a66bb7d2e0046190 del branch feature/lab-restmemory-c4-02b.
+- Gate pianificati: suite headless ufficiale di 21 gruppi su tutte le sei revisioni; 13 probe native in profilo debug e O2 su C1–C4-02B; 450 processi benchmark nuovi (sei varianti × tre cardinalità × un warmup più 24 blocchi abbinati). Tutti i binari prestazionali usano le stesse define O2, con LAB_RESTMEMORY_C1 disabilitata.
+- Runner e summarizer sono committati ma NON sono stati eseguiti su Omarchy. Nessun PASS viene dichiarato. Nessuna modifica al framework, ai branch upstream, a Labs dev o main; nessun merge o PR.
+
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch feature/lab-restmemory-c4-03-unified · C4-02B qualificato; comparazione unica a sei varianti preparata, non eseguita.
 
 ## 15 dicembre — Caratterizzazione C4-02A e qualificazione C4-02B completate
 
