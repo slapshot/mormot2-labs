@@ -1,5 +1,10 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 15 December — C4-04A profiling protocol drafted
+
+- New isolated branch from qualified Labs tag f4ed4ffc; both frozen tags verified against declared commits. [Profiling protocol](docs/evidence/2026-12-15-restmemory-c4-04a-plan.md). Source inspection confirms positional scan complexity, compacting array deletion, unlocked public tracking helpers and exclusive StorageLock(false).
+- Next bounded gate A0: corrected summarizer replay on immutable original 450 logs; then A1/A2 probe design/qualification. No instrumentation implemented or executed; no algorithm changes or merge.
+
 ## 15 December — C4-03 unified six-way campaign executed; PASS with RSS report correction
 
 - [Qualified aggregate results](docs/evidence/2026-12-15-restmemory-c4-03-unified-results.md): archive RESTMEMORY-C4-03-UNIFIED-20261215-195133-BwSnflK3.tar.xz, SHA-256 495204e58d6386b018e945ba73067345791c1bf5940ee9157cffc526d6f5f2e7, gate exit 0.
