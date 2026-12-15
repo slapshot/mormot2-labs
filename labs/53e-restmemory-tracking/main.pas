@@ -47,6 +47,14 @@ type
     property Memory: TMemoryFixture read FMemory;
     property Target: TRestServerDB read FTarget;
   end;
+  TC3EdgeTests = class(TSynTestCase)
+  published
+    procedure CleanTailAppendDelete;
+  end;
+  TC3EdgeSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TTrackingTests = class(TSynTestCase)
   published
     procedure AddUpdateAndNonFinalDelete;
@@ -81,6 +89,14 @@ type
     RejectCapture, RaiseCapture: Boolean;
     CaptureRejectCalls: Integer;
     TraceBatch: Boolean; // only enabled for synthetic diagnostic runs
+    {$ifdef LAB_RESTMEMORY_C1}
+    // Borrowed only for synchronous probes; clear before releasing fixture.
+    ReenterStorage: TRestStorageInMemory;
+    ReenterCapture, ReenterSend, RaiseSend: Boolean;
+    ReenterCalls, ReenterFlushAccepted, ReenterResolveAccepted,
+      ReenterSnapshotVisible, ReenterConfigRejected: Integer;
+    procedure ProbeReentry;
+    {$endif}
     function RecordCanBeUpdated(Table: TOrmClass; ID: TID;
       Action: TOrmEvent; ErrorMsg: PRawUtf8 = nil): boolean; override;
   end;
@@ -141,6 +157,24 @@ type
     procedure Reproduction;
   end;
   {$ifdef LAB_RESTMEMORY_C1}
+  TC4EdgeTests = class(TSynTestCase)
+  private
+    procedure PositionProbe(Mode: Integer);
+  published
+    procedure FirstDirty;
+    procedure MiddleDirty;
+    procedure LastDirty;
+    procedure ConsecutiveDirty;
+    procedure SparseDirty;
+    procedure DenseDirty;
+    procedure MixedOrdering;
+    procedure ReentrantCallbacks;
+    procedure SendException;
+  end;
+  TC4EdgeSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
   TC1FlushWorker = class(TThread)
   private
     FStorage: TRestStorageInMemory;
@@ -462,9 +496,32 @@ begin
 end;
 procedure TEmptyDeletionSuite.Reproduction;
 begin AddCase(TEmptyDeletionTests) end;
+{$ifdef LAB_RESTMEMORY_C1}
+procedure TRejectDeleteOrm.ProbeReentry;
+var Data: RawUtf8; Gen: Int64;
+begin
+  Inc(ReenterCalls);
+  if ReenterStorage.TrackChangesAndFlush then
+    Inc(ReenterFlushAccepted);
+  if ReenterStorage.TrackChangesUnresolved(Data, Gen) then
+    Inc(ReenterSnapshotVisible);
+  if ReenterStorage.TrackChangesResolve(Gen, True) then
+    Inc(ReenterResolveAccepted);
+  try
+    ReenterStorage.TrackChanges(nil, nil);
+  except
+    on E: ERestStorage do
+      Inc(ReenterConfigRejected);
+  end;
+end;
+{$endif}
 function TRejectDeleteOrm.RecordCanBeUpdated(Table: TOrmClass; ID: TID;
   Action: TOrmEvent; ErrorMsg: PRawUtf8): boolean;
 begin
+  {$ifdef LAB_RESTMEMORY_C1}
+  if ReenterCapture and (ReenterStorage <> nil) and (Action = oeUpdate) then
+    ProbeReentry;
+  {$endif}
   if RejectCapture and (Action = oeUpdate) then
   begin
     Inc(CaptureRejectCalls);
@@ -481,6 +538,12 @@ begin
   Inc(BatchCalls);
   LastResults := nil;
   LastStatus := -1;
+  {$ifdef LAB_RESTMEMORY_C1}
+  if ReenterSend and (ReenterStorage <> nil) then
+    ProbeReentry;
+  if RaiseSend then
+    raise Exception.Create('lab injected send exception before SQL');
+  {$endif}
   if EnteredSend <> nil then
   begin
     EnteredSend.SetEvent;
@@ -573,6 +636,51 @@ begin
   if Predicate <> '' then Q := Q + ' WHERE ' + Predicate;
   FOrm.DB.Execute(Q, Result);
 end;
+procedure TC3EdgeTests.CleanTailAppendDelete;
+var F: TRetryFixture; R: TOrmLabMemoryItem; I, Calls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    for I := 1 to 65 do
+      RequireMemory(F.Memory.Add('row-'+Int64ToUtf8(I), I)=I, 'Seed IDs');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    Check(F.SqlCount = 65, 'Seed cardinality');
+    Check(F.SqlCount('ID BETWEEN 1 AND 65 AND Amount=ID AND LabelText=(''row-'' || ID)') = 65, 'Seed SQL payloads');
+    Calls := F.Orm.BatchCalls;
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean flush');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Repeated clean flush');
+    Check(F.Orm.BatchCalls = Calls, 'Clean flushes send nothing');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(65, R), 'Retrieve final resident');
+      R.Amount := 1000;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Update final resident');
+      Check(F.SqlCount('ID=65 AND Amount=65') = 1, 'Tail not persisted early');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Tail flush');
+      Check(F.Orm.BatchCalls = Calls+1, 'One tail batch');
+      Check(F.SqlCount = 65, 'Tail cardinality');
+      Check(F.SqlCount('ID BETWEEN 1 AND 65 AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID=65 THEN 1000 ELSE ID END') = 65, 'Exact tail update');
+      RequireMemory(F.Memory.Add('row-66', 66)=66, 'Append after clean prefix');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Append flush');
+      Check(F.Orm.BatchCalls = Calls+2, 'One append batch');
+      Check(F.SqlCount = 66, 'Append cardinality');
+      Check(F.SqlCount('ID BETWEEN 1 AND 66 AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID=65 THEN 1000 ELSE ID END') = 66, 'Exact append');
+      RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, 1), 'Delete first');
+      RequireMemory(F.Memory.Server.Orm.Retrieve(66, R), 'Retrieve last');
+      R.Amount := 2000;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Mixed tail update');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Mixed delete and update');
+      Check(F.Orm.BatchCalls = Calls+3, 'One mixed batch');
+      Check(F.SqlCount = 65, 'Mixed cardinality');
+      Check(F.SqlCount('ID BETWEEN 2 AND 66 AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID=65 THEN 1000 WHEN ID=66 THEN 2000 ELSE ID END') = 65, 'Exact mixed rows');
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean after mixed');
+      Check(F.Orm.BatchCalls = Calls+3, 'No residual send');
+      Check(not F.Orm.DB.TransactionActive, 'No transaction left open');
+    finally R.Free end;
+  finally F.Free end;
+end;
+procedure TC3EdgeSuite.Reproduction;
+begin AddCase(TC3EdgeTests) end;
 procedure TRetryMixedTests.RejectedMixedBatch;
 var F: TRetryFixture; A,B,C: TID; R: TOrmLabMemoryItem;
     OldRows, NewRows: RawUtf8; BeforeCalls: Integer; Ok: Boolean;
@@ -827,6 +935,197 @@ procedure TC1BlockedSuite.Reproduction;
 begin AddCase(TC1BlockedTests) end;
 
 {$ifdef LAB_RESTMEMORY_C1}
+procedure TC4EdgeTests.PositionProbe(Mode: Integer);
+const N = 65;
+var F: TRetryFixture; R: TOrmLabMemoryItem; I, K, Calls: Integer;
+    Predicate: RawUtf8;
+  function Dirty(ID: Integer): Boolean;
+  begin
+    case Mode of
+      0: Result := ID = 1;
+      1: Result := ID = 33;
+      2: Result := ID = N;
+      3: Result := (ID >= 31) and (ID <= 35);
+      4: Result := (ID = 1) or (ID = 33) or (ID = N);
+    else Result := True;
+    end;
+  end;
+begin
+  F := TRetryFixture.Create;
+  try
+    for I := 1 to N do
+      RequireMemory(F.Memory.Add('row-'+Int64ToUtf8(I), I)=I, 'Seed IDs');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed');
+    Check(F.SqlCount = N, 'Seed cardinality');
+    Check(F.SqlCount('ID BETWEEN 1 AND 65 AND Amount=ID AND LabelText=(''row-'' || ID)')=N, 'Seed payloads');
+    Calls := F.Orm.BatchCalls;
+    K := 0;
+    Predicate := '';
+    R := TOrmLabMemoryItem.Create;
+    try
+      for I := 1 to N do
+        if Dirty(I) then
+        begin
+          RequireMemory(F.Memory.Server.Orm.Retrieve(I, R), 'Source retrieve');
+          R.Amount := 1000 + I;
+          RequireMemory(F.Memory.Server.Orm.Update(R), 'Source update');
+          if K <> 0 then Predicate := Predicate + ',';
+          Predicate := Predicate + Int64ToUtf8(I);
+          Inc(K);
+        end;
+    finally R.Free end;
+    RequireMemory(K > 0, 'Nonempty dirty selection');
+    Check(F.SqlCount('Amount=ID')=N, 'No early persistence');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Dirty flush');
+    Check(F.Orm.BatchCalls=Calls+1, 'One send');
+    Check(Length(F.Orm.LastResults)=K, 'Exact operation count');
+    Check(F.SqlCount=N, 'Exact cardinality');
+    Check(F.SqlCount('ID BETWEEN 1 AND 65 AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID IN ('+Predicate+') THEN ID+1000 ELSE ID END')=N, 'Exact SQL rows');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean followup');
+    Check(F.Orm.BatchCalls=Calls+1, 'No residual send');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left open');
+  finally F.Free end;
+end;
+
+procedure TC4EdgeTests.FirstDirty;
+begin PositionProbe(0) end;
+procedure TC4EdgeTests.MiddleDirty;
+begin PositionProbe(1) end;
+procedure TC4EdgeTests.LastDirty;
+begin PositionProbe(2) end;
+procedure TC4EdgeTests.ConsecutiveDirty;
+begin PositionProbe(3) end;
+procedure TC4EdgeTests.SparseDirty;
+begin PositionProbe(4) end;
+procedure TC4EdgeTests.DenseDirty;
+begin PositionProbe(5) end;
+
+procedure TC4EdgeTests.MixedOrdering;
+var F: TRetryFixture; R: TOrmLabMemoryItem; I, Calls: Integer;
+    A,B,C,D: TID; Ordered: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    for I := 1 to 65 do
+      RequireMemory(F.Memory.Add('row-'+Int64ToUtf8(I), I)=I, 'Seed IDs');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed');
+    Calls := F.Orm.BatchCalls;
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, 2), 'Delete 2');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem, 4), 'Delete 4');
+    A := F.Memory.Add('row-66', 66);
+    B := F.Memory.Add('row-67', 67);
+    RequireMemory((A=66) and (B=67), 'Appended identities');
+    C := 33; D := 65;
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(C,R), 'Middle retrieve');
+      R.Amount := 1033;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Middle update');
+      RequireMemory(F.Memory.Server.Orm.Retrieve(D,R), 'Tail retrieve');
+      R.Amount := 1065;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Tail update');
+    finally R.Free end;
+    Check(F.SqlCount('Amount=ID')=65, 'No early persistence');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Mixed flush');
+    Check(F.Orm.BatchCalls=Calls+1, 'One mixed send');
+    Ordered := Length(F.Orm.LastResults)=6;
+    if Ordered then
+      Ordered := (F.Orm.LastResults[0]=200) and (F.Orm.LastResults[1]=200) and
+        (F.Orm.LastResults[2]=A) and (F.Orm.LastResults[3]=B) and
+        (F.Orm.LastResults[4]=200) and (F.Orm.LastResults[5]=200);
+    Check(Ordered, 'Delete, add, update outcomes in order');
+    Check(F.SqlCount=65, 'Exact cardinality');
+    Check(F.SqlCount('ID BETWEEN 1 AND 67 AND ID NOT IN (2,4) AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID IN (33,65) THEN ID+1000 ELSE ID END')=65, 'Exact mixed SQL rows');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean followup');
+    Check(F.Orm.BatchCalls=Calls+1, 'No residual send');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left open');
+  finally F.Free end;
+end;
+
+procedure TC4EdgeTests.ReentrantCallbacks;
+var F: TRetryFixture; R: TOrmLabMemoryItem; ID: TID; Calls: Integer;
+begin
+  F := TRetryFixture.Create;
+  try
+    ID := F.Memory.Add('row', 1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed');
+    R := TOrmLabMemoryItem.Create;
+    try
+      RequireMemory(F.Memory.Server.Orm.Retrieve(ID,R), 'Retrieve');
+      R.Amount := 2;
+      RequireMemory(F.Memory.Server.Orm.Update(R), 'Update');
+    finally R.Free end;
+    Calls := F.Orm.BatchCalls;
+    F.Orm.ReenterStorage := F.Memory.Storage;
+    F.Orm.ReenterCapture := True;
+    F.Orm.ReenterSend := True;
+    try
+      Check(F.Memory.Storage.TrackChangesAndFlush, 'Outer flush succeeds');
+      Check(F.Orm.ReenterCalls>=2, 'Capture and send callbacks reached');
+      Check(F.Orm.ReenterFlushAccepted=0, 'No reentrant flush accepted');
+      Check(F.Orm.ReenterSnapshotVisible=0, 'No in-flight snapshot exposed');
+      Check(F.Orm.ReenterResolveAccepted=0, 'No in-flight resolution');
+      Check(F.Orm.ReenterConfigRejected=F.Orm.ReenterCalls, 'Reconfiguration rejected during flush');
+    finally
+      F.Orm.ReenterCapture := False;
+      F.Orm.ReenterSend := False;
+      F.Orm.ReenterStorage := nil;
+    end;
+    Check(F.Orm.BatchCalls=Calls+1, 'One outer send');
+    Check(F.SqlCount('Amount=2 AND LabelText=''row''')=1, 'Exact SQL payload');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean followup');
+    Check(F.Orm.BatchCalls=Calls+1, 'No residual send');
+    F.Memory.Storage.TrackChanges(nil,nil);
+    F.Memory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields,F.Target.Orm);
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Reconfigure after completion');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left open');
+  finally F.Free end;
+end;
+
+procedure TC4EdgeTests.SendException;
+var F: TRetryFixture; Data, Saved: RawUtf8; Gen, Gen2: Int64;
+    Calls: Integer; Rejected: Boolean;
+begin
+  F := TRetryFixture.Create;
+  try
+    RequireMemory(F.Memory.Add('exception-row', 71)>0, 'Add');
+    Calls := F.Orm.BatchCalls;
+    F.Orm.RaiseSend := True;
+    try
+      Check(not F.Memory.Storage.TrackChangesAndFlush, 'Exception reported as failure');
+    finally F.Orm.RaiseSend := False end;
+    Check(F.Orm.BatchCalls=Calls+1, 'One attempted send');
+    Check(F.SqlCount=0, 'No SQL effect');
+    Check(F.Memory.Storage.TrackChangesUnresolved(Saved,Gen), 'Snapshot retained');
+    Check((Saved<>'') and (Gen>0), 'Payload and token retained');
+    Rejected := False;
+    try
+      F.Memory.Storage.TrackChanges(nil,nil);
+    except
+      on E: ERestStorage do Rejected := True;
+    end;
+    Check(Rejected, 'Cannot reconfigure unresolved storage');
+    Check(not F.Memory.Storage.TrackChangesAndFlush, 'No blind retry');
+    Check(F.Orm.BatchCalls=Calls+1, 'No second send');
+    Check(F.Memory.Storage.TrackChangesUnresolved(Data,Gen2), 'Snapshot still available');
+    Check((Data=Saved) and (Gen=Gen2), 'Original payload and token');
+    Check(F.Memory.Storage.TrackChangesResolve(Gen,False), 'Authorize verified nonapplication');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Authorized replay');
+    Check(F.Orm.BatchCalls=Calls+2, 'One explicit replay');
+    Check(F.SqlCount('Amount=71 AND LabelText=''exception-row''')=1, 'Exact SQL payload');
+    Check(F.SqlCount=1, 'Exact cardinality');
+    Check(not F.Memory.Storage.TrackChangesUnresolved(Data,Gen2), 'Snapshot released');
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Clean followup');
+    Check(F.Orm.BatchCalls=Calls+2, 'No residual send');
+    F.Memory.Storage.TrackChanges(nil,nil);
+    Check(F.Memory.Storage.TrackChangesAndFlush, 'Tracking disabled after completion');
+    Check(not F.Orm.DB.TransactionActive, 'No transaction left open');
+  finally F.Free end;
+end;
+
+procedure TC4EdgeSuite.Reproduction;
+begin AddCase(TC4EdgeTests) end;
+
 constructor TC1FlushWorker.Create(AStorage: TRestStorageInMemory);
 begin
   inherited Create(True);
@@ -1798,11 +2097,15 @@ begin
   else if (ParamCount = 1) and (ParamStr(1) = 'mask-diagnostic') then
     RunNativeSuite(TMaskDiagnosticSuite, 'Lab 53E - dirty mask diagnostics')
   else if ParamCount = 0 then RunNativeSuite(TLabSuite, 'Lab 53E - tracking control')
+  else if (ParamCount = 1) and (ParamStr(1) = 'c3-edge') then
+    RunNativeSuite(TC3EdgeSuite, 'Lab 53E - clean prefix and tail regression')
   else if (ParamCount = 1) and (ParamStr(1) = 'issue3') then
     RunNativeSuite(TIssueSuite, 'Lab 53E - issue 3 strict reproduction')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-blocked') then
     RunNativeSuite(TC1BlockedSuite, 'Lab 53E - fail closed unresolved batch')
   {$ifdef LAB_RESTMEMORY_C1}
+  else if (ParamCount = 1) and (ParamStr(1) = 'c4-edge') then
+    RunNativeSuite(TC4EdgeSuite, 'Lab 53E - C4 positions, ordering and lifecycle')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-concurrent') then
     RunNativeSuite(TC1ConcurrentSuite, 'Lab 53E - concurrent tracking and repeated rejection')
   else if (ParamCount = 1) and (ParamStr(1) = 'c1-capture') then
