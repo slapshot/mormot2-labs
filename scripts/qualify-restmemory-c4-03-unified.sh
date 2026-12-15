@@ -82,7 +82,7 @@ export GIT_TERMINAL_PROMPT=0 GIT_PAGER=cat PAGER=cat LC_ALL=C
 export FPC_BIN
 FPC_BIN="$(command -v "${FPC_BIN:-fpc}")" || stop 'FPC launcher not found'
 [[ "$("$FPC_BIN" -iV)" == 3.2.5 ]] || stop 'Expected FPC 3.2.5'
-PPC="$("$FPC_BIN" -PB")"
+PPC="$("$FPC_BIN" -PB)"
 PPC="$(command -v "$PPC")" || stop 'Cannot resolve ppcx64 reported by FPC -PB'
 check_hash 1720852b9415e8db1257310527223fd2868e0c3246f2e4756acfb59e19bcc07b "$FPC_BIN"
 check_hash cc98884fbf4e26649a7c3910112c1b9cb74f2563a365335686500ce1ee143e13 "$PPC"
