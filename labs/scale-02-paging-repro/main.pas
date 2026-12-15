@@ -6,7 +6,8 @@ uses
   {$I mormot.uses.inc}
   SysUtils, mormot.core.base, mormot.core.test, mormot.orm.base,
   mormot.orm.core, mormot.orm.server, mormot.rest.core, mormot.rest.server,
-  mormot.rest.sqlite3, mormot.db.raw.sqlite3.static, lab.native.runner;
+  mormot.rest.sqlite3, mormot.db.raw.sqlite3,
+  mormot.db.raw.sqlite3.static, lab.native.runner;
 
 type
   TOrmPagingRow = class(TOrmCaseSensitive)
