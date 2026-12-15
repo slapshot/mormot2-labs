@@ -140,7 +140,8 @@ RT="$(mktemp -d /tmp/m2c4u-XXXXXXXX)"
   printf 'WORKTREES=%s\nRUNTIME=%s\nSTATIC=%s\n' "$W" "$RT" "$STATIC"
   printf 'FPC=%s\nPPC=%s\nSQLITE=%s\nOPENSSL=%s\n' "$FPC_BIN" "$PPC" "$SQLITE_LIB" "$OPENSSL_VERSION"
   sha256sum "$FPC_BIN" "$PPC" "$SQLITE_LIB" \
-    "$STATIC/sha512-x64sse4.o" "$STATIC/crc32c64.o" "$STATIC/libdeflatepas.a" "$RUN/runner.sh"
+    "$STATIC/sha512-x64sse4.o" "$STATIC/crc32c64.o" "$STATIC/libdeflatepas.a" \
+    "$RUN/runner.sh" "$SCRIPT_DIR/summarize-restmemory-c4-03-unified.py"
   if [[ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor ]]; then
     printf 'cpu0_governor='
     cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
@@ -186,7 +187,11 @@ for v in "${VARIANTS[@]}"; do
   done
   git -C "$W/fw-$v" diff --quiet HEAD -- src || stop "Framework source modified: $v"
   git -C "$W/labs-$v" diff --exit-code HEAD || stop "Labs source modified: $v"
-  sha256sum "$W/fw-$v/$UNIT" >> "$RUN/provenance.log"
+  [[ "$(git hash-object --no-filters "$W/labs-$v/labs/$LAB/main.pas")" == 3cee0cf50d51614224844df5231530e8c16aa1d9 ]] ||
+    stop "Lab 53E source blob mismatch: $v"
+  [[ "$(git hash-object --no-filters "$W/labs-$v/scripts/build-labs.sh")" == 8a47437f81f35d1ba9f09fd7200ebce2d44f3400 ]] ||
+    stop "Lab build script blob mismatch: $v"
+  sha256sum "$W/fw-$v/$UNIT" "$W/labs-$v/labs/$LAB/main.pas"     "$W/labs-$v/scripts/build-labs.sh" >> "$RUN/provenance.log"
 done
 
 export LAB_SQLITE_MODE=dynamic LAB_MEMORY_MANAGER=rtl
