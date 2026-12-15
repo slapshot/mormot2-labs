@@ -24,3 +24,5 @@ HTTP/resident catalog, concurrent read model, ASYNC and DURABLE analytics and pr
 SCALE-01 vertical research closed with negative durable capacity result; do not rerun D5/D5E unchanged. A source reviewed / candidate / NOT RUN; [lab and revised sequence](../labs/scale-02-horizontal/README.md). B lifecycle, C HAProxy, D read models, E HA boundaries.
 
 SCALE-02A executed: [local functional PASS](evidence/2026-12-14-scale-02a.md), 56/56, HeapTrc zero; B1 next. No remote or HA claim.
+
+SCALE-02B1: [lifecycle PASS, mixed paging FAIL](evidence/2026-12-15-scale-02b1.md); B1-R1 direct reproduction before transport.
