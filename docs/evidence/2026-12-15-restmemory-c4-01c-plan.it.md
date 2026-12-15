@@ -4,7 +4,7 @@
 
 ## Motivazione
 
-Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suite ORM include `TTestSqliteMemory.StorageTrackChanges` in `test/test.orm.sqlite3.pas), oltre ai test ORM, SQLite, client/server e multithread. Il diff framework official→C4 è stato verificato e contiene soltanto `src/orm/mormot.orm.storage.pas`; progetto test e unità ORM/thread interessate sono identici tra official, C3 e C4.
+Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suite ORM include `TTestSqliteMemory.StorageTrackChanges` in `test/test.orm.sqlite3.pas`, oltre ai test ORM, SQLite, client/server e multithread. Il diff framework official→C4 è stato verificato e contiene soltanto `src/orm/mormot.orm.storage.pas`; progetto test e unità ORM/thread interessate sono identici tra official, C3 e C4.
 
 ## Revisioni
 
