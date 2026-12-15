@@ -1,6 +1,16 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4-02b` · C4-02A completed · C4-02B native and paired performance qualification PASS; candidate remains isolated.
+## 15 December — C4-03 unified six-way comparison prepared (NOT RUN)
+
+- Dedicated branch: feature/lab-restmemory-c4-03-unified, derived from the qualified C4-02B Labs branch. The prior feature/lab-restmemory-c4-02b branch remains unchanged.
+- Plan: docs/evidence/2026-12-15-restmemory-c4-03-unified-plan.md and its Italian counterpart.
+- Runner: scripts/qualify-restmemory-c4-03-unified.sh; paired-data summarizer: scripts/summarize-restmemory-c4-03-unified.py.
+- Immutable framework chain verified on slapshot/mORMot2: Official 80bfb37e → C1 0b6e475c → C2 83dcba68 → C3 e2b75fd6 → C4-01 724ad6d5 → C4-02B 4057ba7e. Every adjacent commit is one commit ahead and changes only src/orm/mormot.orm.storage.pas. Exact source blob IDs are pinned in the plan and runner.
+- Measured Labs source remains pinned to 05858a54e9f58eb3ce92b327a66bb7d2e0046190 from feature/lab-restmemory-c4-02b.
+- Planned gates: official 21-group headless suite on all six revisions; 13 native probes in debug and O2 profiles on C1 through C4-02B; 450 fresh benchmark processes (six variants × three cardinalities × one warmup plus 24 matched blocks). All performance binaries use identical O2 defines with LAB_RESTMEMORY_C1 disabled.
+- The runner and summarizer are committed but have NOT been executed on Omarchy. No PASS is claimed. No framework source, upstream branch, Labs dev or main was modified; no merge or PR was created.
+
+Updated 2026-12-15 (Europe/Rome) · Branch feature/lab-restmemory-c4-03-unified · C4-02B qualified; unified six-way comparison prepared, not run.
 
 ## 15 December — C4-02A characterization and C4-02B qualification completed
 
