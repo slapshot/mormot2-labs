@@ -1,14 +1,18 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B candidate ready, NOT RUN.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C official regression pending.
+
+## 15 December — C4-01B verified PASS
+
+- [C4-01B evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md): 1708/1708 assertions, 52/52 native executions, 26/26 debug HeapTrc logs with zero unfreed blocks; four C3/C4 debug/optimized builds, exit 0. Historical 21-assertion C3-R1 edge probe and 107 new edge/lifecycle assertions pass against both revisions. FPC/SQLite/static dependency pins match. No performance benchmark in this gate. C4-01C official headless regression and final lifecycle review remain open.
 
 ## 15 December — C4-01A verified PASS
 
-- [C4-01A evidence](docs/evidence/2026-12-15-restmemory-c4-01a.md): 1196/1196 assertions, 44 native executions, 22 zero-block HeapTrc reports, 150 benchmarks, exit 0; independently recomputed statistics. FPC/SQLite pins matched and C3 release hash matches historical binary. At 100k C4/C3 paired medians insert -0.084%, sparse -0.287%, dense -0.005%, idle -0.696%, HWM 0%; all IQRs include zero. No systematic regression observed; no speedup or statistical equivalence established. C4-01B remains to be implemented/qualified.
+- [C4-01A evidence](docs/evidence/2026-12-15-restmemory-c4-01a.md): 1196/1196 assertions, 44 native executions, 22 zero-block HeapTrc reports, 150 benchmarks, exit 0; independently recomputed statistics. FPC/SQLite pins matched and C3 release hash matches historical binary. At 100k C4/C3 paired medians insert -0.084%, sparse -0.287%, dense -0.005%, idle -0.696%, HWM 0%; all IQRs include zero. No systematic regression observed; no speedup or statistical equivalence established. C4-01B native edge/lifecycle gate PASS; C4-01C official headless regression and lifecycle review remain before C4-02.
 
 ## 15 December — C3 recovered and C4-01 implemented
 
-- [Recovery and C4-01 candidate](docs/evidence/2026-12-15-restmemory-c4-01-candidate.md): original sources recovered and published to the personal fork; remote C3 checksum matched. Framework branch research/restmemory-c4, candidate `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`. Structural refactor only, no build or runtime test. Host toolchain and historical runner/edge probe verification pending.
+- [Recovery and C4-01 candidate](docs/evidence/2026-12-15-restmemory-c4-01-candidate.md): original sources recovered and published to the personal fork; remote C3 checksum matched. Framework branch research/restmemory-c4, candidate `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`. At initial candidate creation no build/runtime test had been run; this was subsequently superseded by C4-01A and C4-01B qualification. C3 remains frozen.
 
 ## Historical 15 December — initial recovery blocker (resolved)
 
@@ -27,7 +31,7 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
-- **C4-01B ready, NOT RUN:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md) · [runner](scripts/qualify-restmemory-c4-01b.sh). Historical probe preserved, 107 new assertions per profile/variant. Historical static dependency pins recovered. C4-01A remains PASS; run local preflight and C3/C4 native comparison. Official regressions and remaining lifecycle review open; no C4-02 before qualification.
+- **C4-01B PASS:** [evidence](docs/evidence/2026-12-15-restmemory-c4-01b.md) · [raw archive](docs/evidence/attachments/RESTMEMORY-C4-01B-20261215-160211-KsZkuBia.tar.xz) · [runner](scripts/qualify-restmemory-c4-01b.sh). 1708/1708 assertions, 52/52 executions, 26/26 zero-block HeapTrc reports; C3 and C4 pass the same 427-assertion profile. C4-01C remains: official headless regression on exact official/C3/C4 pins and final lifecycle/ownership review. No C4-02 before C4-01C PASS.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.
