@@ -1936,12 +1936,19 @@ procedure TMaskDiagnosticSuite.Reproduction;
 begin AddCase(TMaskDiagnosticTests) end;
 
 // Release-only performance experiment. Correctness oracles remain native.
-procedure RunFlushBenchmark(N: Integer; Diagnostic, Observe: Boolean);
+procedure RunFlushBenchmark(N: Integer; Diagnostic, Observe: Boolean;
+  PositionOrder: Integer);
+const
+  PositionOrders: array[0..5,0..2] of Byte =
+    ((0,1,2), (0,2,1), (1,0,2), (1,2,0), (2,0,1), (2,1,0));
+  PositionNames: array[0..2] of string =
+    ('single-first', 'single-middle', 'single-last');
 var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     Engine: TRestOrmServerDB;
-    I,K,MiddleID: Integer;
+    I,K,MiddleID,Step,Scenario,DirtyID,DirtyOffset: Integer;
     T0,T1,InsertUs,SparseUs,DenseUs,IdleUs: Int64;
     FirstDirtyUs,MiddleDirtyUs,LastDirtyUs,SparseTailUs: Int64;
+    PositionTimes: array[0..2] of Int64;
     ExpectedAmount,V: RawUtf8;
   procedure VerifyRows(const AmountExpr: RawUtf8);
   var Actual: Int64; Predicate: RawUtf8;
@@ -2007,6 +2014,24 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     RequireMemory(Ok, 'Flush failed: '+Phase);
     Result := EndUs-StartUs;
   end;
+  procedure MeasureSparseHead;
+  begin
+    UpdateRowsRange(1,K,N);
+    SparseUs := MeasureFlush('sparse-head');
+    ExpectedAmount := 'CASE WHEN ID<='+Int64ToUtf8(K)+
+      ' THEN ID+'+Int64ToUtf8(N)+' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+    MemoryReport('after_sparse_head');
+  end;
+  procedure MeasureSparseTail;
+  begin
+    UpdateRowsRange(N-K+1,K,6*N);
+    SparseTailUs := MeasureFlush('sparse-tail');
+    ExpectedAmount := 'CASE WHEN ID>='+Int64ToUtf8(N-K+1)+
+      ' THEN ID+'+Int64ToUtf8(6*N)+' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+    MemoryReport('after_sparse_tail');
+  end;
 begin
   M := nil;
   Target := nil;
@@ -2056,46 +2081,47 @@ begin
     VerifyRows(ExpectedAmount);
     MemoryReport('after_insert');
 
-    // Existing sparse-head and dense workloads are retained unchanged.
-    UpdateRows(K,N);
-    SparseUs := MeasureFlush('sparse-head');
-    ExpectedAmount := 'CASE WHEN ID<='+Int64ToUtf8(K)+
-      ' THEN ID+'+Int64ToUtf8(N)+' ELSE ID END';
-    VerifyRows(ExpectedAmount);
-    MemoryReport('after_sparse_head');
+    // Balance sparse-head and sparse-tail order across the six order slots.
+    if (PositionOrder mod 2)=0 then
+    begin
+      MeasureSparseHead;
+      MeasureSparseTail;
+    end
+    else
+    begin
+      MeasureSparseTail;
+      MeasureSparseHead;
+    end;
 
+    // Dense workload remains a separate full-table update.
     UpdateRows(N,2*N);
     DenseUs := MeasureFlush('dense');
     ExpectedAmount := 'ID+'+Int64ToUtf8(2*N);
     VerifyRows(ExpectedAmount);
     MemoryReport('after_dense');
 
-    // Characterize C3's first-dirty discovery at first, middle and last positions.
-    UpdateRow(1,3*N);
-    FirstDirtyUs := MeasureFlush('single-first');
-    ExpectedAmount := 'CASE WHEN ID=1 THEN '+Int64ToUtf8(1+3*N)+
-      ' ELSE ('+ExpectedAmount+') END';
-    VerifyRows(ExpectedAmount);
-
-    UpdateRow(MiddleID,4*N);
-    MiddleDirtyUs := MeasureFlush('single-middle');
-    ExpectedAmount := 'CASE WHEN ID='+Int64ToUtf8(MiddleID)+' THEN '+
-      Int64ToUtf8(MiddleID+4*N)+' ELSE ('+ExpectedAmount+') END';
-    VerifyRows(ExpectedAmount);
-
-    UpdateRow(N,5*N);
-    LastDirtyUs := MeasureFlush('single-last');
-    ExpectedAmount := 'CASE WHEN ID='+Int64ToUtf8(N)+' THEN '+
-      Int64ToUtf8(N+5*N)+' ELSE ('+ExpectedAmount+') END';
-    VerifyRows(ExpectedAmount);
-
-    // Same 1% sparse cardinality as the head case, but at the tail.
-    UpdateRowsRange(N-K+1,K,6*N);
-    SparseTailUs := MeasureFlush('sparse-tail');
-    ExpectedAmount := 'CASE WHEN ID>='+Int64ToUtf8(N-K+1)+
-      ' THEN ID+'+Int64ToUtf8(6*N)+' ELSE ('+ExpectedAmount+') END';
-    VerifyRows(ExpectedAmount);
-    MemoryReport('after_sparse_tail');
+    // Rotate first/middle/last order across repetitions to avoid phase-order bias.
+    for Step := 0 to 2 do
+    begin
+      Scenario := PositionOrders[PositionOrder,Step];
+      case Scenario of
+        0:
+          begin DirtyID := 1; DirtyOffset := 3*N end;
+        1:
+          begin DirtyID := MiddleID; DirtyOffset := 4*N end;
+      else
+        begin DirtyID := N; DirtyOffset := 5*N end;
+      end;
+      UpdateRow(DirtyID,DirtyOffset);
+      PositionTimes[Scenario] := MeasureFlush(PositionNames[Scenario]);
+      ExpectedAmount := 'CASE WHEN ID='+Int64ToUtf8(DirtyID)+
+        ' THEN '+Int64ToUtf8(DirtyID+DirtyOffset)+
+        ' ELSE ('+ExpectedAmount+') END';
+      VerifyRows(ExpectedAmount);
+    end;
+    FirstDirtyUs := PositionTimes[0];
+    MiddleDirtyUs := PositionTimes[1];
+    LastDirtyUs := PositionTimes[2];
 
     QueryPerformanceMicroSeconds(T0);
     for I := 1 to 100 do
@@ -2105,12 +2131,16 @@ begin
     VerifyRows(ExpectedAmount);
     MemoryReport('after_idle');
 
-    // Keep the original line format for the existing C4-01 aggregator.
     WriteLn('FLUSH_BENCH rows=',N,' sparse_rows=',K,' insert_us=',InsertUs,
       ' sparse_us=',SparseUs,' dense_us=',DenseUs,' idle100_us=',IdleUs);
     WriteLn('FLUSH_POSITION_BENCH rows=',N,' first_dirty_us=',FirstDirtyUs,
       ' middle_dirty_us=',MiddleDirtyUs,' last_dirty_us=',LastDirtyUs,
       ' sparse_tail_us=',SparseTailUs);
+    WriteLn('FLUSH_ORDER order=',PositionOrder,' positions=',
+      PositionNames[PositionOrders[PositionOrder,0]],',',
+      PositionNames[PositionOrders[PositionOrder,1]],',',
+      PositionNames[PositionOrders[PositionOrder,2]],
+      ' sparse=',IfThen((PositionOrder mod 2)=0,'head-tail','tail-head'));
     Flush(Output);
   finally
     R.Free;
@@ -2119,9 +2149,12 @@ begin
   end;
 end;
 
-var BenchRows: Integer;
+var BenchRows, BenchOrder: Integer;
 begin
-  if (ParamCount = 2) and
+  BenchOrder := 0;
+  if (ParamCount = 3) and not TryStrToInt(ParamStr(3), BenchOrder) then
+    BenchOrder := -1;
+  if ((ParamCount = 2) or (ParamCount = 3)) and
      ((ParamStr(1) = 'flush-bench') or (ParamStr(1) = 'flush-diagnose') or
       (ParamStr(1) = 'flush-observe')) and
      TryStrToInt(ParamStr(2), BenchRows) and
@@ -2129,7 +2162,7 @@ begin
   begin
     try
       RunFlushBenchmark(BenchRows, ParamStr(1) <> 'flush-bench',
-        ParamStr(1) = 'flush-observe');
+        ParamStr(1) = 'flush-observe', BenchOrder);
       ExitCode := 0;
     except
       on E: Exception do
