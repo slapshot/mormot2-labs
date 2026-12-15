@@ -14,7 +14,7 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 
 ## Execution protocol
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `803a203b0a5624149da51a7ba0a3a90993c6cf2def1f4414e658f8002f721065`.
 
 - Three isolated detached worktrees, three independent builds and three sequential full headless runs. No source modifications.
 - FPC 3.2.5, x86-64 O3 and mORMot x64mm configuration, matching the prior FULL-R1C profile.
@@ -23,7 +23,7 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 - Each executable is built and run under a short `/tmp` path to avoid the previously observed Unix-domain socket path-length failure. Runtime temp directories are also short.
 - Run command: `mormot2tests --nontp --fullthreads`. No Oracle credentials or external database credentials are supplied; UI coverage is not built.
 - The parser requires 21 group summaries per variant, identical group names, zero failures in every group, reconciliation of group totals with the overall assertion count, a successful final terminator and exit code zero. Assertion totals may vary in time/concurrency-sensitive tests; equality of totals is not required.
-- The runner creates a local evidence archive even on failure. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
+- The runner uses `core.whitespace=cr-at-eol` for the upstream CRLF Pascal source, preserving all other whitespace checks without rewriting source files. This exact Git command was validated against a synthetic CRLF diff. The runner creates a local evidence archive even on failure. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
 
 ## Static source/lifecycle review — PASS (15 December, source-level)
 

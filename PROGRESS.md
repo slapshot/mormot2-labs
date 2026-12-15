@@ -8,7 +8,7 @@ Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 
 
 ## 15 December — C4-01C runner published (NOT RUN)
 
-- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. Bash and embedded Python syntax checked; **not executed**. Raw logs stay local. The official headless C4-01C suite must PASS before C4-02; concurrent destruction remains out of scope.
+- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `803a203b0a5624149da51a7ba0a3a90993c6cf2def1f4414e658f8002f721065`) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. CRLF-aware `git diff --check` added after the first run exposed the unit's native CRLF endings; verified against a synthetic CRLF Git diff. Runner updated; official regression still **not executed**. Raw logs stay local. The official headless C4-01C suite must PASS before C4-02; concurrent destruction remains out of scope.
 
 ## 15 December — C4-01B verified PASS
 

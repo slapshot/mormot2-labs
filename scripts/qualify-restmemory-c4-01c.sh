@@ -142,7 +142,9 @@ done
 [[ "$(git --git-dir="$W/framework.git" rev-parse "$C4^")" == "$C3" ]]
 [[ "$(git --git-dir="$W/framework.git" diff --name-only "$OFFICIAL" "$C4")" == "$UNIT" ]] ||
   stop 'Official-to-C4 diff is not limited to mormot.orm.storage.pas'
-git --git-dir="$W/framework.git" diff --check "$OFFICIAL" "$C4"
+# The upstream Pascal unit is CRLF; tell Git to treat CR as the line terminator,
+# while still rejecting other trailing whitespace in added lines.
+git --git-dir="$W/framework.git" -c core.whitespace=cr-at-eol diff --check "$OFFICIAL" "$C4"
 
 for variant in official c3 c4; do
   case "$variant" in

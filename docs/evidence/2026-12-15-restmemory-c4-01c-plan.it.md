@@ -14,7 +14,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 
 ## Protocollo
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `803a203b0a5624149da51a7ba0a3a90993c6cf2def1f4414e658f8002f721065`.
 
 - Tre worktree detached isolati, tre build indipendenti e tre esecuzioni headless complete in sequenza. Nessuna modifica ai sorgenti.
 - FPC 3.2.5, x86-64 O3 e configurazione mORMot x64mm, come il precedente profilo FULL-R1C.
@@ -23,7 +23,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 - Ogni eseguibile viene compilato ed eseguito sotto un percorso corto `/tmp`, per evitare il precedente problema di lunghezza dei socket Unix. Anche le directory temporanee runtime sono corte.
 - Comando: `mormot2tests --nontp --fullthreads`. Nessuna credenziale Oracle o di database esterni; UI esclusa dalla build.
 - Il parser richiede 21 riepiloghi di gruppo per variante, nomi dei gruppi identici, zero fallimenti per ogni gruppo, quadratura tra somme dei gruppi e totale, terminatore finale PASS ed exit code zero. I totali di asserzioni possono variare nei test sensibili a tempo/concorrenza; non è richiesta uguaglianza dei conteggi.
-- Il runner crea un archivio locale anche in caso di fallimento. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
+- Il runner usa `core.whitespace=cr-at-eol` per il sorgente Pascal upstream in CRLF, mantenendo gli altri controlli whitespace senza riscrivere i file. Il comando Git esatto è stato verificato su un diff CRLF sintetico. Il runner crea un archivio locale anche in caso di fallimento. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
 
 ## Review statica sorgente/lifecycle — PASS (15 dicembre, sola analisi sorgente)
 

@@ -8,7 +8,7 @@ Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` 
 
 ## 15 dicembre — Runner C4-01C pubblicato (NON ESEGUITO)
 
-- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Sintassi Bash e Python verificata; **non eseguito**. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
+- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `803a203b0a5624149da51a7ba0a3a90993c6cf2def1f4414e658f8002f721065`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Dopo il primo tentativo, il controllo `git diff --check` è stato reso consapevole delle terminazioni CRLF native dell'unità; verificato su un diff Git CRLF sintetico. Runner aggiornato; regressione ufficiale ancora **non eseguita**. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
 
 ## 15 dicembre — C4-01B PASS verificato
 
