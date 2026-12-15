@@ -29,7 +29,7 @@ The existing Lab 53E native probes cover first/middle/last dirty records, consec
 
 - Baseline C4-01: `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`.
 - Candidate C4-02B: `4057ba7ec219c60e0e183d0115647e35c4698cb1`.
-- Lab branch: `feature/lab-restmemory-c4-02b`; benchmark source commit `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; qualification runner commit `f46ca0fedf550f245e13d8542415066d9bebb03b`.
+- Lab branch: `feature/lab-restmemory-c4-02b`; benchmark source commit `05858a54e9f58eb3ce92b327a66bb7d2e0046190`; qualification runner commit `9372e557717b30d47290924a600aa537e2ed7dc5`.
 - Native gate: 13 probes, 427 assertions per build/profile; baseline and candidate; debug and benchmark builds; HeapTrc in debug. Expected total: 1,708 assertions, 52 probe executions and 26 HeapTrc reports.
 - Performance gate: 1k/10k/100k rows, one warmup and 24 matched pairs per size. Six permutations balance first/middle/last order; sparse head/tail order alternates. Same FPC, SQLite, allocator and static dependencies.
 - Report absolute medians, paired candidate/baseline percentage changes, inclusive IQR, direction counts and VmHWM. A sparse-tail gain is not sufficient by itself: first-dirty and dense workloads must not regress materially.
