@@ -19,6 +19,9 @@ set +e
   git -C "$MORMOT_DIR" rev-parse HEAD
   [[ -z "$(git -C "$MORMOT_DIR" status --porcelain)" ]] || { echo 'Upstream working tree not clean'; exit 2; }
   echo "Expected upstream revision: $LAB_MORMOT_SHA"
+  if [[ -n "${LAB_STATIC_ASSET_SOURCE:-}" ]]; then
+    echo "Static support assets reused from: $LAB_STATIC_ASSET_SOURCE"
+  fi
   "${FPC_BIN:-fpc}" -iV
   bash scripts/test-native.sh scale-02-paging-repro
 ) 2>&1 | tee "$EV/gate.log"

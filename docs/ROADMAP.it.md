@@ -26,3 +26,6 @@ Ricerca verticale chiusa con capacità DURABLE non qualificata; non ripetere D5/
 SCALE-02A eseguito: [PASS funzionale locale](evidence/2026-12-14-scale-02a.it.md), 56/56, HeapTrc zero; prossimo B1. Nessuna qualifica remota o HA.
 
 SCALE-02B1: [lifecycle PASS, paging misto FAIL](evidence/2026-12-15-scale-02b1.it.md); riproduzione B1-R1 diretta prima del trasporto.
+
+
+SCALE-02B1-R1: runtime ORM diretta sul pin `18b2c462` conferma la divergenza (22/368 fallimenti; limit 0/3 PASS, 1/2 FAIL). Master `4bc5260` esaminato nel sorgente ma runtime non testato: mancavano i supporti statici ignorati da Git nel worktree temporaneo. [Evidenze](evidence/2026-12-15-scale-02b1-r1.it.md); predisposto runner master-only con bundle locale in worktree isolato. Nessuna patch upstream.
