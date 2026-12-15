@@ -8,11 +8,11 @@ Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` 
 
 ## 15 dicembre — Runner C4-01C pubblicato (NON ESEGUITO)
 
-- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Sintassi Bash e Python verificata; **non eseguito**. Log grezzi locali. C4-01C e review lifecycle finale devono superare il gate prima di C4-02.
+- [Runner regressione headless official/C3/C4](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`) e [protocollo](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Ricompila le tre revisioni esatte con FPC 3.2.5, x64mm/O3, SQLite dinamica 3.54.1 alt1 e OpenSSL 4.1.1; esegue `mormot2tests --nontp --fullthreads` in sequenza e sotto percorsi `/tmp` corti. Richiede 21 gruppi, zero fallimenti e quadratura dei conteggi. Sintassi Bash e Python verificata; **non eseguito**. Log grezzi locali. La suite headless ufficiale C4-01C deve superare il gate prima di C4-02; la distruzione concorrente resta fuori ambito.
 
 ## 15 dicembre — C4-01B PASS verificato
 
-- [Evidenza C4-01B](docs/evidence/2026-12-15-restmemory-c4-01b.it.md): 1708/1708 asserzioni, 52/52 esecuzioni native, 26/26 log HeapTrc debug senza blocchi residui; quattro build C3/C4 debug/ottimizzate, exit 0. Il probe edge storico C3-R1 da 21 asserzioni e 107 nuove asserzioni edge/lifecycle superati su entrambe le revisioni. Pin FPC/SQLite/dipendenze statiche coincidenti. Nessun benchmark prestazionale in questo gate. C4-01C (suite headless ufficiale e review lifecycle finale) resta aperto.
+- [Evidenza C4-01B](docs/evidence/2026-12-15-restmemory-c4-01b.it.md): 1708/1708 asserzioni, 52/52 esecuzioni native, 26/26 log HeapTrc debug senza blocchi residui; quattro build C3/C4 debug/ottimizzate, exit 0. Il probe edge storico C3-R1 da 21 asserzioni e 107 nuove asserzioni edge/lifecycle superati su entrambe le revisioni. Pin FPC/SQLite/dipendenze statiche coincidenti. Nessun benchmark prestazionale in questo gate. Resta aperta la regressione headless ufficiale C4-01C; la distruzione concorrente resta fuori ambito.
 
 ## 15 dicembre — C4-01A PASS verificato
 
