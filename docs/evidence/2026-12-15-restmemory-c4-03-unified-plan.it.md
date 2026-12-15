@@ -35,6 +35,8 @@ La comparazione GitHub conferma che ogni candidato è esattamente un commit dopo
 - Repository: slapshot/mormot2-labs
 - Branch che contiene la campagna C4-02B qualificata: feature/lab-restmemory-c4-02b
 - Commit del sorgente test/benchmark: 05858a54e9f58eb3ce92b327a66bb7d2e0046190
+- Git blob main.pas del Lab 53E: 3cee0cf50d51614224844df5231530e8c16aa1d9
+- Git blob scripts/build-labs.sh: 8a47437f81f35d1ba9f09fd7200ebce2d44f3400
 - Lab: 53e-restmemory-tracking
 - Entry point di compilazione: scripts/build-labs.sh
 
