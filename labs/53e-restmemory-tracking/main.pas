@@ -1939,13 +1939,17 @@ begin AddCase(TMaskDiagnosticTests) end;
 procedure RunFlushBenchmark(N: Integer; Diagnostic, Observe: Boolean);
 var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     Engine: TRestOrmServerDB;
-    I,K: Integer; T0,T1, InsertUs,SparseUs,DenseUs,IdleUs: Int64;
-    V: RawUtf8;
-  procedure VerifyRows(const Predicate: RawUtf8);
-  var Actual: Int64;
+    I,K,MiddleID: Integer;
+    T0,T1,InsertUs,SparseUs,DenseUs,IdleUs: Int64;
+    FirstDirtyUs,MiddleDirtyUs,LastDirtyUs,SparseTailUs: Int64;
+    ExpectedAmount,V: RawUtf8;
+  procedure VerifyRows(const AmountExpr: RawUtf8);
+  var Actual: Int64; Predicate: RawUtf8;
   begin
     Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem', Actual);
     RequireMemory(Actual=N, 'Exact SQL cardinality');
+    Predicate := 'ID BETWEEN 1 AND '+Int64ToUtf8(N)+
+      ' AND LabelText=(''row-'' || ID) AND Amount=(' + AmountExpr + ')';
     Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ' + Predicate, Actual);
     RequireMemory(Actual=N, 'Exact SQL identities and payloads');
     RequireMemory(not Engine.DB.TransactionActive, 'No active SQL transaction');
@@ -1964,15 +1968,24 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
       end;
     finally CloseFile(F) end;
   end;
-  procedure UpdateRows(Count, Offset: Integer);
-  var J: Integer;
+  procedure UpdateRowsRange(FirstID, Count, Offset: Integer);
+  var J,ID: Integer;
   begin
-    for J := 1 to Count do
+    for J := 0 to Count-1 do
     begin
-      RequireMemory(M.Server.Orm.Retrieve(J, R), 'Source retrieve');
-      R.Amount := Int64(J)+Offset;
+      ID := FirstID+J;
+      RequireMemory(M.Server.Orm.Retrieve(ID, R), 'Source retrieve');
+      R.Amount := Int64(ID)+Offset;
       RequireMemory(M.Server.Orm.Update(R), 'Source update');
     end;
+  end;
+  procedure UpdateRows(Count, Offset: Integer);
+  begin
+    UpdateRowsRange(1, Count, Offset);
+  end;
+  procedure UpdateRow(ID, Offset: Integer);
+  begin
+    UpdateRowsRange(ID, 1, Offset);
   end;
   function MeasureFlush(const Phase: string): Int64;
   var StartUs, EndUs: Int64; Ok: Boolean;
@@ -2033,35 +2046,71 @@ begin
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
     R := TOrmLabMemoryItem.Create;
     K := N div 100;
+    MiddleID := (N div 2)+1;
     for I := 1 to N do
       RequireMemory(M.Add('row-'+Int64ToUtf8(I), I)=I, 'Synthetic sequential ID');
     RequireMemory(M.Storage.Count=N, 'Source cardinality');
     MemoryReport('before_insert');
     InsertUs := MeasureFlush('insert');
-    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
-      ' AND LabelText=(''row-'' || ID) AND Amount=ID');
+    ExpectedAmount := 'ID';
+    VerifyRows(ExpectedAmount);
     MemoryReport('after_insert');
+
+    // Existing sparse-head and dense workloads are retained unchanged.
     UpdateRows(K,N);
-    SparseUs := MeasureFlush('sparse');
-    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
-      ' AND LabelText=(''row-'' || ID) AND Amount=CASE WHEN ID<='+Int64ToUtf8(K)+
-      ' THEN ID+'+Int64ToUtf8(N)+' ELSE ID END');
-    MemoryReport('after_sparse');
+    SparseUs := MeasureFlush('sparse-head');
+    ExpectedAmount := 'CASE WHEN ID<='+Int64ToUtf8(K)+
+      ' THEN ID+'+Int64ToUtf8(N)+' ELSE ID END';
+    VerifyRows(ExpectedAmount);
+    MemoryReport('after_sparse_head');
+
     UpdateRows(N,2*N);
     DenseUs := MeasureFlush('dense');
-    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
-      ' AND LabelText=(''row-'' || ID) AND Amount=ID+'+Int64ToUtf8(2*N));
+    ExpectedAmount := 'ID+'+Int64ToUtf8(2*N);
+    VerifyRows(ExpectedAmount);
     MemoryReport('after_dense');
+
+    // Characterize C3's first-dirty discovery at first, middle and last positions.
+    UpdateRow(1,3*N);
+    FirstDirtyUs := MeasureFlush('single-first');
+    ExpectedAmount := 'CASE WHEN ID=1 THEN '+Int64ToUtf8(1+3*N)+
+      ' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+
+    UpdateRow(MiddleID,4*N);
+    MiddleDirtyUs := MeasureFlush('single-middle');
+    ExpectedAmount := 'CASE WHEN ID='+Int64ToUtf8(MiddleID)+' THEN '+
+      Int64ToUtf8(MiddleID+4*N)+' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+
+    UpdateRow(N,5*N);
+    LastDirtyUs := MeasureFlush('single-last');
+    ExpectedAmount := 'CASE WHEN ID='+Int64ToUtf8(N)+' THEN '+
+      Int64ToUtf8(N+5*N)+' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+
+    // Same 1% sparse cardinality as the head case, but at the tail.
+    UpdateRowsRange(N-K+1,K,6*N);
+    SparseTailUs := MeasureFlush('sparse-tail');
+    ExpectedAmount := 'CASE WHEN ID>='+Int64ToUtf8(N-K+1)+
+      ' THEN ID+'+Int64ToUtf8(6*N)+' ELSE ('+ExpectedAmount+') END';
+    VerifyRows(ExpectedAmount);
+    MemoryReport('after_sparse_tail');
+
     QueryPerformanceMicroSeconds(T0);
     for I := 1 to 100 do
       RequireMemory(M.Storage.TrackChangesAndFlush, 'Clean flush success');
     QueryPerformanceMicroSeconds(T1);
     IdleUs := T1-T0;
-    VerifyRows('ID BETWEEN 1 AND '+Int64ToUtf8(N)+
-      ' AND LabelText=(''row-'' || ID) AND Amount=ID+'+Int64ToUtf8(2*N));
+    VerifyRows(ExpectedAmount);
     MemoryReport('after_idle');
+
+    // Keep the original line format for the existing C4-01 aggregator.
     WriteLn('FLUSH_BENCH rows=',N,' sparse_rows=',K,' insert_us=',InsertUs,
       ' sparse_us=',SparseUs,' dense_us=',DenseUs,' idle100_us=',IdleUs);
+    WriteLn('FLUSH_POSITION_BENCH rows=',N,' first_dirty_us=',FirstDirtyUs,
+      ' middle_dirty_us=',MiddleDirtyUs,' last_dirty_us=',LastDirtyUs,
+      ' sparse_tail_us=',SparseTailUs);
     Flush(Output);
   finally
     R.Free;
