@@ -18,7 +18,7 @@ Candidate native headless gate reusing MVC control room core. Qualify against pi
 
 ## SCALE-01 — local functional baseline qualified through C2
 
-HTTP/resident catalog, concurrent read model, ASYNC and DURABLE analytics and process-crash recovery. [Verified C2 evidence](evidence/2026-12-13-scale-01c2.md). A screening/storage comparison exploratory, not capacity. Next SCALE-01D (controlled performance and remaining failure scope), then SCALE-02 native ORM replication and multi-node qualification. [Ledger](../labs/scale-01-vertical/PROGRESS.md).
+HTTP/resident catalog, concurrent read model, ASYNC and DURABLE analytics and process-crash recovery. [Verified C2 evidence](evidence/2026-12-13-scale-01c2.md). A screening/storage comparison was exploratory, not capacity. The vertical campaign was subsequently closed with no sustainable DURABLE rate qualified; see the vertical ledger. [Ledger](../labs/scale-01-vertical/PROGRESS.md).
 
 ## SCALE-02 — native replication first
 SCALE-01 vertical research closed with negative durable capacity result; do not rerun D5/D5E unchanged. A source reviewed / candidate / NOT RUN; [lab and revised sequence](../labs/scale-02-horizontal/README.md). B lifecycle, C HAProxy, D read models, E HA boundaries.
@@ -28,4 +28,4 @@ SCALE-02A executed: [local functional PASS](evidence/2026-12-14-scale-02a.md), 5
 SCALE-02B1: [lifecycle PASS, mixed paging FAIL](evidence/2026-12-15-scale-02b1.md); B1-R1 direct reproduction before transport.
 
 
-SCALE-02B1-R1: direct ORM runtime on pin `18b2c462` confirms paging divergence (22/368 failures; limit 0/3 pass, 1/2 fail). Selected upstream master `4bc5260` runtime now confirms the same direct ORM paging defect: 22/368 failures; limit 0/3 pass, 1/2 fail; HeapTrc zero. Corrected isolated-worktree runner successfully linked using local ignored static support assets. [Evidence](evidence/2026-12-15-scale-02b1-r1.md). Pin and selected master both affected; next qualify a merged logical-event limit fix. No upstream patch submitted.
+SCALE-02B1-R1: direct ORM runtime on pin `18b2c462` confirms paging divergence (22/368 failures; limit 0/3 pass, 1/2 fail). Selected upstream master `4bc5260` runtime now confirms the same direct ORM paging defect: 22/368 failures; limit 0/3 pass, 1/2 fail; HeapTrc zero. Corrected isolated-worktree runner successfully linked using local ignored static support assets. [Evidence](evidence/2026-12-15-scale-02b1-r1.md). Pin and selected master both affected. The follow-up source review is recorded in [the ORM replication review](../labs/scale-02-horizontal/REPLICATION-ALGORITHM-REVIEW.md); further SCALE-02 work is deferred. No upstream patch submitted.

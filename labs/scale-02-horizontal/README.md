@@ -22,3 +22,8 @@ Set MORMOT_DIR and FPC_BIN to the established toolchain. The targeted runner rec
 
 ## Executed result
 [Evidence](../../docs/evidence/2026-12-14-scale-02a.md): 56/56 assertions, zero HeapTrc leaks, archive SHA256 independently matched, SQLite 3.54.1 alt1. Two SQLite files in one process only. No transport, restart, paging or HA qualification.
+
+
+## Deferred algorithm review
+
+The broader pull/watermark review is recorded in [REPLICATION-ALGORITHM-REVIEW.md](REPLICATION-ALGORITHM-REVIEW.md). It is static source analysis only; the same-revision chunk-boundary case and Master snapshot race still require dedicated tests. Follow-up is deferred. This ORM replication study is separate from RESTMEMORY C4 / TrackChangesAndFlush.

@@ -1,6 +1,6 @@
 # SCALE-00 — Native scaling research campaign
 
-Status: historical campaign specification; actual gate outcomes are in the lab ledgers. SCALE-01 research closed for now, no sustainable DURABLE rate qualified. SCALE-02 A candidate, not run. Base: dev at 9178951da9eccbfe674479a3c8c4e9c20d1ac4ab. The independent Labs 15/16 qualification is recorded in the [HTTP-BASE-01 evidence](../evidence/2026-12-13-http-base-01.md) and [progress ledger](../../labs/15-http-benchmark/PROGRESS.md). The planned implementation increments remain SCALE-01 and SCALE-02. [Infrastructure boundary and sequencing](SCALE-INFRASTRUCTURE.md) is normative; remote sites and infrastructure HA are last/optional. Preserve AGENTS.md. English normative; provide Italian summaries and bilingual final evidence. No new standalone repository, production component, GitHub Actions, or private infrastructure data.
+Status: historical campaign specification; actual gate outcomes are in the lab ledgers. SCALE-01 vertical research closed with no sustainable DURABLE rate qualified. SCALE-02A local functional PASS; B1 lifecycle PASS and mixed paging FAIL; B1-R1 reproduced the paging failure on the recorded pin and selected upstream master. Further SCALE-02 work was deferred on 2026-12-15. Base: dev at 9178951da9eccbfe674479a3c8c4e9c20d1ac4ab. The independent Labs 15/16 qualification is recorded in the [HTTP-BASE-01 evidence](../evidence/2026-12-13-http-base-01.md) and [progress ledger](../../labs/15-http-benchmark/PROGRESS.md). The planned implementation increments remain SCALE-01 and SCALE-02. [Infrastructure boundary and sequencing](SCALE-INFRASTRUCTURE.md) is normative; remote sites and infrastructure HA are last/optional. Preserve AGENTS.md. English normative; provide Italian summaries and bilingual final evidence. No new standalone repository, production component, GitHub Actions, or private infrastructure data.
 
 ## Reuse and preflight
 
@@ -21,3 +21,8 @@ Scope exclusions: production URL shortener, GUI, SaaS auth/quotas, CDN, geograph
 
 ## Sequencing update — 2026-12-14
 The revised [SCALE-02 specification](../../labs/scale-02-horizontal/SPEC.md) supersedes the earlier execution order and same-binary requirement for A/B. First qualify native ORM replication in an isolated synthetic fixture, then apply transport/lifecycle, proxy and resident-model experiments. Keep the existing SCALE-01 binary as the later HTTP baseline; no unmodified D5/D5E rerun.
+
+
+## Current state — 2026-12-15
+
+The current execution status is in [SCALE-02 ledger](../../labs/scale-02-horizontal/PROGRESS.md). The pull/watermark source review is [here](../../labs/scale-02-horizontal/REPLICATION-ALGORITHM-REVIEW.md) / [Italiano](../../labs/scale-02-horizontal/REPLICATION-ALGORITHM-REVIEW.it.md). The review is static only and deferred; it does not qualify a fix or any remote/HA topology.

@@ -17,3 +17,8 @@ Impostare MORMOT_DIR e FPC_BIN secondo la toolchain esistente. Il runner mirato 
 
 ## Risultato eseguito
 [Evidenze](../../docs/evidence/2026-12-14-scale-02a.it.md): 56/56 assert, HeapTrc zero, SHA256 archivio verificato indipendentemente, SQLite 3.54.1 alt1. Due file SQLite nello stesso processo; trasporto, restart, paging e HA non qualificati.
+
+
+## Revisione dell'algoritmo rinviata
+
+La revisione più ampia del pull e del watermark è documentata in [REPLICATION-ALGORITHM-REVIEW.it.md](REPLICATION-ALGORITHM-REVIEW.it.md) ([English](REPLICATION-ALGORITHM-REVIEW.md)). È un'analisi statica: il caso dei gruppi con la stessa revisione al confine del chunk e la race sullo snapshot del Master richiedono ancora test dedicati. Il seguito è rinviato. Questo studio della replica ORM è distinto da RESTMEMORY C4 / TrackChangesAndFlush.

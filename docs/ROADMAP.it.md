@@ -18,7 +18,7 @@ Gate headless nativo candidato con riuso del core della control room. Qualificar
 
 ## SCALE-01 — baseline funzionale locale qualificata fino a C2
 
-HTTP/catalogo residente, letture concorrenti, analytics ASYNC/DURABLE e recovery dopo crash del processo. [Evidenze C2 verificate](evidence/2026-12-13-scale-01c2.it.md). Screening e confronto storage A esplorativi, non capacità sostenuta. Prossimo SCALE-01D (prestazioni controllate e guasti residui), poi SCALE-02 replica ORM nativa e qualificazione multi-nodo. [Registro](../labs/scale-01-vertical/PROGRESS.md).
+HTTP/catalogo residente, letture concorrenti, analytics ASYNC/DURABLE e recovery dopo crash del processo. [Evidenze C2 verificate](evidence/2026-12-13-scale-01c2.it.md). Screening e confronto storage A erano esplorativi, non capacità sostenuta. La campagna verticale è stata successivamente chiusa senza qualificare un rate DURABLE sostenibile; vedi il registro verticale. [Registro](../labs/scale-01-vertical/PROGRESS.md).
 
 ## SCALE-02 — prima la replica nativa
 Ricerca verticale chiusa con capacità DURABLE non qualificata; non ripetere D5/D5E invariati. A sorgente esaminato / candidato / NON ESEGUITO; [laboratorio e sequenza](../labs/scale-02-horizontal/README.it.md). B lifecycle, C HAProxy, D read model, E confini HA.
@@ -28,4 +28,4 @@ SCALE-02A eseguito: [PASS funzionale locale](evidence/2026-12-14-scale-02a.it.md
 SCALE-02B1: [lifecycle PASS, paging misto FAIL](evidence/2026-12-15-scale-02b1.it.md); riproduzione B1-R1 diretta prima del trasporto.
 
 
-SCALE-02B1-R1: runtime ORM diretta sul pin `18b2c462` conferma la divergenza (22/368 fallimenti; limit 0/3 PASS, 1/2 FAIL). Il runtime sul master upstream selezionato `4bc5260` conferma lo stesso difetto ORM diretto: 22/368 fallimenti; limit 0/3 PASS, 1/2 FAIL; HeapTrc zero. Il runner corretto ha collegato gli asset statici locali ignorati da Git nel worktree isolato. [Evidenze](evidence/2026-12-15-scale-02b1-r1.it.md). Pin e master selezionato sono entrambi affetti; prossimo passo: qualificare la correzione con limite sugli eventi logici del merge. Nessuna patch upstream inviata.
+SCALE-02B1-R1: runtime ORM diretta sul pin `18b2c462` conferma la divergenza (22/368 fallimenti; limit 0/3 PASS, 1/2 FAIL). Il runtime sul master upstream selezionato `4bc5260` conferma lo stesso difetto ORM diretto: 22/368 fallimenti; limit 0/3 PASS, 1/2 FAIL; HeapTrc zero. Il runner corretto ha collegato gli asset statici locali ignorati da Git nel worktree isolato. [Evidenze](evidence/2026-12-15-scale-02b1-r1.it.md). Pin e master selezionato sono entrambi affetti. La successiva revisione del sorgente è documentata nell'[analisi della replica ORM](../labs/scale-02-horizontal/REPLICATION-ALGORITHM-REVIEW.it.md); il seguito di SCALE-02 è rinviato. Nessuna patch upstream inviata.
