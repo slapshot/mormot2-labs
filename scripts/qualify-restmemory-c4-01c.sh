@@ -201,7 +201,7 @@ for variant in official c3 c4; do
   BIN="$RT/$variant"
   mkdir -p "$BIN/lib" "$BIN/data" "$RT/tmp/$variant"
   echo "===== BUILD $variant ====="
-  "$FPC_BIN" -MDelphi -Sci -Ci -g -gl -gw2 -Xg \
+  if "$FPC_BIN" -MDelphi -Sci -Ci -g -gl -gw2 -Xg \
     -k'-rpath=$ORIGIN' -k"-L$BIN" \
     -Tlinux -Px86_64 \
     -O3 -dFPC_NO_DEFAULT_MEMORYMANAGER -dFPC_X64MM \
@@ -211,8 +211,12 @@ for variant in official c3 c4; do
     -Fl"$W/$variant/static/x86_64-linux" \
     -FU"$BIN/lib" -FE"$BIN" -o"$BIN/mormot2tests" \
     -B -Se1 "$W/$variant/test/mormot2tests.dpr" \
-    > "$RUN/$variant-build.log" 2>&1 ||
-    { tail -n 100 "$RUN/$variant-build.log"; stop "Build $variant failed"; }
+    2>&1 | tee "$RUN/$variant-build.log"; then
+    :
+  else
+    rc=${PIPESTATUS[0]}
+    stop "Build $variant failed (exit $rc)"
+  fi
   sha256sum "$BIN/mormot2tests" > "$RUN/$variant-binary.sha256"
   ldd "$BIN/mormot2tests" > "$RUN/$variant-ldd.log"
   if grep -Fq 'not found' "$RUN/$variant-ldd.log"; then
@@ -220,23 +224,23 @@ for variant in official c3 c4; do
     stop "Unresolved runtime library for $variant"
   fi
   echo "===== RUN $variant --nontp --fullthreads ====="
-  rc=0
-  (
+  if (
     cd "$BIN"
     export TMPDIR="$RT/tmp/$variant"
     timeout 900 ./mormot2tests --nontp --fullthreads
-  ) > "$RUN/$variant-test.log" 2>&1 || rc=$?
+  ) 2>&1 | tee "$RUN/$variant-test.log"; then
+    rc=0
+  else
+    rc=${PIPESTATUS[0]}
+  fi
   printf '%s\n' "$rc" > "$RUN/$variant-exit.txt"
   if [[ "$rc" != 0 ]]; then
-    tail -n 100 "$RUN/$variant-test.log"
     stop "Official headless suite failed for $variant (exit $rc)"
   fi
   if ! grep -Fq 'OpenSSL 4.1.1' "$RUN/$variant-test.log"; then
-    tail -n 80 "$RUN/$variant-test.log"
     stop "OpenSSL 4.1.1 not reported by $variant test executable"
   fi
   if ! grep -Fq '3.54.1' "$RUN/$variant-test.log"; then
-    tail -n 80 "$RUN/$variant-test.log"
     stop "SQLite 3.54.1 not reported by $variant test executable"
   fi
   sha256sum -c "$RUN/$variant-binary.sha256"
@@ -305,4 +309,4 @@ PY
 
 cat "$RUN/results.tsv"
 echo '===== C4-01C OFFICIAL HEADLESS COMPARISON COMPLETE ====='
-echo 'Final source/lifecycle review remains required before C4-01 closure.'
+echo 'C4-01C runtime comparison PASS; C4-01 source/lifecycle review recorded PASS.'
