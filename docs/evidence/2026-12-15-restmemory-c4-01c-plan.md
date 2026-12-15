@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-01C — Official headless regression runner
 
-**Status: PASS — full official/C3/C4 headless comparison and source/lifecycle review complete.** C4-01B passed its bounded native gate. This is the next required gate before C4-01 can close and before any C4-02 optimization.
+**Status: PASS — full official/C3/C4 headless comparison and source/lifecycle review complete.** C4-01B passed its bounded native gate. C4-01 is now complete; this record captures the final headless comparison and source/lifecycle review before C4-02 planning.
 
 ## Why this gate
 

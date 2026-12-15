@@ -1,6 +1,6 @@
 # RESTMEMORY-C4-01C — Runner regressione headless ufficiale
 
-**Stato: PASS — confronto headless official/C3/C4 completo e review sorgente/lifecycle superata.** C4-01B ha superato il gate nativo circoscritto. Questo è il prossimo gate obbligatorio prima della chiusura C4-01 e di qualsiasi ottimizzazione C4-02.
+**Stato: PASS — confronto headless official/C3/C4 completo e review sorgente/lifecycle superata.** C4-01B ha superato il gate nativo circoscritto. C4-01 è ora completato; questo documento registra il confronto headless finale e la review sorgente/lifecycle prima della pianificazione C4-02.
 
 ## Motivazione
 
