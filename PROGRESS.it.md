@@ -1,6 +1,12 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4 aperto (solo pianificato).
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 BLOCCATO (sorgente ufficiale recuperato; sorgente C3 non disponibile).
+
+## 15 dicembre — recupero sorgenti C4-00 (BLOCCATO)
+
+- [Evidenza C4-00](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.it.md): recuperato da GitHub il commit ufficiale mORMot2 `80bfb37efa3dadca3d91ba789af220b55e46dc87`; verificato il parent `6289463a555345c5dd835e5d193e546c6c55d656`. A quella revisione, `src/orm/mormot.orm.storage.pas` ha Git blob SHA-1 `e68fd81994b651cfa17a28d19fb7f5ee907b70f2` (non è lo SHA-256 richiesto per il file C3).
+- Il candidato C3 locale `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` non è stato trovato in `slapshot/mormot2-labs` né in `synopse/mORMot2`; la ricerca commit GitHub non ha restituito risultati. Il precedente inventario della workstation (15 dicembre, 08:43 UTC) lo segnalava assente da tutti i worktree framework esaminati e non rilevava archivi/evidenze RESTMEMORY nelle directory controllate. L'evidenza pubblica C3 riporta lo SHA-256 atteso dell'unità `c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e` e lo SHA-256 dell'archivio C3-R1 `dc15aac01d9060e26e02900319f96b8598f807b2e094901c4e2f0949a43a7938`, ma non contiene i byte del sorgente né il diff candidato.
+- **Esito gate: PARZIALE / BLOCCATO.** La baseline ufficiale è recuperata; C3 esatto no. Non è possibile verificare il suo SHA-256. Nessuna modifica al sorgente C4, build, test o benchmark. C4-01 e C4-02 restano NON AVVIATI. Non ricostruire C3 dagli estratti del paper e non procedere con il refactoring finché non viene recuperato e verificato l'originale sorgente/oggetto commit o un archivio sorgente esatto.
 
 ## 14 dicembre — FULL-R1C PASS
 
@@ -13,7 +19,7 @@ Archivio FULL-R1B SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a1846
 
 ## Ripartenza attuale (prevale sulla cronologia sottostante)
 
-- **C4 aperto, solo pianificato:** [piano C4](docs/evidence/2026-12-15-restmemory-c4-plan.it.md) · [English plan](docs/evidence/2026-12-15-restmemory-c4-plan.md). Il branch `feature/lab-restmemory-c4` parte da `feature/lab-restmemory-01` alla revisione `3d8096ea40324e5db1ae89ef266d1e51782d264a`. Primo gate: recuperare le sorgenti esatte ufficiale `80bfb37...` e C3 locale `e2b75fd...`; verificare lo SHA-256 C3 di `mormot.orm.storage.pas`: `c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e`. L'inventario della workstation segnala entrambi i commit mancanti nei checkout framework esaminati. Non ricostruire C3 dagli estratti del paper. Nessuna modifica, build, prova o benchmark C4 è stato eseguito.
+- **C4-00 BLOCCATO:** [piano C4](docs/evidence/2026-12-15-restmemory-c4-plan.it.md) · [English plan](docs/evidence/2026-12-15-restmemory-c4-plan.md) · [evidenza recupero sorgenti](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.it.md). L'ufficiale `80bfb37...` è stato recuperato e verificato nel parent; C3 locale `e2b75fd...` resta indisponibile. Lo SHA-256 richiesto del file C3 non è verificato. C3 resta congelato: non ricostruirlo dagli estratti del paper. C4-01/C4-02 non sono iniziati.
 - [Nota tecnica v0.1 in inglese, bozza prepubblicazione](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): contratto C1, risultati, confronti, pin e checksum. Evidenze grezze private.
 - Fix A/B/D upstream nel commit `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C separata. C1 port locale `0b6e475c8411e7528cd336cc32c22faa8b68553d`; sorgenti Labs eseguiti `512f0f37d4a5366a96896b997746f9db0e14fe46`. Questo commit documentale non è una nuova esecuzione.
 - R1 bloccato al linking (oggetti statici ignorati da Git); R1B 124 asserzioni, 112 superate e 12 fallimenti attesi, 10 esecuzioni; R3A 270/270, 8 debug; R4A 510/510, 24 esecuzioni; R4B 126/126 workload, 20 coppie misurate per dimensione. Quattro gate completati con exit 0; dettagli e limiti nella nota.

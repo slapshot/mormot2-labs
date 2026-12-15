@@ -1,6 +1,12 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4 opened (planned only).
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 BLOCKED (official source recovered; C3 source unavailable).
+
+## 15 December — C4-00 source recovery (BLOCKED)
+
+- [C4-00 source-recovery evidence](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.md): the official mORMot2 commit `80bfb37efa3dadca3d91ba789af220b55e46dc87` was recovered from GitHub and its parent verified as `6289463a555345c5dd835e5d193e546c6c55d656`. At that revision, `src/orm/mormot.orm.storage.pas` has Git blob SHA-1 `e68fd81994b651cfa17a28d19fb7f5ee907b70f2` (this is not the requested C3 file SHA-256).
+- The local C3 candidate `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` was not found in `slapshot/mormot2-labs` or `synopse/mORMot2`; GitHub commit search returned no result. The previous workstation inventory (15 Dec, 08:43 UTC) also reported it missing from all examined framework worktrees and found no RESTMEMORY archive/evidence in its scanned locations. Public C3 evidence records the expected storage-unit SHA-256 `c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e` and C3-R1 archive SHA-256 `dc15aac01d9060e26e02900319f96b8598f807b2e094901c4e2f0949a43a7938`, but does not contain the source bytes or candidate diff.
+- **Gate result: PARTIAL / BLOCKED.** The official baseline is recovered; exact C3 is not. Its required SHA-256 cannot be verified. No C4 source changes, builds, tests or benchmarks were made. C4-01 and C4-02 remain NOT STARTED. Do not reconstruct C3 from paper excerpts or proceed with refactoring until the original source/commit object or an exact source archive is recovered and hash-verified.
 
 ## 14 December — FULL-R1C PASS
 
@@ -13,7 +19,7 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
-- **C4 opened, planned only:** [C4 plan](docs/evidence/2026-12-15-restmemory-c4-plan.md) · [Italian plan](docs/evidence/2026-12-15-restmemory-c4-plan.it.md). Branch `feature/lab-restmemory-c4` starts from `feature/lab-restmemory-01` at `3d8096ea40324e5db1ae89ef266d1e51782d264a`. First gate is exact source recovery: official `80bfb37...` and local C3 `e2b75fd...`; verify C3 storage unit SHA-256 `c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e`. The inspected workstation inventory reported both commit objects missing from the framework checkouts. Do not reconstruct C3 from paper excerpts. No C4 source change/build/test/benchmark has run.
+- **C4-00 BLOCKED:** [C4 plan](docs/evidence/2026-12-15-restmemory-c4-plan.md) · [Italian plan](docs/evidence/2026-12-15-restmemory-c4-plan.it.md) · [source-recovery evidence](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.md). Official `80bfb37...` is recovered and parent-verified; local C3 `e2b75fd...` remains unavailable. Required C3 unit SHA-256 is still unverified. C3 remains frozen; do not reconstruct it from paper excerpts. C4-01/C4-02 are not started.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.
