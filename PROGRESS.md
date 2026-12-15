@@ -1,16 +1,12 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-## 15 December — C4-03 unified six-way comparison prepared (NOT RUN)
+## 15 December — C4-03 unified six-way campaign executed; PASS with RSS report correction
 
-- Dedicated branch: feature/lab-restmemory-c4-03-unified, derived from the qualified C4-02B Labs branch. The prior feature/lab-restmemory-c4-02b branch remains unchanged.
-- Plan: docs/evidence/2026-12-15-restmemory-c4-03-unified-plan.md and its Italian counterpart.
-- Runner: scripts/qualify-restmemory-c4-03-unified.sh; paired-data summarizer: scripts/summarize-restmemory-c4-03-unified.py.
-- Immutable framework chain verified on slapshot/mORMot2: Official 80bfb37e → C1 0b6e475c → C2 83dcba68 → C3 e2b75fd6 → C4-01 724ad6d5 → C4-02B 4057ba7e. Every adjacent commit is one commit ahead and changes only src/orm/mormot.orm.storage.pas. Exact source blob IDs are pinned in the plan and runner.
-- Measured Labs source remains pinned to 05858a54e9f58eb3ce92b327a66bb7d2e0046190 from feature/lab-restmemory-c4-02b.
-- Planned gates: official 21-group headless suite on all six revisions; 13 native probes in debug and O2 profiles on C1 through C4-02B; 450 fresh benchmark processes (six variants × three cardinalities × one warmup plus 24 matched blocks). All performance binaries use identical O2 defines with LAB_RESTMEMORY_C1 disabled.
-- The runner and summarizer are committed but have NOT been executed on Omarchy. No PASS is claimed. No framework source, upstream branch, Labs dev or main was modified; no merge or PR was created.
-
-Updated 2026-12-15 (Europe/Rome) · Branch feature/lab-restmemory-c4-03-unified · C4-02B qualified; unified six-way comparison prepared, not run.
+- [Qualified aggregate results](docs/evidence/2026-12-15-restmemory-c4-03-unified-results.md): archive RESTMEMORY-C4-03-UNIFIED-20261215-195133-BwSnflK3.tar.xz, SHA-256 495204e58d6386b018e945ba73067345791c1bf5940ee9157cffc526d6f5f2e7, gate exit 0.
+- Six configured official headless suites, 126 group executions, 1,270,069,812 assertions, zero failures. 130 native probe executions, 4,270/4,270 assertions, 65 clean debug HeapTrc reports; 450 benchmark processes and 24 matched blocks per cardinality independently checked.
+- At 100k, C4-02B vs official: middle -27.536%, last -41.142%, sparse tail -29.854%, idle -38.882%; insert +6.864%, dense +3.299%, sparse head +27.603%, first +31.871%, corrected peak RSS +12.828%. Vs C4-01 the three positional/sparse-tail gains reproduced in 24/24 pairs.
+- Report defect: one-group regex result truncated VmHWM to one digit. Corrected summarizer and added regression test; independently recalculated all 450 raw samples; original timing summaries verified. Original archive remains unchanged, raw evidence private. Patched script not yet rerun on workstation.
+- Next: review contribution and remaining end-to-end/mutation/lock/deletion workloads; no framework edits, merge, upstream submission or product integration.
 
 ## 15 December — C4-02A characterization and C4-02B qualification completed
 

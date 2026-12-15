@@ -43,10 +43,10 @@ ADJACENT = (
 )
 
 def one(pattern: re.Pattern[str], text: str, where: str) -> tuple[str, ...]:
-    found = pattern.findall(text)
+    found = list(pattern.finditer(text))
     if len(found) != 1:
         raise SystemExit(f"{where}: expected one match for {pattern.pattern!r}, got {len(found)}")
-    return found[0]
+    return found[0].groups()
 
 def quartiles(values: list[float]) -> tuple[float, float]:
     q = statistics.quantiles(values, n=4, method="inclusive")

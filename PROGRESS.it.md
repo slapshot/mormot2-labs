@@ -1,16 +1,12 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-## 15 dicembre — preparata la comparazione unica C4-03 a sei varianti (NON ESEGUITA)
+## 15 dicembre — campagna unica C4-03 eseguita; PASS con correzione del report RSS
 
-- Branch dedicato: feature/lab-restmemory-c4-03-unified, derivato dal branch Labs C4-02B già qualificato. Il precedente branch feature/lab-restmemory-c4-02b resta invariato.
-- Piano: docs/evidence/2026-12-15-restmemory-c4-03-unified-plan.it.md e versione inglese.
-- Runner: scripts/qualify-restmemory-c4-03-unified.sh; summarizer dei dati paired: scripts/summarize-restmemory-c4-03-unified.py.
-- Catena framework immutabile verificata su slapshot/mORMot2: Originale 80bfb37e → C1 0b6e475c → C2 83dcba68 → C3 e2b75fd6 → C4-01 724ad6d5 → C4-02B 4057ba7e. Ogni commit adiacente è un commit avanti e modifica soltanto src/orm/mormot.orm.storage.pas. Gli esatti blob sorgente sono fissati nel piano e nel runner.
-- Il sorgente Labs misurato resta fissato a 05858a54e9f58eb3ce92b327a66bb7d2e0046190 del branch feature/lab-restmemory-c4-02b.
-- Gate pianificati: suite headless ufficiale di 21 gruppi su tutte le sei revisioni; 13 probe native in profilo debug e O2 su C1–C4-02B; 450 processi benchmark nuovi (sei varianti × tre cardinalità × un warmup più 24 blocchi abbinati). Tutti i binari prestazionali usano le stesse define O2, con LAB_RESTMEMORY_C1 disabilitata.
-- Runner e summarizer sono committati ma NON sono stati eseguiti su Omarchy. Nessun PASS viene dichiarato. Nessuna modifica al framework, ai branch upstream, a Labs dev o main; nessun merge o PR.
-
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch feature/lab-restmemory-c4-03-unified · C4-02B qualificato; comparazione unica a sei varianti preparata, non eseguita.
+- [Risultati aggregati qualificati](docs/evidence/2026-12-15-restmemory-c4-03-unified-results.it.md): archivio RESTMEMORY-C4-03-UNIFIED-20261215-195133-BwSnflK3.tar.xz, SHA-256 495204e58d6386b018e945ba73067345791c1bf5940ee9157cffc526d6f5f2e7, exit 0.
+- Sei suite headless ufficiali configurate, 126 esecuzioni gruppi, 1.270.069.812 asserzioni, zero fallimenti. 130 probe native, 4.270/4.270 asserzioni, 65 report HeapTrc debug puliti; 450 processi benchmark e 24 blocchi abbinati per dimensione verificati indipendentemente.
+- A 100k, C4-02B vs originale: middle -27,536%, last -41,142%, sparse tail -29,854%, idle -38,882%; insert +6,864%, dense +3,299%, sparse head +27,603%, first +31,871%, picco RSS corretto +12,828%. Rispetto a C4-01 i tre guadagni posizionali/sparse-tail si ripetono in 24/24 coppie.
+- Difetto del report: risultato regex a gruppo singolo troncava VmHWM a una cifra. Corretto summarizer e aggiunto test di regressione; ricalcolati indipendentemente tutti i 450 campioni grezzi; verificati i riepiloghi temporali. Archivio originale immutato, evidenze grezze private. Script corretto non ancora rieseguito sulla workstation.
+- Prossimo: review del contributo e dei workload end-to-end/mutazione/lock/cancellazioni ancora aperti. Nessuna modifica framework, merge, proposta upstream o integrazione prodotto.
 
 ## 15 dicembre — Caratterizzazione C4-02A e qualificazione C4-02B completate
 
