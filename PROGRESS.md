@@ -4,7 +4,7 @@ Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 
 
 ## 15 December — C4-01C runner published (NOT RUN)
 
-- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. Bash and embedded Python syntax checked; **not executed**. Raw logs stay local. C4-01C and final lifecycle review must PASS before C4-02.
+- [Official headless comparison runner](scripts/qualify-restmemory-c4-01c.sh) (SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`) and [protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). It rebuilds official/C3/C4 from exact pins, using FPC 3.2.5, x64mm/O3, dynamic SQLite 3.54.1 alt1 and OpenSSL 4.1.1; runs `mormot2tests --nontp --fullthreads` sequentially under short `/tmp` paths. Requires 21 groups, zero failures and reconciled group/overall totals. Bash and embedded Python syntax checked; **not executed**. Raw logs stay local. C4-01C and final lifecycle review must PASS before C4-02.
 
 ## 15 December — C4-01B verified PASS
 

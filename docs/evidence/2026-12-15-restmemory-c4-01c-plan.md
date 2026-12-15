@@ -14,7 +14,7 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 
 ## Execution protocol
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `78cfbb581bef5ac26806e8349511a669cf759a1e6804442f1cf31c3aef0ed0a2`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `a3278290ee72b06ed25c5bd0fc2b6b3b415d5f78b21125c7bd3e72228534ab61`.
 
 - Three isolated detached worktrees, three independent builds and three sequential full headless runs. No source modifications.
 - FPC 3.2.5, x86-64 O3 and mORMot x64mm configuration, matching the prior FULL-R1C profile.
