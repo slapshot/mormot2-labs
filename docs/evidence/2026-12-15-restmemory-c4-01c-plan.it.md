@@ -14,7 +14,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 
 ## Protocollo
 
-[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `803a203b0a5624149da51a7ba0a3a90993c6cf2def1f4414e658f8002f721065`.
+[Runner](../../scripts/qualify-restmemory-c4-01c.sh), SHA-256 `af7d075e7b6f0985e1f09cbb6f4f6f4361e665f1d222881fd2c0712d96b7d96c`.
 
 - Tre worktree detached isolati, tre build indipendenti e tre esecuzioni headless complete in sequenza. Nessuna modifica ai sorgenti.
 - FPC 3.2.5, x86-64 O3 e configurazione mORMot x64mm, come il precedente profilo FULL-R1C.
@@ -23,7 +23,7 @@ Il progetto di regressione ufficiale mORMot2 è `test/mormot2tests.dpr`. La suit
 - Ogni eseguibile viene compilato ed eseguito sotto un percorso corto `/tmp`, per evitare il precedente problema di lunghezza dei socket Unix. Anche le directory temporanee runtime sono corte.
 - Comando: `mormot2tests --nontp --fullthreads`. Nessuna credenziale Oracle o di database esterni; UI esclusa dalla build.
 - Il parser richiede 21 riepiloghi di gruppo per variante, nomi dei gruppi identici, zero fallimenti per ogni gruppo, quadratura tra somme dei gruppi e totale, terminatore finale PASS ed exit code zero. I totali di asserzioni possono variare nei test sensibili a tempo/concorrenza; non è richiesta uguaglianza dei conteggi.
-- Il runner usa `core.whitespace=cr-at-eol` per il sorgente Pascal upstream in CRLF, mantenendo gli altri controlli whitespace senza riscrivere i file. Il comando Git esatto è stato verificato su un diff CRLF sintetico. Il runner crea un archivio locale anche in caso di fallimento. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
+- Il runner usa `core.whitespace=cr-at-eol` per il sorgente Pascal upstream in CRLF, mantenendo gli altri controlli whitespace senza riscrivere i file. Include inoltre esplicitamente e verifica le directory delle unità ECC/JOP referenziate dal DPR ufficiale. Il runner crea un archivio locale anche in caso di fallimento. Log grezzi, metadati host e archivi restano locali in `build/evidence`, secondo le regole del repository. Si pubblicano soltanto risultati aggregati e checksum legati alle revisioni.
 
 ## Review statica sorgente/lifecycle — PASS (15 dicembre, sola analisi sorgente)
 
@@ -35,6 +35,10 @@ Il diff official→C4 è limitato all'unità storage; C4 estrae tre operazioni c
 - `TrackChangesUnresolved`, `TrackChangesResolve` e la configurazione `TrackChanges` rifiutano o nascondono lo stato in-flight. Le mutazioni durante l'invio senza lock possono impostare nuove dirty mask senza alterare lo snapshot in-flight.
 
 È review statica più i probe runtime C4-01B, non una prova della distruzione concorrente dello storage; tale scenario lifecycle resta non supportato/fuori ambito. La decomposizione è ritenuta sufficiente per C4-01; altri wrapper non introdurrebbero invarianti distinte.
+
+## Prima esecuzione — bloccata durante la build
+
+I primi due tentativi completi hanno superato preflight e integrità dei sorgenti, ma la compilazione ufficiale si è fermata perché il percorso di ricerca unità FPC ometteva `src/tools/ecc` e `src/tools/jop`, entrambe referenziate esplicitamente da `test/mormot2tests.dpr`. Nessuna suite è stata eseguita. Il runner corretto aggiunge e verifica entrambe le directory e registra i relativi hash. Per gli SHA-256 esatti degli archivi e la registrazione del blocco, vedere `PROGRESS.it.md`.
 
 ## Limiti
 

@@ -160,19 +160,33 @@ for variant in official c3 c4; do
   for file in sha512-x64sse4.o crc32c64.o libdeflatepas.a; do
     cmp "$STATIC/$file" "$W/$variant/static/x86_64-linux/$file"
   done
+  for path in \
+    src/tools/ecc/mormot.tools.ecc.pas \
+    src/tools/jop/mormot.tools.jop.pas; do
+    [[ -s "$W/$variant/$path" ]] || stop "Missing test-project unit $path in $variant"
+  done
   sha256sum "$W/$variant/$UNIT" >> "$RUN/provenance.log"
   sha256sum "$W/$variant/test/mormot2tests.dpr" \
     "$W/$variant/test/test.orm.sqlite3.pas" \
-    "$W/$variant/test/test.orm.threads.pas" >> "$RUN/provenance.log"
+    "$W/$variant/test/test.orm.threads.pas" \
+    "$W/$variant/src/tools/ecc/mormot.tools.ecc.pas" \
+    "$W/$variant/src/tools/jop/mormot.tools.jop.pas" >> "$RUN/provenance.log"
   git -C "$W/$variant" diff --exit-code HEAD
 done
 check_hash c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e "$W/c3/$UNIT"
 check_hash 54d597d724997b931d936f3e9a94451f44fd74fbdda0160344a899ac27a3df94 "$W/c4/$UNIT"
-for path in test/mormot2tests.dpr test/test.orm.sqlite3.pas test/test.orm.threads.pas; do
+for path in \
+  test/mormot2tests.dpr \
+  test/test.orm.sqlite3.pas \
+  test/test.orm.threads.pas \
+  src/tools/ecc/mormot.tools.ecc.pas \
+  src/tools/jop/mormot.tools.jop.pas; do
   cmp "$W/official/$path" "$W/c3/$path"
   cmp "$W/official/$path" "$W/c4/$path"
 done
 
+# The test DPR references ECC and JOP through relative Windows-style paths.
+# Add both source directories explicitly so FPC resolves these units on Linux.
 # The upstream test project defaults to static SQLite. NOSQLITE3STATIC is
 # deliberate here so all three revisions use the pinned dynamic SQLite alt1.
 UNITS=
@@ -182,7 +196,7 @@ printf 'variant\tgroups\tassertions\tfailed\texit\tverdict\n' > "$RUN/results.ts
 
 for variant in official c3 c4; do
   SRC="$W/$variant/src"
-  UNITS="$SRC/app;$SRC/core;$SRC/crypt;$SRC/db;$SRC/lib;$SRC/net;$SRC/orm;$SRC/rest;$SRC/soa;$SRC/script;$SRC/misc;$SRC/tools/mget"
+  UNITS="$SRC/app;$SRC/core;$SRC/crypt;$SRC/db;$SRC/lib;$SRC/net;$SRC/orm;$SRC/rest;$SRC/soa;$SRC/script;$SRC/misc;$SRC/tools/mget;$SRC/tools/ecc;$SRC/tools/jop"
   INCLUDES="$SRC;$SRC/core;$SRC/net"
   BIN="$RT/$variant"
   mkdir -p "$BIN/lib" "$BIN/data" "$RT/tmp/$variant"
