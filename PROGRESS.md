@@ -1,8 +1,12 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 BLOCKED (official source recovered; C3 source unavailable).
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01 implemented, NOT RUN (environment/runner verification pending).
 
-## 15 December — C4-00 source recovery (BLOCKED)
+## 15 December — C3 recovered and C4-01 implemented
+
+- [Recovery and C4-01 candidate](docs/evidence/2026-12-15-restmemory-c4-01-candidate.md): original sources recovered and published to the personal fork; remote C3 checksum matched. Framework branch research/restmemory-c4, candidate `724ad6d540561ebf7f5136f9fc1cbd7041fd6a07`. Structural refactor only, no build or runtime test. Host toolchain and historical runner/edge probe verification pending.
+
+## Historical 15 December — initial recovery blocker (resolved)
 
 - [C4-00 source-recovery evidence](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.md): the official mORMot2 commit `80bfb37efa3dadca3d91ba789af220b55e46dc87` was recovered from GitHub and its parent verified as `6289463a555345c5dd835e5d193e546c6c55d656`. At that revision, `src/orm/mormot.orm.storage.pas` has Git blob SHA-1 `e68fd81994b651cfa17a28d19fb7f5ee907b70f2` (this is not the requested C3 file SHA-256).
 - The local C3 candidate `e2b75fd6530e1cbe865f0d740ac51875595d7bd0` was not found in `slapshot/mormot2-labs` or `synopse/mORMot2`; GitHub commit search returned no result. The previous workstation inventory (15 Dec, 08:43 UTC) also reported it missing from all examined framework worktrees and found no RESTMEMORY archive/evidence in its scanned locations. Public C3 evidence records the expected storage-unit SHA-256 `c3cd94a9efc894bf8f24e93731af37ea18ca33f36abf542b6753b84c8a111c5e` and C3-R1 archive SHA-256 `dc15aac01d9060e26e02900319f96b8598f807b2e094901c4e2f0949a43a7938`, but does not contain the source bytes or candidate diff.
@@ -19,13 +23,13 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
-- **C4-00 BLOCKED:** [C4 plan](docs/evidence/2026-12-15-restmemory-c4-plan.md) · [Italian plan](docs/evidence/2026-12-15-restmemory-c4-plan.it.md) · [source-recovery evidence](docs/evidence/2026-12-15-restmemory-c4-00-source-recovery.md). Official `80bfb37...` is recovered and parent-verified; local C3 `e2b75fd...` remains unavailable. Required C3 unit SHA-256 is still unverified. C3 remains frozen; do not reconstruct it from paper excerpts. C4-01/C4-02 are not started.
+- **C4-01 candidate NOT RUN:** [recovery and candidate](docs/evidence/2026-12-15-restmemory-c4-01-candidate.md) · [historical C4 plan](docs/evidence/2026-12-15-restmemory-c4-plan.md). C3 frozen and recoverable from the fork. Next gate: preflight and paired native/benchmark comparison of C3/C4. No C4-02 before qualification.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
 - R1 linking blocked by absent ignored static objects; R1B provisioned verified objects, 124 assertions (112 passed, 12 expected defect failures), 10 executions, 5 zero-block debug reports. R3A 270/270, 8/8 debug runs; R4A 510/510, 24/24 runs, 6 zero-block reports. R4B 126/126 workloads, 20 measured pairs per size; see technical note for actual results. All four completed gates exit 0.
 - [C2-R1B verified evidence](docs/evidence/2026-12-14-restmemory-upstream-01c-c2-r1b.md): R1 preflight failure preserved; R1B 598/598 native assertions, 22/22 executions, 11 zero-block HeapTrc reports, 171/171 workloads, exit 0. C2 local commit `83dcba688640c8632d0f9fa082faab9ed1ce5f8e`. At 100k C2 vs C1 paired median insert +0.080%, sparse −4.805%, dense −0.004%, idle −9.938%, HWM −1.800%. Evidence independently recomputed.
 - [C3-R1 verified evidence](docs/evidence/2026-12-14-restmemory-upstream-01c-c3-r1.md): 640/640 assertions (598 C3 + 21 edge each C2/C3), 24/24 native runs, 13 zero-block reports, 300/300 workloads; local C3 `e2b75fd6530e1cbe865f0d740ac51875595d7bd0`. At 100k C3/official idle −38.095%, C3/C2 idle −41.020%, HWM −0.780%. Freeze C3; official available headless comparative suite now PASS (FULL-R1C); extended Labs and independent review remain open. Paper charts pending.
-- Forum response in FluxBB BBCode and PDF on author's website are planned, not posted. C2/C3 are experimental optimization attempts; no performance or production claim before evidence. No merge to dev/main; Official Insert Failure and Storage Track Changes pass on both revisions; extended review remains open.
+- Synopse post published according to operator; addendum drafted, publication not independently verified; PDF publication not verified. C2/C3 are experimental optimization attempts; no performance or production claim before evidence. No merge to dev/main; Official Insert Failure and Storage Track Changes pass on both revisions; extended review remains open.
 
 ---
 
