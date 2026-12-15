@@ -23,6 +23,8 @@ FULL-R1B archive SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a18468
 
 ## Current handoff (supersedes historical next steps below)
 
+- **C4-01A runner ready, NOT RUN:** [qualification runner](scripts/qualify-restmemory-c4-01a.sh). Pinned C3/C4 and historical Labs source, 4 builds, 44 native executions (1196 expected assertions), 22 debug HeapTrc reports, 150 paired benchmark processes including warmups. Bash/Python syntax, synthetic aggregation and early-failure archiving checked; actual host toolchain, builds and tests pending. Same dependency bytes for both builds; original static object hashes, C3 edge runner, extended lifecycle/lock-duration and write-cost measurements remain open. No performance threshold or acceptance asserted.
+
 - **C4-01 candidate NOT RUN:** [recovery and candidate](docs/evidence/2026-12-15-restmemory-c4-01-candidate.md) · [historical C4 plan](docs/evidence/2026-12-15-restmemory-c4-plan.md). C3 frozen and recoverable from the fork. Next gate: preflight and paired native/benchmark comparison of C3/C4. No C4-02 before qualification.
 - [Technical note v0.1 (English pre-publication draft)](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): official baseline, C1 contract, functional gates, paired performance results, archive hashes and limitations. Raw archives remain private.
 - Upstream accepted fixes A/B/D in `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C remains a separate investigation. C1 port local commit `0b6e475c8411e7528cd336cc32c22faa8b68553d`; executed Labs `512f0f37d4a5366a96896b997746f9db0e14fe46`. This documentation commit is not a tested source revision.
