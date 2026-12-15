@@ -1,6 +1,10 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
-Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C runner published, NOT RUN.
+Updated 2026-12-15 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 source recovery PASS; C4-01A PASS; C4-01B PASS; C4-01C source review PASS; official runner published, NOT RUN.
+
+## 15 December — C4-01C source review PASS; official suite NOT RUN
+
+- Source review of flush admission, capture/snapshot ownership, unlocked send/result validation and finalization is PASS; see [C4-01C protocol](docs/evidence/2026-12-15-restmemory-c4-01c-plan.md). Discovery remains in capture under one lock by design; no extra wrapper added. Concurrent destruction remains out of scope.
 
 ## 15 December — C4-01C runner published (NOT RUN)
 

@@ -25,8 +25,19 @@ The official mORMot2 regression project is `test/mormot2tests.dpr`. Its ORM suit
 - The parser requires 21 group summaries per variant, identical group names, zero failures in every group, reconciliation of group totals with the overall assertion count, a successful final terminator and exit code zero. Assertion totals may vary in time/concurrency-sensitive tests; equality of totals is not required.
 - The runner creates a local evidence archive even on failure. Raw logs, host metadata and archives remain local under `build/evidence`, per repository policy. Only aggregate results and revision-specific checksums should be published.
 
+## Static source/lifecycle review — PASS (15 December, source-level)
+
+The official-to-C4 diff is confined to the storage unit; C4 extracts three cohesive operations without changing the C3 algorithm:
+- Flush admission remains in `TrackChangesAndFlush`: under StorageLock it rejects overlapping flushes, blocks unresolved snapshots unless explicitly authorized for replay, snapshots the tracking offset and marks the flush running before releasing the lock.
+- `CaptureTrackedChanges` keeps discovery and capture within the same StorageLock interval. It publishes the owned payload and expected outcomes before clearing deletion IDs/dirty masks. A capture failure leaves the source dirty state intact. Discovery is intentionally not split into a second pass/helper: it shares the capture lock and traversal invariants.
+- `SendTrackedChanges` copies the retained snapshot into a writable wire buffer, sends outside StorageLock and validates HTTP status, result cardinality and every expected result.
+- `CompleteTrackedChanges` reacquires StorageLock, clears the snapshot only on success, and always releases the running flag. The outer nested finally invokes it even if batch destruction raises.
+- `TrackChangesUnresolved`, `TrackChangesResolve` and `TrackChanges` configuration all reject or hide in-flight state. Mutations during the unlocked send may set new dirty bits without altering the in-flight snapshot.
+
+This is static review plus the C4-01B runtime probes, not a proof for concurrent destruction of the storage object; that lifetime scenario remains unsupported/out of scope. The decomposition is considered sufficient for C4-01; adding more wrappers would not establish a distinct invariant.
+
 ## Limits
 
-This is a headless available-suite regression, not a performance benchmark or universal backend certification. Oracle is not exercised without credentials; DuckDB server coverage may have no assertions; UI is excluded. It does not test concurrent destruction of a live storage object. Final source review of snapshot finalization, lock boundaries, ownership and supported lifecycle rules remains a separate closure item.
+This is a headless available-suite regression, not a performance benchmark or universal backend certification. Oracle is not exercised without credentials; DuckDB server coverage may have no assertions; UI is excluded. It does not test concurrent destruction of a live storage object. Static source/lifecycle review PASS as above. The official headless comparison remains the last C4-01C execution gate; concurrent destruction remains out of scope.
 
 Historical FULL-R1C (14 Dec) already reported zero failures for official and C3, but this gate rebuilds and reruns all three revisions in one controlled session so C4 is compared against fresh controls. No merge, upstream push, product integration or algorithm optimization is authorized by this runner.

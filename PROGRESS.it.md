@@ -1,6 +1,10 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; runner C4-01C pubblicato, NON ESEGUITO.
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B PASS; review sorgente C4-01C PASS; runner regressione ufficiale pubblicato, NON ESEGUITO.
+
+## 15 dicembre — Review sorgente C4-01C PASS; suite ufficiale NON ESEGUITA
+
+- Review di ammissione flush, ownership capture/snapshot, invio senza lock/validazione risultati e finalizzazione superata; dettagli nel [protocollo C4-01C](docs/evidence/2026-12-15-restmemory-c4-01c-plan.it.md). Discovery resta nel capture sotto un unico lock per preservare l'invariante; nessun wrapper aggiuntivo. Distruzione concorrente fuori ambito.
 
 ## 15 dicembre — Runner C4-01C pubblicato (NON ESEGUITO)
 
