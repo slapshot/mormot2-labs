@@ -1,6 +1,10 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
-Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01 implementato, NON ESEGUITO (ambiente/runner da verificare).
+Aggiornato 15 dicembre 2026 (Europe/Rome) · Branch `feature/lab-restmemory-c4` · C3-R1 PASS · FULL-R1C PASS · C4-00 recupero sorgenti PASS; C4-01A PASS; C4-01B pianificato.
+
+## 15 dicembre — C4-01A PASS verificato
+
+- [Evidenza C4-01A](docs/evidence/2026-12-15-restmemory-c4-01a.it.md): 1196/1196 asserzioni, 44 esecuzioni, 22 HeapTrc zero blocchi, 150 benchmark, exit 0; statistiche ricalcolate. Pin FPC/SQLite e binario release C3 storico identici. A 100k C4/C3 mediane appaiate insert -0,084%, sparse -0,287%, dense -0,005%, idle -0,696%, HWM 0%; tutti gli IQR includono zero. Nessuna regressione sistematica osservata, nessuna prova di speedup o equivalenza statistica. C4-01B resta da implementare/qualificare.
 
 ## 15 dicembre — C3 recuperato e C4-01 implementato
 
@@ -23,9 +27,7 @@ Archivio FULL-R1B SHA-256 `666bad79aca282a02f7177a99187b5886a064653681cfb98a1846
 
 ## Ripartenza attuale (prevale sulla cronologia sottostante)
 
-- **Runner C4-01A pronto, NON ESEGUITO:** [script di qualificazione](scripts/qualify-restmemory-c4-01a.sh). C3/C4 e Labs storici pin esatti, 4 build, 44 esecuzioni native (1196 asserzioni attese), 22 HeapTrc debug, 150 processi benchmark appaiati inclusi warmup. Sintassi Bash/Python, aggregazione su dati sintetici e archivio di errore preflight verificati; toolchain reale, build e test da eseguire. Dipendenze identiche tra varianti; hash statici storici, runner edge C3, lifecycle esteso e misure lock/write-cost ancora aperti. Nessuna accettazione prestazionale.
-
-- **C4-01 candidato NON ESEGUITO:** [recupero e candidato](docs/evidence/2026-12-15-restmemory-c4-01-candidate.it.md) · [piano storico C4](docs/evidence/2026-12-15-restmemory-c4-plan.it.md). C3 congelato e recuperabile dal fork. Prossimo gate: preflight e confronto nativo/benchmark appaiato C3/C4. Nessuna C4-02 prima della qualificazione.
+- **C4-01A PASS:** [evidenza](docs/evidence/2026-12-15-restmemory-c4-01a.it.md) · [runner](scripts/qualify-restmemory-c4-01a.sh). C3/C4 congelati. **Prossimo gate C4-01B (pianificato):** recupero archivio e probe edge C3-R1, test comparativi lifecycle/rientranza e posizioni dirty, regressioni ufficiali disponibili. Misure lock/write-cost separate dalle release. Nessuna C4-02 prima della qualificazione C4-01.
 - [Nota tecnica v0.1 in inglese, bozza prepubblicazione](docs/evidence/2026-12-14-restmemory-upstream-01c-technical-note.md): contratto C1, risultati, confronti, pin e checksum. Evidenze grezze private.
 - Fix A/B/D upstream nel commit `80bfb37efa3dadca3d91ba789af220b55e46dc87`; C separata. C1 port locale `0b6e475c8411e7528cd336cc32c22faa8b68553d`; sorgenti Labs eseguiti `512f0f37d4a5366a96896b997746f9db0e14fe46`. Questo commit documentale non è una nuova esecuzione.
 - R1 bloccato al linking (oggetti statici ignorati da Git); R1B 124 asserzioni, 112 superate e 12 fallimenti attesi, 10 esecuzioni; R3A 270/270, 8 debug; R4A 510/510, 24 esecuzioni; R4B 126/126 workload, 20 coppie misurate per dimensione. Quattro gate completati con exit 0; dettagli e limiti nella nota.
