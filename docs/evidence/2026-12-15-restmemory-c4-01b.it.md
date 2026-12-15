@@ -4,7 +4,7 @@
 
 ## Integrità evidenze
 
-- Archivio: [RESTMEMORY-C4-01B-20261215-160211-KsZkuBia.tar.xz](attachments/RESTMEMORY-C4-01B-20261215-160211-KsZkuBia.tar.xz)
+- Archivio grezzo conservato localmente e non pubblicato; le regole del repository mantengono privati report grezzi e metadati host.
 - SHA-256: `07e43003ae30045650f01e6c7dddd8cd29f21337ae42ce61a51a2ff6a74fc541`; ricalcolato e confrontato con il checksum fornito.
 - Runner archiviato SHA-256: `bb7b8b72d078d0b9e958d90141b43fcbe1b3949d9b6a939437fd41dc14fbbdb7`, identico byte per byte al runner C4-01B pubblicato.
 - Exit code: 0.

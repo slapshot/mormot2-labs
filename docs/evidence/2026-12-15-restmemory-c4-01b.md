@@ -4,7 +4,7 @@
 
 ## Evidence integrity
 
-- Uploaded run archive: [RESTMEMORY-C4-01B-20261215-160211-KsZkuBia.tar.xz](attachments/RESTMEMORY-C4-01B-20261215-160211-KsZkuBia.tar.xz)
+- Raw run archive is retained locally and is not published; repository policy keeps raw reports and host metadata private.
 - SHA-256: `07e43003ae30045650f01e6c7dddd8cd29f21337ae42ce61a51a2ff6a74fc541`; independently recomputed and matched the supplied checksum file.
 - Archived runner SHA-256: `bb7b8b72d078d0b9e958d90141b43fcbe1b3949d9b6a939437fd41dc14fbbdb7`; byte-for-byte identical to the published C4-01B runner.
 - Gate exit code: 0.
