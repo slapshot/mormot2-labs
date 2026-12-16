@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-03 initial gate FAIL; R1 fault-only candidate
+
+[Evidence and R1](docs/evidence/2026-12-16-restmemory-c5-03-r1.md): 44 native logs, 15,017 passing assertions, 43 completed probe records, 13 clean heaps; debug disabled hardening ended with EAccessViolation and 10 unfreed blocks / 320 bytes after all 4,566 assertions passed. FPC RTL special EOutOfMemory lifecycle explains the ten leaked exception objects; teardown AV still requires runtime confirmation. Framework R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f` changes only test fault injection. Protocol amended before any timing; runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e`. Next: rerun `--correctness-only`; no C5-04 until PASS. R1 NOT RUN; no merge.
+
 ## 16 December — C5-02 bounded crossover exploratory PASS
 
 [Verified results](docs/evidence/2026-12-16-restmemory-c5-02-results.md): 2,462 assertions, 70 native probes, 17 clean HeapTrc reports, 84 timing processes, 2,232 matched contrasts, replay of five TSVs identical. All 38 scalar checks of the predeclared exploratory screen passed. At 1M random 10% flush -1.05% vs C4-02B and -21.02% vs C5-01; fixed-K flush -98.01%, mixed total -54.74%. Nine exact snapshot comparisons passed. Conservative cap sacrifices intermediate-density gains. Next: C5-03 correctness hardening, fault injection, compatibility audit and final pre-registered qualification; no further threshold sweeps required. Not upstream/production qualified; no merge or tag.
