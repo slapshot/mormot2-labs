@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04A.2-R1 diagnostic PASS
+
+[Results](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-results.md): 65 native probes, 2,135 assertions, 13 clean heaps, 52 processes; independent replay matched four TSVs. Clean/Disabled executable and storage hashes identical, archived disassembly identical, yet timings differ. Coarse/full macro phases agree directionally; profiling A2 remains NOT_QUALIFIED. Optional perf skipped. Next C4-04B uninstrumented realistic workloads; runner not implemented. Baselines preserved.
+
 ## 16 December — C4-04A.2-R1 diagnostic candidate
 
 [Four-way protocol](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-plan.md). Coarse framework branch `research/restmemory-c4-04a-coarse` at `e5b13570b25006798d046d8600084c134bf438b4`; R1 runner `8dbdaa89fcf2724b70675b3e6765e0d837850bb4`. 12 measured 100k four-way blocks plus warm-up, five builds, 65 native probes. Disassembly and optional perf evidence; terminal colors retained. Bash/Python and synthetic replay checked; real compilation/measurement pending. No baseline changes, A2 remains NOT_QUALIFIED.
