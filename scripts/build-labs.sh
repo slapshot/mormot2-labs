@@ -40,6 +40,12 @@ case "${LAB_RESTMEMORY_C1:-0}" in
      cmd+=(-dLAB_RESTMEMORY_C1) ;;
   *) echo "Invalid LAB_RESTMEMORY_C1" >&2; exit 2 ;;
 esac
+case "${LAB_RESTMEMORY_PROFILE:-0}" in
+  0) ;;
+  1) [[ "$lab" == 53e-restmemory-tracking ]] || { echo "Profile requires Lab 53E" >&2; exit 2; }
+     cmd+=(-dRESTMEMORY_PROFILE) ;;
+  *) echo "Invalid LAB_RESTMEMORY_PROFILE" >&2; exit 2 ;;
+esac
 echo "SQLite mode=${LAB_SQLITE_MODE:-dynamic}"
 mkdir -p "$out/units"
 for dir in "" /core /net; do cmd+=("-Fi$MORMOT_DIR/src$dir"); done
