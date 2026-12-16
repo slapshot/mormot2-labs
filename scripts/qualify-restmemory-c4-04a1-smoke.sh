@@ -23,7 +23,7 @@ SQLITE_LIB=$(python3 -I - "$SQLID" <<'PYSQL'
 import ctypes as C, sys
 from pathlib import Path
 class Info(C.Structure):
-    _fields_=[('name',C.c_char_p),('base',C.c_void_p),('symbol',C.c_void_p),('address',C.c_void_p)]
+    _fields_=[('name',C.c_char_p),('base',C.c_void_p),('symbol',C.c_char_p),('address',C.c_void_p)]
 lib=C.CDLL('libsqlite3.so.0'); lib.sqlite3_sourceid.restype=C.c_char_p
 assert lib.sqlite3_sourceid().decode()==sys.argv[1]
 fn=C.CDLL(None).dladdr; fn.argtypes=[C.c_void_p,C.POINTER(Info)]; fn.restype=C.c_int
