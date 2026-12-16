@@ -2305,6 +2305,21 @@ begin
 end;
 
 // C4-04B: deterministic distributions, external flush timing and SQL oracle.
+procedure ReportPeakRSS(const Phase: string);
+var F: TextFile; Line: string;
+begin
+  AssignFile(F, '/proc/self/status');
+  Reset(F);
+  try
+    while not Eof(F) do
+    begin
+      ReadLn(F, Line);
+      if Pos('VmHWM:', Line)=1 then
+        WriteLn(Phase, ' ', Line);
+    end;
+  finally CloseFile(F) end;
+end;
+
 procedure RunRealisticBenchmark(N, Seed, Slot: Integer);
 const
   Density: array[0..5] of Integer = (1, 10, 25, 50, 100, 500); // per thousand
@@ -2337,20 +2352,6 @@ var
       'ON t.ID=e.ID WHERE t.Amount=e.Amount AND t.LabelText=(''row-'' || t.ID)', Actual);
     RequireMemory(Actual=N, 'Exact SQL identities and payloads');
     RequireMemory(not Engine.DB.TransactionActive, 'No active SQL transaction');
-  end;
-  procedure MemoryReport;
-  var F: TextFile; Line: string;
-  begin
-    AssignFile(F, '/proc/self/status');
-    Reset(F);
-    try
-      while not Eof(F) do
-      begin
-        ReadLn(F, Line);
-        if Pos('VmHWM:', Line)=1 then
-          WriteLn('REALISTIC_MEMORY ', Line);
-      end;
-    finally CloseFile(F) end;
   end;
 begin
   M := nil;
@@ -2473,7 +2474,7 @@ begin
     end;
     RequireMemory(M.Storage.TrackChangesAndFlush, 'Final clean flush');
     VerifyOracle;
-    MemoryReport;
+    ReportPeakRSS('REALISTIC_MEMORY');
     WriteLn('REALISTIC_ORACLE PASS scenarios=18');
   finally
     R.Free;
@@ -2488,6 +2489,7 @@ const K = 100; Churn = 16;
 var M: TMemoryFixture; Target: TRestServer; Engine: TRestOrmServerDB;
     R: TOrmLabMemoryItem; I, ID, Step: Integer; Actual: Int64;
     T0,T1,WholeStart,WholeEnd,IdleUs,FixedMutationUs,FixedFlushUs: Int64;
+    SeedAddUs,SeedFlushUs,SeedTotalUs: Int64;
     MixedUpdateUs,MixedAddUs,MixedDeleteUs,MixedFlushUs,MixedTotalUs: Int64;
     V, DeletedIDs, Predicate: RawUtf8;
     Ok: Boolean;
@@ -2534,9 +2536,14 @@ begin
     MaybeEnableDirtyIndex(M.Storage);
     R := TOrmLabMemoryItem.Create;
     Step := N div K;
+    QueryPerformanceMicroSeconds(WholeStart);
     for I := 1 to N do
       RequireMemory(M.Add('row-'+Int64ToUtf8(I),I)=I,'Seed ID');
-    RequireMemory(M.Storage.TrackChangesAndFlush,'Seed flush');
+    QueryPerformanceMicroSeconds(T1);
+    SeedAddUs := T1-WholeStart;
+    SeedFlushUs := MeasureFlush;
+    QueryPerformanceMicroSeconds(WholeEnd);
+    SeedTotalUs := WholeEnd-WholeStart;
     Verify('ID BETWEEN 1 AND '+Int64ToUtf8(N)+' AND Amount=ID');
     ReportDirtyIndexState(M.Storage,'idle-before');
     QueryPerformanceMicroSeconds(T0);
@@ -2590,7 +2597,9 @@ begin
     Verify(Predicate);
     RequireMemory(M.Storage.TrackChangesAndFlush,'Final idle');
     Verify(Predicate);
+    ReportPeakRSS('FIXED_MEMORY');
     WriteLn('C5_FIXED_BENCH rows=',N,' fixed_dirty=',K,' churn=',Churn,
+      ' seed_add_us=',SeedAddUs,' seed_flush_us=',SeedFlushUs,' seed_total_us=',SeedTotalUs,
       ' idle100_us=',IdleUs,' fixed_mutation_us=',FixedMutationUs,
       ' fixed_flush_us=',FixedFlushUs,' mixed_update_us=',MixedUpdateUs,
       ' mixed_add_us=',MixedAddUs,' mixed_delete_us=',MixedDeleteUs,
