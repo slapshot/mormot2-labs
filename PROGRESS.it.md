@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-04 completa, prestazioni NOT_QUALIFIED
+
+[Decisione ed evidenze](docs/evidence/2026-12-16-restmemory-c5-04-results.md): campagna completa di 1.230 processi, correttezza nuovamente PASS, 241/408 criteri prestazionali PASS, 167 NOT_QUALIFIED (exit 3). Flush fisso indexed a 1M −98,10%, mixed total −55,57%; flush fisso disabled +15,90%. Conservare evidenze e revisioni; nessuna ripetizione integrale per cercare un PASS, nessun merge/proposta upstream-ready/integrazione Heartbeat. Rivedere dati e sorgenti prima di decidere se giustificare un nuovo candidato.
+
 ## 16 dicembre — C5-03-R1 correctness PASS; C5-04 pronta
 
 [Evidenze verificate](docs/evidence/2026-12-16-restmemory-c5-03-r1-qualified.md): archivio jfu99Vk9, checksum verificato, 60 probe native / 20.122 asserzioni / 30 HeapTrc puliti, entrambe le suite fault complete, 21/21 gruppi ufficiali e hardened ciascuna, 423.363.009 asserzioni ufficiali complessive e zero fallimenti. R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f`; AV non riprodotta e dieci allocazioni eccezione eliminate. C5-04 NON ESEGUITA. Prossimo: runner congelato `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e` con `--with-c5-04`, protocollo `4e72bf9364dfab9a835e7c187058db0e2711b6bd` invariato. Nessun merge o proposta upstream.
