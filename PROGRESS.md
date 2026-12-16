@@ -1,5 +1,11 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04A.0 PASS; C4-04A.1 candidate published
+
+- [A0 reporting replay](docs/evidence/2026-12-16-restmemory-c4-04a-a0.md): operator output reviewed, three parser tests, 450 RSS values match raw logs, all timing TSV rows unchanged, exit 0. No rerun of historical benchmarks.
+- Framework diagnostic branch `research/restmemory-c4-04a-profile` at `2fac4004ed51b94976f04affe6bb9d7043d0605a`, two commits above C4-02B, only storage unit changed. Stripping RESTMEMORY_PROFILE conditional blocks restores baseline source ignoring whitespace. No optimization. Local per-call profile with thread-local completed sample; phase boundaries, visits on completed passes, expected array resize requests/time (nested), payload bytes, clock calibration. Failed/partial captures may have incomplete counters. Phase hold estimates include unlock boundary overhead; final managed cleanup not fully included. Idle report is last of 100 calls.
+- Lab source `647ded151ef4b427d32a6b883f06b847b87bf088`. [Smoke runner](scripts/qualify-restmemory-c4-04a1-smoke.sh) at `d26c242fdcf206bd291747c93b97f96d94ad2f98`; Bash and embedded Python syntax verified, Git blob matched; NOT compiled/executed. Three builds, 39 native probes, 13 debug heaps, 18 benchmark processes (two measured pairs per size). Exploratory only; allocation instrumentation, contention, full balanced qualification and C5 remain open.
+
 ## 15 December — C4-04A profiling protocol drafted
 
 - New isolated branch from qualified Labs tag f4ed4ffc; both frozen tags verified against declared commits. [Profiling protocol](docs/evidence/2026-12-15-restmemory-c4-04a-plan.md). Source inspection confirms positional scan complexity, compacting array deletion, unlocked public tracking helpers and exclusive StorageLock(false).
