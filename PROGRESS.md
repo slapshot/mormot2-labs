@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04A.1-R1 PASS / C4-04A.2 candidate
+
+R1 archive independently verified: 1,281 assertions, 39 native probes, 13 clean HeapTrc reports, 18 benchmark processes. [Evidence and A2 protocol](docs/evidence/2026-12-16-restmemory-c4-04a2-plan.md). A2 runner `8c15b50866032476cb954e876f441540ca23f149` and analyzer `24242e5abd2de606c5bcddc6d44cefaffab43eef` published and locally syntax/replay checked; actual campaign NOT RUN. Terminal-only ANSI colors, raw evidence unchanged. 24 matched pairs per cardinality, strict per-workload ±5% diagnostic budget; successful collection is not equivalent to qualification.
+
 ## 16 December — C4-04A.0 PASS; C4-04A.1 candidate published
 
 - [A0 reporting replay](docs/evidence/2026-12-16-restmemory-c4-04a-a0.md): operator output reviewed, three parser tests, 450 RSS values match raw logs, all timing TSV rows unchanged, exit 0. No rerun of historical benchmarks.
