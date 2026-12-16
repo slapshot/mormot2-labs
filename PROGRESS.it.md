@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-03-R1 correctness PASS; C5-04 pronta
+
+[Evidenze verificate](docs/evidence/2026-12-16-restmemory-c5-03-r1-qualified.md): archivio jfu99Vk9, checksum verificato, 60 probe native / 20.122 asserzioni / 30 HeapTrc puliti, entrambe le suite fault complete, 21/21 gruppi ufficiali e hardened ciascuna, 423.363.009 asserzioni ufficiali complessive e zero fallimenti. R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f`; AV non riprodotta e dieci allocazioni eccezione eliminate. C5-04 NON ESEGUITA. Prossimo: runner congelato `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e` con `--with-c5-04`, protocollo `4e72bf9364dfab9a835e7c187058db0e2711b6bd` invariato. Nessun merge o proposta upstream.
+
 ## 16 dicembre — C5-03 primo gate FAIL; candidato R1 solo fault injection
 
 [Evidenze e R1](docs/evidence/2026-12-16-restmemory-c5-03-r1.md): 44 log nativi, 15.017 asserzioni superate, 43 probe completate, 13 heap puliti; hardening debug disabled termina con EAccessViolation e 10 blocchi non liberati / 320 byte dopo tutte le 4.566 asserzioni superate. Il ciclo di vita speciale di EOutOfMemory nella RTL FPC spiega i dieci oggetti eccezione residui; l'AV finale richiede conferma in esecuzione. Framework R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f` modifica solo la fault injection. Protocollo emendato prima di misurare; runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e`. Prossimo: rieseguire `--correctness-only`; C5-04 solo dopo PASS. R1 NON ESEGUITO; nessun merge.
