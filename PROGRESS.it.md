@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-01 indice dirty a ID stabili implementato
+
+[Candidato e gate](docs/evidence/2026-12-16-restmemory-c5-01-candidate.md). Fork `f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7`; Lab `4012476f50f53d9c4a67425a41066dbfcba9f93c`; runner `a6f4bbd4514790932e497c0e12e82fc254068c78`. Opt-in esplicito, cattura sparse ordinata per slot risolti dagli ID, fallback dense, snapshot/replay C1 preservato nel design. Tre build, quattro esecuzioni del gruppo native esistente, nuovi test di ciclo di vita, confronto diretto baseline/disabled/indexed a 10k/100k. Bash/Python e replay sintetico PASS; compilazione Pascal e campagna reale NON ESEGUITE. Baseline immutate, nessun merge.
+
 ## 16 dicembre — C4-04B 1M PASS; passaggio a C5
 
 [Evidenze e decisione](docs/evidence/2026-12-16-restmemory-c4-04b-1m-results.md): 21 processi, 1.281 asserzioni, 14 heap puliti; 216 osservazioni, 432 confronti paired; checksum e replay indipendente dei quattro TSV PASS. Stop alle campagne della sola baseline. Integrare gli obiettivi C4-04C/C4-05 direttamente nella qualificazione del candidato C5. A2 resta NOT_QUALIFIED; nessun miglioramento dirty index ancora dimostrato.
