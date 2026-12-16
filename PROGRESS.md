@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-03-R1 correctness gate PASS; C5-04 ready
+
+[Verified evidence](docs/evidence/2026-12-16-restmemory-c5-03-r1-qualified.md): archive jfu99Vk9, checksum verified, 60 native probes / 20,122 assertions / 30 clean HeapTrc, both fault suites complete, official and hardened 21/21 groups each, 423,363,009 official-suite assertions and zero failures. R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f`; previous AV absent and exact ten exception allocations eliminated. C5-04 NOT RUN. Next: frozen runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e` with `--with-c5-04`, protocol `4e72bf9364dfab9a835e7c187058db0e2711b6bd` unchanged. No merge or upstream proposal.
+
 ## 16 December — C5-03 initial gate FAIL; R1 fault-only candidate
 
 [Evidence and R1](docs/evidence/2026-12-16-restmemory-c5-03-r1.md): 44 native logs, 15,017 passing assertions, 43 completed probe records, 13 clean heaps; debug disabled hardening ended with EAccessViolation and 10 unfreed blocks / 320 bytes after all 4,566 assertions passed. FPC RTL special EOutOfMemory lifecycle explains the ten leaked exception objects; teardown AV still requires runtime confirmation. Framework R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f` changes only test fault injection. Protocol amended before any timing; runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e`. Next: rerun `--correctness-only`; no C5-04 until PASS. R1 NOT RUN; no merge.
