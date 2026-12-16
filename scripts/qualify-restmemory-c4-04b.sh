@@ -93,6 +93,11 @@ ANALYZER_BLOB=65850b37e43e5fc3fc60f0d4ff47e1e29811ef23
 git --git-dir="$W/labs.git" show "$ANALYZER:scripts/summarize-restmemory-c4-04b.py" > "$RUN/summarize.py"
 [[ "$(git hash-object "$RUN/summarize.py")" == "$ANALYZER_BLOB" ]]
 sha256sum "$RUN/summarize.py" >> "$RUN/provenance.log"
+python3 -I - "$RUN/summarize.py" <<'PYCHECK'
+import sys
+from pathlib import Path
+p=Path(sys.argv[1]); compile(p.read_bytes(), str(p), "exec")
+PYCHECK
 for v in official c4_01 c4_02b; do
   case "$v" in
     official) pin=$OFFICIAL; blob=e68fd81994b651cfa17a28d19fb7f5ee907b70f2;;
