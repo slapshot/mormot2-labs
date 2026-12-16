@@ -2249,8 +2249,202 @@ begin
   end;
 end;
 
-var BenchRows, BenchOrder: Integer;
+// C4-04B: deterministic distributions, external flush timing and SQL oracle.
+procedure RunRealisticBenchmark(N, Seed, Slot: Integer);
+const
+  Density: array[0..3] of Integer = (1, 10, 100, 500); // per thousand
+  Names: array[0..2] of string = ('random', 'clustered', 'alternating');
+var
+  M: TMemoryFixture;
+  Target: TRestServer;
+  Engine: TRestOrmServerDB;
+  R: TOrmLabMemoryItem;
+  IDs, Pool: array of Integer;
+  Seen: array of Byte;
+  I, J, K, Step, Scenario, Kind, D, ID, Q, C, L, H, StartID, PosID: Integer;
+  State, Digest: UInt64;
+  T0, T1, MutationUs, FlushUs, Actual, Offset: Int64;
+  V, SQL: RawUtf8;
+  Ok: Boolean;
+  function NextIndex(Bound: Integer): Integer;
+  begin
+    // 32-bit LCG, explicit modulo via mask; intermediate fits in UInt64.
+    State := (State * 1664525 + 1013904223) and UInt64($ffffffff);
+    Result := Integer(State mod UInt64(Bound));
+  end;
+  procedure VerifyOracle;
+  begin
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem', Actual);
+    RequireMemory(Actual=N, 'Target cardinality');
+    Engine.DB.Execute('SELECT count(*) FROM ExpectedC4B', Actual);
+    RequireMemory(Actual=N, 'Oracle cardinality');
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem t JOIN ExpectedC4B e '+
+      'ON t.ID=e.ID WHERE t.Amount=e.Amount AND t.LabelText=(''row-'' || t.ID)', Actual);
+    RequireMemory(Actual=N, 'Exact SQL identities and payloads');
+    RequireMemory(not Engine.DB.TransactionActive, 'No active SQL transaction');
+  end;
+  procedure MemoryReport;
+  var F: TextFile; Line: string;
+  begin
+    AssignFile(F, '/proc/self/status');
+    Reset(F);
+    try
+      while not Eof(F) do
+      begin
+        ReadLn(F, Line);
+        if Pos('VmHWM:', Line)=1 then
+          WriteLn('REALISTIC_MEMORY ', Line);
+      end;
+    finally CloseFile(F) end;
+  end;
 begin
+  M := nil;
+  Target := nil;
+  R := nil;
+  try
+    M := TMemoryFixture.Create;
+    Target := TRestServerDB.CreateWithOwnModel([TOrmLabMemoryItem], False);
+    Engine := Target.OrmInstance as TRestOrmServerDB;
+    Target.LogClass := TSynLog.Void;
+    M.Server.LogClass := TSynLog.Void;
+    Target.Server.CreateMissingTables;
+    Engine.DB.Execute('SELECT sqlite_source_id()', V);
+    WriteLn('SQLITE_SOURCE_ID ', V);
+    M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    R := TOrmLabMemoryItem.Create;
+    for I := 1 to N do
+      RequireMemory(M.Add('row-'+Int64ToUtf8(I), I)=I, 'Seed ID');
+    RequireMemory(M.Storage.Count=N, 'Source cardinality');
+    RequireMemory(M.Storage.TrackChangesAndFlush, 'Seed flush');
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE ID BETWEEN 1 AND '+
+      Int64ToUtf8(N)+' AND Amount=ID AND LabelText=(''row-'' || ID)', Actual);
+    RequireMemory(Actual=N, 'Seed SQL values');
+    Engine.DB.Execute('CREATE TEMP TABLE ExpectedC4B (ID INTEGER PRIMARY KEY, Amount INTEGER NOT NULL)');
+    Engine.DB.Execute('INSERT INTO ExpectedC4B SELECT ID, ID FROM LabMemoryItem');
+    VerifyOracle;
+    SetLength(Seen,N);
+    SetLength(Pool,N);
+    for Step := 0 to 11 do
+    begin
+      Scenario := (Step+Slot) mod 12;
+      Kind := Scenario div 4;
+      D := Density[Scenario mod 4];
+      K := N div 1000 * D;
+      SetLength(IDs,K);
+      State := UInt64(Seed)*16 + UInt64(Scenario+1);
+      case Kind of
+        0: begin // Partial Fisher-Yates: sample without replacement.
+          for I := 0 to N-1 do Pool[I] := I+1;
+          for I := 0 to K-1 do
+          begin
+            J := I+NextIndex(N-I);
+            ID := Pool[J]; Pool[J] := Pool[I]; Pool[I] := ID;
+            IDs[I] := ID;
+          end;
+        end;
+        1: begin // Four independently placed, disjoint contiguous clusters.
+          PosID := 0;
+          for Q := 0 to 3 do
+          begin
+            L := Q*(N div 4)+1;
+            H := (Q+1)*(N div 4);
+            C := K div 4;
+            if Q<K mod 4 then Inc(C);
+            if C=0 then Continue;
+            StartID := L+NextIndex(H-L-C+2);
+            for I := 0 to C-1 do
+            begin
+              IDs[PosID] := StartID+I;
+              Inc(PosID);
+            end;
+          end;
+          RequireMemory(PosID=K, 'Cluster cardinality');
+        end;
+        2: begin // Evenly spaced, rotated; literal alternating at 50%.
+          StartID := NextIndex(N);
+          for I := 0 to K-1 do
+            IDs[I] := Integer((Int64(StartID)+Int64(I)*(N div K)) mod N)+1;
+        end;
+      end;
+      FillChar(Seen[0],N,0);
+      Digest := 0;
+      for I := 0 to K-1 do
+      begin
+        ID := IDs[I];
+        RequireMemory((ID>=1) and (ID<=N), 'Dirty ID bounds');
+        RequireMemory(Seen[ID-1]=0, 'Unique dirty ID');
+        Seen[ID-1] := 1;
+        Digest := (Digest*65599+UInt64(ID)) and UInt64($ffffffff);
+      end;
+      Offset := Int64(N)*(Scenario+1);
+      QueryPerformanceMicroSeconds(T0);
+      for I := 0 to K-1 do
+      begin
+        ID := IDs[I];
+        RequireMemory(M.Server.Orm.Retrieve(ID,R), 'Source retrieve');
+        R.Amount := Int64(ID)+Offset;
+        RequireMemory(M.Server.Orm.Update(R), 'Source update');
+      end;
+      QueryPerformanceMicroSeconds(T1);
+      MutationUs := T1-T0;
+      QueryPerformanceMicroSeconds(T0);
+      Ok := M.Storage.TrackChangesAndFlush;
+      QueryPerformanceMicroSeconds(T1);
+      FlushUs := T1-T0;
+      RequireMemory(Ok, 'Realistic flush');
+      // Outside timed region: independent SQL expected-state transitions,
+      // with bounded SQL statements and exact verification of all rows.
+      I := 0;
+      while I<K do
+      begin
+        SQL := 'UPDATE ExpectedC4B SET Amount=ID+'+Int64ToUtf8(Offset)+' WHERE ID IN (';
+        J := 0;
+        while (I<K) and (J<256) do
+        begin
+          if J>0 then SQL := SQL+',';
+          SQL := SQL+Int64ToUtf8(IDs[I]);
+          Inc(I); Inc(J);
+        end;
+        Engine.DB.Execute(SQL+')');
+      end;
+      VerifyOracle;
+      WriteLn('REALISTIC_BENCH rows=',N,' seed=',Seed,' slot=',Slot,
+        ' step=',Step,' pattern=',Names[Kind],' density_permille=',D,
+        ' dirty=',K,' digest=',Digest,' mutation_us=',MutationUs,' flush_us=',FlushUs);
+      Flush(Output);
+    end;
+    RequireMemory(M.Storage.TrackChangesAndFlush, 'Final clean flush');
+    VerifyOracle;
+    MemoryReport;
+    WriteLn('REALISTIC_ORACLE PASS scenarios=12');
+  finally
+    R.Free;
+    M.Free;
+    Target.Free;
+  end;
+end;
+
+var BenchRows, BenchOrder, RealSeed: Integer;
+begin
+  if (ParamCount=4) and (ParamStr(1)='realistic-bench') then
+  begin
+    ExitCode := 2;
+    if TryStrToInt(ParamStr(2),BenchRows) and TryStrToInt(ParamStr(3),RealSeed) and
+       TryStrToInt(ParamStr(4),BenchOrder) and
+       ((BenchRows=10000) or (BenchRows=100000) or (BenchRows=1000000)) and
+       (RealSeed>=1) and (RealSeed<=1000000) and (BenchOrder>=0) and (BenchOrder<=11) then
+    try
+      RunRealisticBenchmark(BenchRows,RealSeed,BenchOrder);
+      ExitCode := 0;
+    except
+      on E: Exception do
+      begin
+        WriteLn(StdErr,'FAIL ',E.ClassName,': ',E.Message);
+        ExitCode := 1;
+      end;
+    end;
+    Exit;
+  end;
   BenchOrder := 0;
   if (ParamCount = 3) and not TryStrToInt(ParamStr(3), BenchOrder) then
     BenchOrder := -1;
