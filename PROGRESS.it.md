@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C4-04A.2-R1 diagnostico PASS
+
+[Risultati](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-results.md): 65 probe native, 2.135 asserzioni, 13 heap puliti, 52 processi; replay indipendente identico per quattro TSV. Hash eseguibile/object Clean e Disabled identici, disassemblato identico, ma tempi variabili. Macrofasi coarse/full coerenti qualitativamente; A2 resta NOT_QUALIFIED. Perf opzionale saltato. Prossimo C4-04B workload realistici senza sonde; runner non implementato. Baseline preservate.
+
 ## 16 dicembre — candidato diagnostico C4-04A.2-R1
 
 [Protocollo a quattro varianti](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-plan.md). Fork coarse `research/restmemory-c4-04a-coarse` al commit `e5b13570b25006798d046d8600084c134bf438b4`; runner R1 `8dbdaa89fcf2724b70675b3e6765e0d837850bb4`. Dodici blocchi misurati a 100k più warm-up, cinque build, 65 probe native. Disassemblato e perf opzionale; colori terminale preservati. Sintassi Bash/Python e replay sintetico verificati; compilazione e misure effettive pendenti. Baseline immutate, A2 resta NOT_QUALIFIED.
