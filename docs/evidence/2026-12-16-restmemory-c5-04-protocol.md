@@ -2,6 +2,8 @@
 
 16 December 2026. **Pre-registered, NOT RUN.** Reject partial matrices. Run only after all [C5-03](2026-12-16-restmemory-c5-03-contract.md) native, SQL, HeapTrc, fault and official gates pass on the same sources. Preserve all failed attempts. Changing the candidate, input, criteria or sample size requires a new dated protocol before collecting replacement data.
 
+**R1 amendment (16 December 2026, before any C5-04 timing data):** the first correctness gate stopped after the debug hardening suite with ten unfreed blocks / 320 bytes and a teardown access violation, despite 4,566 passing assertions. The final framework pin is replaced by `ceb984d9114fe0e8931b49f7ce7d32d8497b179f`, a fault-injection-only fix to use the FPC RTL-managed out-of-memory exception instead of manually allocating EOutOfMemory. Prior pin `0f57b240577eeb09f1487cef8277b51cad663c8d` remains immutable. No production code, treatment, budget, sample count or analyzer change; correctness must be rerun and pass first. See [R1 evidence](2026-12-16-restmemory-c5-03-r1.md).
+
 ## Inputs and order
 
 | Treatment | Commit in slapshot/mORMot2 | Index |
@@ -9,8 +11,8 @@
 | baseline, C4-02B | 4057ba7ec219c60e0e183d0115647e35c4698cb1 | unavailable |
 | legacy, C5-01 | f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7 | on |
 | bounded, C5-02 | abcc2ff89d44ec73b667c38a8cb06ad65ee0e552 | on |
-| disabled, C5-03 | 0f57b240577eeb09f1487cef8277b51cad663c8d | off |
-| indexed, C5-03 | 0f57b240577eeb09f1487cef8277b51cad663c8d | on, same executable |
+| disabled, C5-03 | ceb984d9114fe0e8931b49f7ce7d32d8497b179f | off |
+| indexed, C5-03 | ceb984d9114fe0e8931b49f7ce7d32d8497b179f | on, same executable |
 
 Lab cfe442bca48a695571a8f29734ca2ce75be3622e. Each benchmark build uses identical source, FPC 3.2.5 -O2, dynamic SQLite 3.54.1 alt1, RTL, no profiler, fault or hardening defines. The C5 interface define is absent only for C4. Run sequentially on Omarchy Ryzen 9 6900HX, CPU2, physical core 1. Record affinity, topology, SMT, frequency policy, environment, pins and binary hashes. Do not adjust power policy or SMT. The 1M stress case exceeds the upstream intended in-memory size. Check actual memory and cgroup headroom before running it.
 
