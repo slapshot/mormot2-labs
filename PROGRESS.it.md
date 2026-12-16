@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C4-04B matrice 10k/100k PASS
+
+[Risultati verificati](docs/evidence/2026-12-16-restmemory-c4-04b-results.md): 39 probe native, 1.281 asserzioni, 14 heap puliti, 78 processi, 864 osservazioni e 1.728 confronti paired. Checksum e replay indipendente verificati. Il prefisso clean aiuta soprattutto i cluster sparse; il flush random/alternating sparse resta più lento di Official. Prossimo: runner esistente con `RESTMEMORY_LARGE=1` (sei blocchi misurati, esplorativo). Baseline immutate.
+
 ## 16 dicembre — candidato C4-04B workload realistici
 
 [Protocollo](docs/evidence/2026-12-16-restmemory-c4-04b-plan.md). Lab `0f1af10a1ea81e422b0b31226bca12774e68b5ef`, analizzatore `d4938bb8a637e7f5d4e50f1d0d1f1c014ac45b9e`, runner `cb3bf2371f9159d3faae38ad18ddc4e509333945`. Tre varianti congelate senza sonde, 12 scenari, matrice 10k/100k e campagna 1M separata su richiesta. Blob, sintassi Bash/Python e replay sintetico PASS; compilazione Pascal e campagna reale NON ESEGUITE. Nessuna modifica framework o merge.
