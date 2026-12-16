@@ -1996,6 +1996,24 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     UpdateRowsRange(ID, 1, Offset);
   end;
   {$ifdef RESTMEMORY_PROFILE}
+  procedure CalibrateProfileClock;
+  var I: Integer; A, B, StartUs, EndUs, MaxDelta: Int64; NonZero: Integer;
+  begin
+    MaxDelta := 0;
+    NonZero := 0;
+    QueryPerformanceMicroSeconds(StartUs);
+    for I := 1 to 10000 do
+    begin
+      QueryPerformanceMicroSeconds(A);
+      QueryPerformanceMicroSeconds(B);
+      if B>A then Inc(NonZero);
+      if B-A>MaxDelta then MaxDelta := B-A;
+      RequireMemory(B>=A, 'Monotonic profile clock');
+    end;
+    QueryPerformanceMicroSeconds(EndUs);
+    WriteLn('PROFILE_CLOCK pairs=10000 elapsed_us=', EndUs-StartUs,
+      ' nonzero=', NonZero, ' max_pair_us=', MaxDelta);
+  end;
   procedure ProfileReport(const Workload: string; ExternalUs: Int64);
   const
     Names: array[TRestMemoryProfilePhase] of string =
@@ -2030,7 +2048,8 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     begin
       RequireMemory(not P.Captured and (P.DiscoveryVisits=N) and
         (P.AddVisits=0) and (P.UpdateVisits=0) and (P.ClearVisits=0) and
-        (P.PayloadBytes=0) and (P.Added=0) and (P.Updated=0), 'Idle profile counts');
+        (P.PayloadBytes=0) and (P.Added=0) and (P.Updated=0) and
+        (P.ExpectedResizeCalls=0), 'Idle profile counts');
     end
     else
     begin
@@ -2041,6 +2060,8 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
       RequireMemory((P.Added+P.Updated=ExpectedDirty) and
         (P.PayloadBytes>0) and (P.ExpectedCapacity>=ExpectedDirty),
         'Captured profile operation counts');
+      RequireMemory(P.ExpectedResizeCalls=P.ExpectedGrows+2,
+        'Expected resize requests');
       if Workload='insert' then
         RequireMemory((P.Added=N) and (P.Updated=0), 'Insert classification')
       else
@@ -2053,6 +2074,8 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
       ' update_visits=', P.UpdateVisits, ' clear_visits=', P.ClearVisits,
       ' added=', P.Added, ' updated=', P.Updated, ' deleted=', P.Deleted,
       ' expected_grows=', P.ExpectedGrows, ' expected_capacity=', P.ExpectedCapacity,
+      ' expected_resize_calls=', P.ExpectedResizeCalls,
+      ' expected_resize_us=', P.ExpectedResizeUs,
       ' payload_bytes=', P.PayloadBytes);
     for Phase := Low(TRestMemoryProfilePhase) to High(TRestMemoryProfilePhase) do
       Write(' ', Names[Phase], '_us=', P.ElapsedUs[Phase]);
@@ -2136,6 +2159,9 @@ begin
     Engine.DB.Execute('SELECT sqlite_source_id()', V);
     WriteLn('SQLITE_SOURCE_ID ', V);
     Flush(Output);
+    {$ifdef RESTMEMORY_PROFILE}
+    CalibrateProfileClock;
+    {$endif}
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
     R := TOrmLabMemoryItem.Create;
     K := N div 100;
