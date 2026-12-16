@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C4-04B 1M PASS; passaggio a C5
+
+[Evidenze e decisione](docs/evidence/2026-12-16-restmemory-c4-04b-1m-results.md): 21 processi, 1.281 asserzioni, 14 heap puliti; 216 osservazioni, 432 confronti paired; checksum e replay indipendente dei quattro TSV PASS. Stop alle campagne della sola baseline. Integrare gli obiettivi C4-04C/C4-05 direttamente nella qualificazione del candidato C5. A2 resta NOT_QUALIFIED; nessun miglioramento dirty index ancora dimostrato.
+
 ## 16 dicembre — C4-04B matrice 10k/100k PASS
 
 [Risultati verificati](docs/evidence/2026-12-16-restmemory-c4-04b-results.md): 39 probe native, 1.281 asserzioni, 14 heap puliti, 78 processi, 864 osservazioni e 1.728 confronti paired. Checksum e replay indipendente verificati. Il prefisso clean aiuta soprattutto i cluster sparse; il flush random/alternating sparse resta più lento di Official. Prossimo: runner esistente con `RESTMEMORY_LARGE=1` (sei blocchi misurati, esplorativo). Baseline immutate.
