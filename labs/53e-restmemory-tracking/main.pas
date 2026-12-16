@@ -1995,6 +1995,70 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
   begin
     UpdateRowsRange(ID, 1, Offset);
   end;
+  {$ifdef RESTMEMORY_PROFILE}
+  procedure ProfileReport(const Workload: string; ExternalUs: Int64);
+  const
+    Names: array[TRestMemoryProfilePhase] of string =
+      ('other', 'admission_wait', 'admission_hold', 'capture_wait',
+       'discovery', 'batch_setup', 'delete', 'add', 'update', 'finalize',
+       'publish', 'clear', 'capture_unlock', 'wire_copy', 'send', 'validate',
+       'cleanup', 'complete_wait', 'complete_hold', 'done');
+  var P: TRestMemoryFlushProfile; Phase: TRestMemoryProfilePhase;
+      Sum, Prefix, PassVisits, ExpectedDirty: Int64;
+  begin
+    P := RestMemoryLastFlushProfile;
+    RequireMemory(P.Succeeded and not P.Replay, 'Profile success');
+    Sum := 0;
+    for Phase := Low(TRestMemoryProfilePhase) to High(TRestMemoryProfilePhase) do
+    begin
+      RequireMemory(P.ElapsedUs[Phase] >= 0, 'Nonnegative phase time');
+      Inc(Sum, P.ElapsedUs[Phase]);
+    end;
+    RequireMemory(Sum=P.TotalUs, 'Profile phase reconciliation');
+    RequireMemory(P.Rows=N, 'Profile row count');
+    RequireMemory(P.Deleted=0, 'No deletes in position benchmark');
+    Prefix := 0;
+    ExpectedDirty := 1;
+    if (Workload='insert') or (Workload='dense') then
+      ExpectedDirty := N
+    else if (Workload='sparse-head') or (Workload='sparse-tail') then
+      ExpectedDirty := K;
+    if Workload='sparse-tail' then Prefix := N-K
+    else if Workload='single-middle' then Prefix := N div 2
+    else if Workload='single-last' then Prefix := N-1;
+    if Workload='idle-last' then
+    begin
+      RequireMemory(not P.Captured and (P.DiscoveryVisits=N) and
+        (P.AddVisits=0) and (P.UpdateVisits=0) and (P.ClearVisits=0) and
+        (P.PayloadBytes=0) and (P.Added=0) and (P.Updated=0), 'Idle profile counts');
+    end
+    else
+    begin
+      PassVisits := N-Prefix;
+      RequireMemory(P.Captured and (P.DiscoveryVisits=Prefix+1) and
+        (P.AddVisits=PassVisits) and (P.UpdateVisits=PassVisits) and
+        (P.ClearVisits=PassVisits), 'Captured profile visits');
+      RequireMemory((P.Added+P.Updated=ExpectedDirty) and
+        (P.PayloadBytes>0) and (P.ExpectedCapacity>=ExpectedDirty),
+        'Captured profile operation counts');
+      if Workload='insert' then
+        RequireMemory((P.Added=N) and (P.Updated=0), 'Insert classification')
+      else
+        RequireMemory((P.Added=0) and (P.Updated=ExpectedDirty),
+          'Update classification');
+    end;
+    Write('RESTMEMORY_PROFILE workload=', Workload, ' rows=', P.Rows,
+      ' total_us=', P.TotalUs, ' external_us=', ExternalUs,
+      ' discovery_visits=', P.DiscoveryVisits, ' add_visits=', P.AddVisits,
+      ' update_visits=', P.UpdateVisits, ' clear_visits=', P.ClearVisits,
+      ' added=', P.Added, ' updated=', P.Updated, ' deleted=', P.Deleted,
+      ' expected_grows=', P.ExpectedGrows, ' expected_capacity=', P.ExpectedCapacity,
+      ' payload_bytes=', P.PayloadBytes);
+    for Phase := Low(TRestMemoryProfilePhase) to High(TRestMemoryProfilePhase) do
+      Write(' ', Names[Phase], '_us=', P.ElapsedUs[Phase]);
+    WriteLn;
+  end;
+  {$endif}
   function MeasureFlush(const Phase: string): Int64;
   var StartUs, EndUs: Int64; Ok: Boolean;
   begin
@@ -2014,6 +2078,9 @@ var M: TMemoryFixture; Target: TRestServer; R: TOrmLabMemoryItem;
     end;
     RequireMemory(Ok, 'Flush failed: '+Phase);
     Result := EndUs-StartUs;
+    {$ifdef RESTMEMORY_PROFILE}
+    ProfileReport(Phase, Result);
+    {$endif}
   end;
   procedure MeasureSparseHead;
   begin
@@ -2129,6 +2196,10 @@ begin
       RequireMemory(M.Storage.TrackChangesAndFlush, 'Clean flush success');
     QueryPerformanceMicroSeconds(T1);
     IdleUs := T1-T0;
+    {$ifdef RESTMEMORY_PROFILE}
+    // Last of 100 idle calls only; outer aggregate is reported separately.
+    ProfileReport('idle-last', -1);
+    {$endif}
     VerifyRows(ExpectedAmount);
     MemoryReport('after_idle');
 
