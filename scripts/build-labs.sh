@@ -46,6 +46,17 @@ case "${LAB_RESTMEMORY_C5:-0}" in
      cmd+=(-dLAB_RESTMEMORY_C5) ;;
   *) echo "Invalid LAB_RESTMEMORY_C5" >&2; exit 2 ;;
 esac
+case "${LAB_RESTMEMORY_C503:-0}" in
+  0) ;;
+  1|faults)
+    [[ "${LAB_RESTMEMORY_C1:-0}" == 1 && "${LAB_RESTMEMORY_C5:-0}" == 1 ]] || exit 2
+    cmd+=(-dLAB_RESTMEMORY_C503)
+    if [[ $LAB_RESTMEMORY_C503 == faults ]]; then
+      [[ "${LAB_BUILD_PROFILE:-debug}" == debug ]] || exit 2
+      cmd+=(-dRESTMEMORY_FAULTS)
+    fi ;;
+  *) echo "Invalid LAB_RESTMEMORY_C503" >&2; exit 2 ;;
+esac
 case "${LAB_RESTMEMORY_PROFILE:-0}" in
   0) ;;
   1) [[ "$lab" == 53e-restmemory-tracking ]] || { echo "Profile requires Lab 53E" >&2; exit 2; }

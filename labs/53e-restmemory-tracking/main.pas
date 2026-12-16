@@ -87,6 +87,9 @@ type
     EnteredSend, ReleaseSend: TEvent;
     BarrierTimedOut: Boolean;
     RejectCapture, RaiseCapture: Boolean;
+    {$ifdef LAB_RESTMEMORY_C503}
+    OnCaptureUpdate: TNotifyEvent; // synchronous, borrowed only during a flush
+    {$endif}
     CaptureRejectCalls: Integer;
     TraceBatch: Boolean; // only enabled for synthetic diagnostic runs
     {$ifdef LAB_RESTMEMORY_C1}
@@ -566,6 +569,10 @@ begin
   {$ifdef LAB_RESTMEMORY_C1}
   if ReenterCapture and (ReenterStorage <> nil) and (Action = oeUpdate) then
     ProbeReentry;
+  {$endif}
+  {$ifdef LAB_RESTMEMORY_C503}
+  if (Action = oeUpdate) and Assigned(OnCaptureUpdate) then
+    OnCaptureUpdate(Self);
   {$endif}
   if RejectCapture and (Action = oeUpdate) then
   begin
@@ -2863,8 +2870,19 @@ procedure TC5IndexSuite.Reproduction;
 begin AddCase(TC5IndexTests) end;
 {$endif}
 
+{$ifdef LAB_RESTMEMORY_C503}
+{$I c5-hardening.inc}
+{$endif}
+
 var BenchRows, BenchOrder, RealSeed: Integer;
 begin
+  {$ifdef LAB_RESTMEMORY_C503}
+  if (ParamCount=1) and (ParamStr(1)='c5-hardening') then
+  begin
+    RunNativeSuite(TC5HardeningSuite, 'Lab 53E - C5-03 correctness');
+    Exit;
+  end;
+  {$endif}
   {$ifdef LAB_RESTMEMORY_C5}
   if (ParamCount=1) and (ParamStr(1)='c5-crossover') then
   begin
@@ -2900,7 +2918,7 @@ begin
     if TryStrToInt(ParamStr(2),BenchRows) and TryStrToInt(ParamStr(3),RealSeed) and
        TryStrToInt(ParamStr(4),BenchOrder) and
        ((BenchRows=10000) or (BenchRows=100000) or (BenchRows=1000000)) and
-       (RealSeed>=1) and (RealSeed<=1000000) and (BenchOrder>=0) and (BenchOrder<=11) then
+       (RealSeed>=1) and (RealSeed<=1000000) and (BenchOrder>=0) and (BenchOrder<=17) then
     try
       RunRealisticBenchmark(BenchRows,RealSeed,BenchOrder);
       ExitCode := 0;
