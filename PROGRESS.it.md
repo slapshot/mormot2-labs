@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-01 1M PASS esplorativo
+
+[Risultati a un milione](docs/evidence/2026-12-16-restmemory-c5-01-1m-results.md): 1.822 asserzioni, 16 heap puliti, 42 processi benchmark; replay indipendente identico per cinque TSV. Fixed-K flush -98,19%, mixed totale -57,90%, clustered sparse 0,1% flush -96,55%. Random 10% flush +28,87%, stesso binario disabled/indexed +29,64%: regressione di crossover concreta. Preservare C5-01 come riferimento esplorativo; prossimo candidato dedicato a crossover e audit residuo di correttezza. Nessuna qualificazione definitiva, tag o merge.
+
 ## 16 dicembre — C5-01 primo candidato PASS esplorativo
 
 [Risultati verificati](docs/evidence/2026-12-16-restmemory-c5-01-results.md): 1.822 asserzioni, 16 heap puliti, 84 processi benchmark, replay indipendente dei cinque TSV PASS. A 100k e densità 0,1%, mediana paired flush -88,22% random, -93,76% clustered, -89,09% alternating vs C4-02B. Fixed combinato -68,67%, mixed totale -47,37%; costo fixed mutation +61,32% da approfondire. Prossimo: stesso candidato/runner a 1M, poi audit differenziale e qualificazione con budget predefiniti. Solo opt-in, nessuna qualificazione definitiva o merge.
