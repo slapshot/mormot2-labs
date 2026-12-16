@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — candidato diagnostico C4-04A.2-R1
+
+[Protocollo a quattro varianti](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-plan.md). Fork coarse `research/restmemory-c4-04a-coarse` al commit `e5b13570b25006798d046d8600084c134bf438b4`; runner R1 `8dbdaa89fcf2724b70675b3e6765e0d837850bb4`. Dodici blocchi misurati a 100k più warm-up, cinque build, 65 probe native. Disassemblato e perf opzionale; colori terminale preservati. Sintassi Bash/Python e replay sintetico verificati; compilazione e misure effettive pendenti. Baseline immutate, A2 resta NOT_QUALIFIED.
+
 ## 16 dicembre — C4-04A.2 raccolta PASS / profilazione NOT_QUALIFIED
 
 [Risultati e prossimo diagnostico](docs/evidence/2026-12-16-restmemory-c4-04a2-results.md). SHA-256 archivio verificato, 39 probe native / 1.281 asserzioni / 13 HeapTrc puliti; 156 processi benchmark, 576 campioni fase e delta paired misurati. Replay identico byte per byte per tutti e cinque i file di risultato. 4 gruppi workload/cardinalità entro budget ±5%, 3 inconcludenti, 17 fuori. Baseline preservata. A2-R1 proposto per isolare code generation, strumentazione e confondenti ambientali prima della nuova qualificazione; non implementato. Nessuna modifica algoritmica.
