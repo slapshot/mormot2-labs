@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-03 primo gate FAIL; candidato R1 solo fault injection
+
+[Evidenze e R1](docs/evidence/2026-12-16-restmemory-c5-03-r1.md): 44 log nativi, 15.017 asserzioni superate, 43 probe completate, 13 heap puliti; hardening debug disabled termina con EAccessViolation e 10 blocchi non liberati / 320 byte dopo tutte le 4.566 asserzioni superate. Il ciclo di vita speciale di EOutOfMemory nella RTL FPC spiega i dieci oggetti eccezione residui; l'AV finale richiede conferma in esecuzione. Framework R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f` modifica solo la fault injection. Protocollo emendato prima di misurare; runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e`. Prossimo: rieseguire `--correctness-only`; C5-04 solo dopo PASS. R1 NON ESEGUITO; nessun merge.
+
 ## 16 dicembre — C5-02 crossover limitato PASS esplorativo
 
 [Risultati verificati](docs/evidence/2026-12-16-restmemory-c5-02-results.md): 2.462 asserzioni, 70 probe native, 17 HeapTrc puliti, 84 processi benchmark, 2.232 confronti paired, replay identico dei cinque TSV. Tutti i 38 controlli scalari derivati dai criteri esplorativi predefiniti superati. A 1M random 10% flush -1,05% vs C4-02B e -21,02% vs C5-01; fixed-K flush -98,01%, mixed totale -54,74%. Nove confronti esatti dei payload superati. Il limite conservativo sacrifica vantaggi a densità intermedie. Prossimo: C5-03 hardening, fault injection, audit compatibilità e qualificazione finale con criteri predefiniti; nessun ulteriore sweep delle soglie necessario. Non qualificato per upstream/produzione, nessun merge o tag.
