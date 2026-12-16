@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04B realistic workload candidate
+
+[Protocol](docs/evidence/2026-12-16-restmemory-c4-04b-plan.md). Lab `0f1af10a1ea81e422b0b31226bca12774e68b5ef`, analyzer `d4938bb8a637e7f5d4e50f1d0d1f1c014ac45b9e`, runner `cb3bf2371f9159d3faae38ad18ddc4e509333945`. Three uninstrumented frozen variants, 12 scenarios, 10k/100k default matrix and separate opt-in 1M. Exact source/blob, Bash/Python and synthetic replay checks PASS; Pascal compilation and real campaign NOT RUN. No framework change or merge.
+
 ## 16 December — C4-04A.2-R1 diagnostic PASS
 
 [Results](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-results.md): 65 native probes, 2,135 assertions, 13 clean heaps, 52 processes; independent replay matched four TSVs. Clean/Disabled executable and storage hashes identical, archived disassembly identical, yet timings differ. Coarse/full macro phases agree directionally; profiling A2 remains NOT_QUALIFIED. Optional perf skipped. Next C4-04B uninstrumented realistic workloads; runner not implemented. Baselines preserved.
