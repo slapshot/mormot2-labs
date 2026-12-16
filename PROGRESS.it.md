@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-02 crossover limitato PASS esplorativo
+
+[Risultati verificati](docs/evidence/2026-12-16-restmemory-c5-02-results.md): 2.462 asserzioni, 70 probe native, 17 HeapTrc puliti, 84 processi benchmark, 2.232 confronti paired, replay identico dei cinque TSV. Tutti i 38 controlli scalari derivati dai criteri esplorativi predefiniti superati. A 1M random 10% flush -1,05% vs C4-02B e -21,02% vs C5-01; fixed-K flush -98,01%, mixed totale -54,74%. Nove confronti esatti dei payload superati. Il limite conservativo sacrifica vantaggi a densità intermedie. Prossimo: C5-03 hardening, fault injection, audit compatibilità e qualificazione finale con criteri predefiniti; nessun ulteriore sweep delle soglie necessario. Non qualificato per upstream/produzione, nessun merge o tag.
+
 ## 16 dicembre — candidato C5-02 crossover limitato
 
 [Candidato e criteri predefiniti](docs/evidence/2026-12-16-restmemory-c5-02-candidate.md). Framework `abcc2ff89d44ec73b667c38a8cb06ad65ee0e552`, Lab `7a3439a74d8641a33bc0e151b490bdb64d6bc912`, runner `f58c0ffab25d46be5ad638e3a663885921bef6f3`. Cambia solo la politica di soglia (5% / limite 16.384 registrazioni); aggiunti test differenziale byte del batch e confine; confronto paired baseline/legacy/bounded a 100k e 1M opzionale. Bash/Python e replay sintetico completo PASS. Compilazione FPC e misure effettive NON ESEGUITE. C5-01 preservato, nessun merge.
