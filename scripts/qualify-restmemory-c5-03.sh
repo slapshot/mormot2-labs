@@ -24,9 +24,9 @@ OFFICIAL=80bfb37efa3dadca3d91ba789af220b55e46dc87
 BASE=4057ba7ec219c60e0e183d0115647e35c4698cb1
 LEGACY=f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7
 BOUNDED=abcc2ff89d44ec73b667c38a8cb06ad65ee0e552
-FINAL=0f57b240577eeb09f1487cef8277b51cad663c8d
+FINAL=ceb984d9114fe0e8931b49f7ce7d32d8497b179f
 LAB=cfe442bca48a695571a8f29734ca2ce75be3622e
-PROTOCOL=281b8b9500c2ad7217b082e9a2f408bd043208ed
+PROTOCOL=4e72bf9364dfab9a835e7c187058db0e2711b6bd
 UNIT=src/orm/mormot.orm.storage.pas
 CPU=2
 stop() { echo "STOP: $*" >&2; exit 1; }
@@ -149,7 +149,7 @@ checkout_lab() {
   [[ $(git hash-object "$tree/scripts/build-labs.sh") == 2b6d66cecbd29ae4108745170bf155e576306f65 ]] || stop 'Lab builder'
   git -C "$tree" diff --exit-code HEAD
 }
-checkout_framework hardened "$FINAL" 75566b592dd80cf0714da013b52c51c0b3545611
+checkout_framework hardened "$FINAL" c42aa5dcf6b80eac7d79449b42c8f5d2a7eb2a8a
 checkout_lab native
 export LAB_SQLITE_MODE=dynamic LAB_MEMORY_MANAGER=rtl LAB_RESTMEMORY_C1=1 LAB_RESTMEMORY_PROFILE=0
 build_lab() {
@@ -385,7 +385,7 @@ for v in baseline legacy bounded final; do
     baseline) pin=$BASE; c5=0; blob=e997c78c39fafbdb66f9f77303f0a13a23e4b7f3 ;;
     legacy) pin=$LEGACY; blob=60f77aba94912c556ac66979bb2b86e96d068f44 ;;
     bounded) pin=$BOUNDED; blob=4255293326f424024b24244dcfb9e34266cc2ec3 ;;
-    final) pin=$FINAL; blob=75566b592dd80cf0714da013b52c51c0b3545611 ;;
+    final) pin=$FINAL; blob=c42aa5dcf6b80eac7d79449b42c8f5d2a7eb2a8a ;;
   esac
   checkout_framework "timing-$v" "$pin" "$blob"
   checkout_lab "$v"
