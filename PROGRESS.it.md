@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C4-04A.2 raccolta PASS / profilazione NOT_QUALIFIED
+
+[Risultati e prossimo diagnostico](docs/evidence/2026-12-16-restmemory-c4-04a2-results.md). SHA-256 archivio verificato, 39 probe native / 1.281 asserzioni / 13 HeapTrc puliti; 156 processi benchmark, 576 campioni fase e delta paired misurati. Replay identico byte per byte per tutti e cinque i file di risultato. 4 gruppi workload/cardinalità entro budget ±5%, 3 inconcludenti, 17 fuori. Baseline preservata. A2-R1 proposto per isolare code generation, strumentazione e confondenti ambientali prima della nuova qualificazione; non implementato. Nessuna modifica algoritmica.
+
 ## 16 dicembre — C4-04A.1-R1 PASS / candidato C4-04A.2
 
 Archivio R1 verificato indipendentemente: 1.281 asserzioni, 39 probe native, 13 HeapTrc puliti, 18 processi benchmark. [Evidenza e protocollo A2](docs/evidence/2026-12-16-restmemory-c4-04a2-plan.md). Runner `8c15b50866032476cb954e876f441540ca23f149` e analizzatore `24242e5abd2de606c5bcddc6d44cefaffab43eef` pubblicati, sintassi e replay verificati localmente; campagna reale NON ESEGUITA. Colori ANSI solo sul terminale, evidenze grezze inalterate. 24 coppie per cardinalità, budget diagnostico ±5% per workload; raccolta riuscita non equivale a qualificazione.
