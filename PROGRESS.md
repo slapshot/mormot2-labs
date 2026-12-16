@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-02 bounded crossover candidate
+
+[Candidate and predeclared screen](docs/evidence/2026-12-16-restmemory-c5-02-candidate.md). Framework `abcc2ff89d44ec73b667c38a8cb06ad65ee0e552`, Lab `7a3439a74d8641a33bc0e151b490bdb64d6bc912`, runner `f58c0ffab25d46be5ad638e3a663885921bef6f3`. Only cutoff policy changed (5% / 16,384 registration cap); exact wire differential and boundary tests added; same-block baseline/legacy/bounded comparisons at 100k and optional 1M. Bash/Python and full synthetic replay PASS. Real FPC compilation and measurements NOT RUN. C5-01 preserved, no merge.
+
 ## 16 December — C5-01 1M exploratory PASS
 
 [Million-row results](docs/evidence/2026-12-16-restmemory-c5-01-1m-results.md): 1,822 assertions, 16 clean heaps, 42 benchmark processes; five TSVs independently replayed identically. Fixed-K flush -98.19%, mixed total -57.90%, sparse clustered 0.1% flush -96.55%. Random 10% flush +28.87%, same binary disabled/indexed +29.64%: material crossover regression. Preserve C5-01 as exploratory reference; next candidate should address crossover and remaining correctness audit. No final qualification, tag or merge.
