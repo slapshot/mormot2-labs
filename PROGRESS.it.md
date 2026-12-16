@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — candidato C4-04B workload realistici
+
+[Protocollo](docs/evidence/2026-12-16-restmemory-c4-04b-plan.md). Lab `0f1af10a1ea81e422b0b31226bca12774e68b5ef`, analizzatore `d4938bb8a637e7f5d4e50f1d0d1f1c014ac45b9e`, runner `cb3bf2371f9159d3faae38ad18ddc4e509333945`. Tre varianti congelate senza sonde, 12 scenari, matrice 10k/100k e campagna 1M separata su richiesta. Blob, sintassi Bash/Python e replay sintetico PASS; compilazione Pascal e campagna reale NON ESEGUITE. Nessuna modifica framework o merge.
+
 ## 16 dicembre — C4-04A.2-R1 diagnostico PASS
 
 [Risultati](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-results.md): 65 probe native, 2.135 asserzioni, 13 heap puliti, 52 processi; replay indipendente identico per quattro TSV. Hash eseguibile/object Clean e Disabled identici, disassemblato identico, ma tempi variabili. Macrofasi coarse/full coerenti qualitativamente; A2 resta NOT_QUALIFIED. Perf opzionale saltato. Prossimo C4-04B workload realistici senza sonde; runner non implementato. Baseline preservate.
