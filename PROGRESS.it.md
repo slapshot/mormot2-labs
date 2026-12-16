@@ -1,5 +1,11 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C4-04A.0 PASS; candidato C4-04A.1 pubblicato
+
+- [Replay reporting A0](docs/evidence/2026-12-16-restmemory-c4-04a-a0.md): output operatore revisionato, tre test parser, 450 valori RSS coerenti con log grezzi, righe temporali TSV immutate, exit 0. Nessuna riesecuzione benchmark storici.
+- Fork diagnostico `research/restmemory-c4-04a-profile` al commit `2fac4004ed51b94976f04affe6bb9d7043d0605a`, due commit sopra C4-02B; unica unit storage modificata. Rimuovendo i blocchi RESTMEMORY_PROFILE si ottiene il testo baseline a meno degli spazi. Nessuna ottimizzazione. Profilo locale per chiamata, ultimo campione per thread, tempi ai confini delle fasi, visite per pass completati, richieste/tempo resize expected (annidato), byte payload, calibrazione timer. Contatori parziali in caso di errore; hold comprende overhead al confine unlock; cleanup managed implicito non interamente incluso. Idle: ultimo di 100 flush.
+- Lab al pin `647ded151ef4b427d32a6b883f06b847b87bf088`. [Runner smoke](scripts/qualify-restmemory-c4-04a1-smoke.sh) al commit `d26c242fdcf206bd291747c93b97f96d94ad2f98`, sintassi Bash/Python verificata, blob Git corrispondente; NON compilato/eseguito. Tre build, 39 probe native, 13 heap debug, 18 processi benchmark (due coppie misurate per dimensione). Solo esplorativo; allocatore, contesa, qualificazione completa e C5 restano aperti.
+
 ## 15 dicembre — Protocollo di profilazione C4-04A progettato
 
 - Nuovo branch isolato dal tag Labs qualificato f4ed4ffc; entrambi i tag verificati. [Protocollo](docs/evidence/2026-12-15-restmemory-c4-04a-plan.it.md). Ispezione del sorgente: scansione posizionale, cancellazione con compattazione, helper pubblici di tracking senza lock diretto, StorageLock(false) esclusivo.
