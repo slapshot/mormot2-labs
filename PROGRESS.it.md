@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — candidato C5-02 crossover limitato
+
+[Candidato e criteri predefiniti](docs/evidence/2026-12-16-restmemory-c5-02-candidate.md). Framework `abcc2ff89d44ec73b667c38a8cb06ad65ee0e552`, Lab `7a3439a74d8641a33bc0e151b490bdb64d6bc912`, runner `f58c0ffab25d46be5ad638e3a663885921bef6f3`. Cambia solo la politica di soglia (5% / limite 16.384 registrazioni); aggiunti test differenziale byte del batch e confine; confronto paired baseline/legacy/bounded a 100k e 1M opzionale. Bash/Python e replay sintetico completo PASS. Compilazione FPC e misure effettive NON ESEGUITE. C5-01 preservato, nessun merge.
+
 ## 16 dicembre — C5-01 1M PASS esplorativo
 
 [Risultati a un milione](docs/evidence/2026-12-16-restmemory-c5-01-1m-results.md): 1.822 asserzioni, 16 heap puliti, 42 processi benchmark; replay indipendente identico per cinque TSV. Fixed-K flush -98,19%, mixed totale -57,90%, clustered sparse 0,1% flush -96,55%. Random 10% flush +28,87%, stesso binario disabled/indexed +29,64%: regressione di crossover concreta. Preservare C5-01 come riferimento esplorativo; prossimo candidato dedicato a crossover e audit residuo di correttezza. Nessuna qualificazione definitiva, tag o merge.
