@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 16 dicembre — C5-01 primo candidato PASS esplorativo
+
+[Risultati verificati](docs/evidence/2026-12-16-restmemory-c5-01-results.md): 1.822 asserzioni, 16 heap puliti, 84 processi benchmark, replay indipendente dei cinque TSV PASS. A 100k e densità 0,1%, mediana paired flush -88,22% random, -93,76% clustered, -89,09% alternating vs C4-02B. Fixed combinato -68,67%, mixed totale -47,37%; costo fixed mutation +61,32% da approfondire. Prossimo: stesso candidato/runner a 1M, poi audit differenziale e qualificazione con budget predefiniti. Solo opt-in, nessuna qualificazione definitiva o merge.
+
 ## 16 dicembre — C5-01 indice dirty a ID stabili implementato
 
 [Candidato e gate](docs/evidence/2026-12-16-restmemory-c5-01-candidate.md). Fork `f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7`; Lab `4012476f50f53d9c4a67425a41066dbfcba9f93c`; runner `a6f4bbd4514790932e497c0e12e82fc254068c78`. Opt-in esplicito, cattura sparse ordinata per slot risolti dagli ID, fallback dense, snapshot/replay C1 preservato nel design. Tre build, quattro esecuzioni del gruppo native esistente, nuovi test di ciclo di vita, confronto diretto baseline/disabled/indexed a 10k/100k. Bash/Python e replay sintetico PASS; compilazione Pascal e campagna reale NON ESEGUITE. Baseline immutate, nessun merge.
