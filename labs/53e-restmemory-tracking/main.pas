@@ -295,6 +295,19 @@ begin
   {$endif}
 end;
 
+procedure ReportDirtyIndexState(Storage: TRestStorageInMemory; const Phase: string);
+var P: Integer; Scan, Enabled: Boolean;
+begin
+  P := 0;
+  Scan := False;
+  Enabled := False;
+  {$ifdef LAB_RESTMEMORY_C5}
+  Enabled := Storage.TrackChangesDirtyIndexState(P,Scan);
+  {$endif}
+  WriteLn('C5_STATE phase=',Phase,' enabled=',Ord(Enabled),
+    ' pending=',P,' scan=',Ord(Scan));
+end;
+
 constructor TTrackingFixture.Create;
 var V: RawUtf8;
 begin
@@ -2414,11 +2427,13 @@ begin
       end;
       QueryPerformanceMicroSeconds(T1);
       MutationUs := T1-T0;
+      ReportDirtyIndexState(M.Storage,'realistic-before');
       QueryPerformanceMicroSeconds(T0);
       Ok := M.Storage.TrackChangesAndFlush;
       QueryPerformanceMicroSeconds(T1);
       FlushUs := T1-T0;
       RequireMemory(Ok, 'Realistic flush');
+      ReportDirtyIndexState(M.Storage,'realistic-after');
       // Outside timed region: independent SQL expected-state transitions,
       // with bounded SQL statements and exact verification of all rows.
       I := 0;
@@ -2444,6 +2459,128 @@ begin
     VerifyOracle;
     MemoryReport;
     WriteLn('REALISTIC_ORACLE PASS scenarios=12');
+  finally
+    R.Free;
+    M.Free;
+    Target.Free;
+  end;
+end;
+
+// Fixed K and mixed lifecycle benchmark; independent SQL predicates.
+procedure RunC5FixedMixedBenchmark(N: Integer);
+const K = 100; Churn = 16;
+var M: TMemoryFixture; Target: TRestServer; Engine: TRestOrmServerDB;
+    R: TOrmLabMemoryItem; I, ID, Step: Integer; Actual: Int64;
+    T0,T1,WholeStart,WholeEnd,IdleUs,FixedMutationUs,FixedFlushUs: Int64;
+    MixedUpdateUs,MixedAddUs,MixedDeleteUs,MixedFlushUs,MixedTotalUs: Int64;
+    V, DeletedIDs, Predicate: RawUtf8;
+    Ok: Boolean;
+  procedure Verify(const Clause: RawUtf8);
+  begin
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem',Actual);
+    RequireMemory(Actual=N,'Fixed/mixed cardinality');
+    Engine.DB.Execute('SELECT count(*) FROM LabMemoryItem WHERE LabelText=(''row-'' || ID) AND '+Clause,Actual);
+    RequireMemory(Actual=N,'Fixed/mixed exact SQL values');
+    RequireMemory(not Engine.DB.TransactionActive,'No active SQL transaction');
+  end;
+  procedure ChangeRows(Offset: Int64);
+  var J,RowID: Integer;
+  begin
+    for J := 0 to K-1 do
+    begin
+      RowID := 1+J*Step;
+      RequireMemory(M.Server.Orm.Retrieve(RowID,R),'Fixed retrieve');
+      R.Amount := Int64(RowID)+Offset;
+      RequireMemory(M.Server.Orm.Update(R),'Fixed update');
+    end;
+  end;
+  function MeasureFlush: Int64;
+  var A,B: Int64; Success: Boolean;
+  begin
+    QueryPerformanceMicroSeconds(A);
+    Success := M.Storage.TrackChangesAndFlush;
+    QueryPerformanceMicroSeconds(B);
+    RequireMemory(Success,'Fixed/mixed flush');
+    Result := B-A;
+  end;
+begin
+  M := nil; Target := nil; R := nil;
+  try
+    M := TMemoryFixture.Create;
+    Target := TRestServerDB.CreateWithOwnModel([TOrmLabMemoryItem],False);
+    Engine := Target.OrmInstance as TRestOrmServerDB;
+    Target.LogClass := TSynLog.Void;
+    M.Server.LogClass := TSynLog.Void;
+    Target.Server.CreateMissingTables;
+    Engine.DB.Execute('SELECT sqlite_source_id()',V);
+    WriteLn('SQLITE_SOURCE_ID ',V);
+    M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields,Target.Orm);
+    MaybeEnableDirtyIndex(M.Storage);
+    R := TOrmLabMemoryItem.Create;
+    Step := N div K;
+    for I := 1 to N do
+      RequireMemory(M.Add('row-'+Int64ToUtf8(I),I)=I,'Seed ID');
+    RequireMemory(M.Storage.TrackChangesAndFlush,'Seed flush');
+    Verify('ID BETWEEN 1 AND '+Int64ToUtf8(N)+' AND Amount=ID');
+    ReportDirtyIndexState(M.Storage,'idle-before');
+    QueryPerformanceMicroSeconds(T0);
+    for I := 1 to 100 do
+      RequireMemory(M.Storage.TrackChangesAndFlush,'Idle flush');
+    QueryPerformanceMicroSeconds(T1);
+    IdleUs := T1-T0;
+    QueryPerformanceMicroSeconds(T0);
+    ChangeRows(N);
+    QueryPerformanceMicroSeconds(T1);
+    FixedMutationUs := T1-T0;
+    ReportDirtyIndexState(M.Storage,'fixed-before');
+    FixedFlushUs := MeasureFlush;
+    ReportDirtyIndexState(M.Storage,'fixed-after');
+    Verify('ID BETWEEN 1 AND '+Int64ToUtf8(N)+' AND Amount=CASE WHEN (ID-1)%'+
+      Int64ToUtf8(Step)+'=0 THEN ID+'+Int64ToUtf8(N)+' ELSE ID END');
+    // Build the expected delete set outside the timed interval.
+    DeletedIDs := '';
+    for I := 0 to Churn-1 do
+    begin
+      if I>0 then DeletedIDs := DeletedIDs+',';
+      DeletedIDs := DeletedIDs+Int64ToUtf8(2+I*Step);
+    end;
+    QueryPerformanceMicroSeconds(WholeStart);
+    T0 := WholeStart;
+    ChangeRows(Int64(N)*2);
+    QueryPerformanceMicroSeconds(T1);
+    MixedUpdateUs := T1-T0;
+    QueryPerformanceMicroSeconds(T0);
+    for I := 1 to Churn do
+    begin
+      ID := N+I;
+      RequireMemory(M.Add('row-'+Int64ToUtf8(ID),ID)=ID,'Mixed add');
+    end;
+    QueryPerformanceMicroSeconds(T1);
+    MixedAddUs := T1-T0;
+    QueryPerformanceMicroSeconds(T0);
+    for I := 0 to Churn-1 do
+      RequireMemory(M.Server.Orm.Delete(TOrmLabMemoryItem,2+I*Step),'Mixed delete');
+    QueryPerformanceMicroSeconds(T1);
+    MixedDeleteUs := T1-T0;
+    // Keep diagnostic output outside the combined timed interval.
+    MixedFlushUs := MeasureFlush;
+    QueryPerformanceMicroSeconds(WholeEnd);
+    MixedTotalUs := WholeEnd-WholeStart;
+    ReportDirtyIndexState(M.Storage,'mixed-after');
+    Predicate := '((ID BETWEEN 1 AND '+Int64ToUtf8(N)+' AND ID NOT IN ('+
+      DeletedIDs+')) OR ID BETWEEN '+Int64ToUtf8(N+1)+' AND '+Int64ToUtf8(N+Churn)+
+      ') AND Amount=CASE WHEN ID<='+Int64ToUtf8(N)+' AND (ID-1)%'+
+      Int64ToUtf8(Step)+'=0 THEN ID+'+Int64ToUtf8(Int64(N)*2)+' ELSE ID END';
+    Verify(Predicate);
+    RequireMemory(M.Storage.TrackChangesAndFlush,'Final idle');
+    Verify(Predicate);
+    WriteLn('C5_FIXED_BENCH rows=',N,' fixed_dirty=',K,' churn=',Churn,
+      ' idle100_us=',IdleUs,' fixed_mutation_us=',FixedMutationUs,
+      ' fixed_flush_us=',FixedFlushUs,' mixed_update_us=',MixedUpdateUs,
+      ' mixed_add_us=',MixedAddUs,' mixed_delete_us=',MixedDeleteUs,
+      ' mixed_flush_us=',MixedFlushUs,' mixed_total_us=',MixedTotalUs);
+    WriteLn('C5_FIXED_ORACLE PASS');
+    Flush(Output);
   finally
     R.Free;
     M.Free;
@@ -2612,6 +2749,23 @@ begin
     Exit;
   end;
   {$endif}
+  if (ParamCount=2) and (ParamStr(1)='c5-fixed-mixed') then
+  begin
+    ExitCode := 2;
+    if TryStrToInt(ParamStr(2),BenchRows) and
+       ((BenchRows=10000) or (BenchRows=100000) or (BenchRows=1000000)) then
+    try
+      RunC5FixedMixedBenchmark(BenchRows);
+      ExitCode := 0;
+    except
+      on E: Exception do
+      begin
+        WriteLn(StdErr,'FAIL ',E.ClassName,': ',E.Message);
+        ExitCode := 1;
+      end;
+    end;
+    Exit;
+  end;
   if (ParamCount=4) and (ParamStr(1)='realistic-bench') then
   begin
     ExitCode := 2;
