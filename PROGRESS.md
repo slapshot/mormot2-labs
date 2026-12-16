@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04B 10k/100k matrix PASS
+
+[Verified results](docs/evidence/2026-12-16-restmemory-c4-04b-results.md): 39 native probes, 1,281 assertions, 14 clean heaps, 78 processes, 864 measured observations and 1,728 paired contrasts. Archive checksum and independent replay verified. Prefix reuse benefits sparse clustered workloads; random/alternating sparse flush remains slower than Official. Next: existing runner with `RESTMEMORY_LARGE=1` (six measured blocks, exploratory). Baselines unchanged.
+
 ## 16 December — C4-04B realistic workload candidate
 
 [Protocol](docs/evidence/2026-12-16-restmemory-c4-04b-plan.md). Lab `0f1af10a1ea81e422b0b31226bca12774e68b5ef`, analyzer `d4938bb8a637e7f5d4e50f1d0d1f1c014ac45b9e`, runner `cb3bf2371f9159d3faae38ad18ddc4e509333945`. Three uninstrumented frozen variants, 12 scenarios, 10k/100k default matrix and separate opt-in 1M. Exact source/blob, Bash/Python and synthetic replay checks PASS; Pascal compilation and real campaign NOT RUN. No framework change or merge.
