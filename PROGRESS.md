@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04A.2-R1 diagnostic candidate
+
+[Four-way protocol](docs/evidence/2026-12-16-restmemory-c4-04a2-r1-plan.md). Coarse framework branch `research/restmemory-c4-04a-coarse` at `e5b13570b25006798d046d8600084c134bf438b4`; R1 runner `8dbdaa89fcf2724b70675b3e6765e0d837850bb4`. 12 measured 100k four-way blocks plus warm-up, five builds, 65 native probes. Disassembly and optional perf evidence; terminal colors retained. Bash/Python and synthetic replay checked; real compilation/measurement pending. No baseline changes, A2 remains NOT_QUALIFIED.
+
 ## 16 December — C4-04A.2 data PASS / profiling NOT_QUALIFIED
 
 [Results and next diagnostic](docs/evidence/2026-12-16-restmemory-c4-04a2-results.md). Archive SHA-256 verified, 39 native probes / 1,281 assertions / 13 clean HeapTrc reports; 156 benchmark processes, 576 measured phase samples and paired deltas. Replay reproduced all five result files byte-for-byte. 4 workload/cardinality groups within ±5% budget, 3 inconclusive, 17 outside. Baseline preserved. A2-R1 proposed to isolate code generation, instrumentation and environmental confounding before requalification; not implemented. No algorithm changes.
