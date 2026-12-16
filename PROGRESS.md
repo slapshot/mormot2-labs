@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-04 complete, performance NOT_QUALIFIED
+
+[Full decision and evidence](docs/evidence/2026-12-16-restmemory-c5-04-results.md): complete 1,230-process campaign, correctness PASS again, 241/408 performance criteria PASS, 167 NOT_QUALIFIED (exit 3). Indexed fixed flush at 1M −98.10%, mixed total −55.57%; disabled fixed flush +15.90%. Preserve evidence and candidate pins; no full repeat merely to seek PASS, no merge/upstream-ready proposal/Heartbeat integration. Review archived data and source before deciding whether a new candidate is justified.
+
 ## 16 December — C5-03-R1 correctness gate PASS; C5-04 ready
 
 [Verified evidence](docs/evidence/2026-12-16-restmemory-c5-03-r1-qualified.md): archive jfu99Vk9, checksum verified, 60 native probes / 20,122 assertions / 30 clean HeapTrc, both fault suites complete, official and hardened 21/21 groups each, 423,363,009 official-suite assertions and zero failures. R1 `ceb984d9114fe0e8931b49f7ce7d32d8497b179f`; previous AV absent and exact ten exception allocations eliminated. C5-04 NOT RUN. Next: frozen runner `40df8bd8aad0ca6a836f019ecb5d21b930c89f5e` with `--with-c5-04`, protocol `4e72bf9364dfab9a835e7c187058db0e2711b6bd` unchanged. No merge or upstream proposal.
