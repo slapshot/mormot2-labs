@@ -280,6 +280,15 @@ type
     procedure StableIDsAndDenseFallback;
     procedure ConfigurationAndLegacyMasks;
     procedure CaptureFailureKeepsPending;
+    procedure WireEquivalence;
+  end;
+  TC5CrossoverTests = class(TSynTestCase)
+  published
+    procedure DensityBoundary;
+  end;
+  TC5CrossoverSuite = class(TSynTests)
+  published
+    procedure Reproduction;
   end;
   TC5IndexSuite = class(TSynTests)
   published
@@ -2291,7 +2300,7 @@ end;
 // C4-04B: deterministic distributions, external flush timing and SQL oracle.
 procedure RunRealisticBenchmark(N, Seed, Slot: Integer);
 const
-  Density: array[0..3] of Integer = (1, 10, 100, 500); // per thousand
+  Density: array[0..5] of Integer = (1, 10, 25, 50, 100, 500); // per thousand
   Names: array[0..2] of string = ('random', 'clustered', 'alternating');
 var
   M: TMemoryFixture;
@@ -2364,11 +2373,11 @@ begin
     VerifyOracle;
     SetLength(Seen,N);
     SetLength(Pool,N);
-    for Step := 0 to 11 do
+    for Step := 0 to 17 do
     begin
-      Scenario := (Step+Slot) mod 12;
-      Kind := Scenario div 4;
-      D := Density[Scenario mod 4];
+      Scenario := (Step+Slot) mod 18;
+      Kind := Scenario div 6;
+      D := Density[Scenario mod 6];
       K := N div 1000 * D;
       SetLength(IDs,K);
       State := UInt64(Seed)*16 + UInt64(Scenario+1);
@@ -2458,7 +2467,7 @@ begin
     RequireMemory(M.Storage.TrackChangesAndFlush, 'Final clean flush');
     VerifyOracle;
     MemoryReport;
-    WriteLn('REALISTIC_ORACLE PASS scenarios=12');
+    WriteLn('REALISTIC_ORACLE PASS scenarios=18');
   finally
     R.Free;
     M.Free;
@@ -2736,6 +2745,120 @@ begin
   finally R.Free; F.Free end;
 end;
 
+// Compare the actual immutable serialized snapshots, not only SQL end state.
+// The destination rejects before SQL; replay is authorized only after that proof.
+procedure TC5IndexTests.WireEquivalence;
+var A, B: TRetryFixture; R: TOrmLabMemoryItem; I, P, Stage: Integer;
+    Scan: Boolean; DA, DB: RawUtf8; GA, GB: Int64;
+  procedure Change(F: TRetryFixture; ID: TID; Amount: Int64);
+  begin
+    RequireMemory(F.Memory.Server.Orm.Retrieve(ID,R),'Wire retrieve');
+    R.Amount := Amount;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Wire update');
+  end;
+  procedure Prepare(F: TRetryFixture; Epoch: Integer);
+  var J: Integer;
+  begin
+    case Epoch of
+      0: begin
+        Change(F,220,9001);
+        Change(F,220,9002);
+        Change(F,5,8000);
+        RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,5),'Wire delete 5');
+        RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,2),'Wire delete 2');
+        R.IDValue := 5; R.LabelText := 'replacement'; R.Amount := 8001;
+        RequireMemory(F.Memory.Server.Orm.Add(R,True,True,True)=5,'Wire reuse 5');
+        R.IDValue := 300; R.LabelText := 'forced'; R.Amount := 300;
+        RequireMemory(F.Memory.Server.Orm.Add(R,True,True,True)=300,'Wire add 300');
+        R.IDValue := 257; R.LabelText := 'out-of-order'; R.Amount := 257;
+        RequireMemory(F.Memory.Server.Orm.Add(R,True,True,True)=257,'Wire add 257');
+        Change(F,10,1010);
+      end;
+      1: for J := 20 to 99 do Change(F,J,10000+J);
+      2: begin
+        RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,300),'Wire delete 300');
+        RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,257),'Wire delete 257');
+      end;
+    end;
+  end;
+begin
+  A := nil; B := nil; R := nil;
+  try
+    A := TRetryFixture.Create; B := TRetryFixture.Create;
+    R := TOrmLabMemoryItem.Create;
+    A.Memory.Storage.TrackChangesUseDirtyIndex(False);
+    B.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    for I := 1 to 256 do
+    begin
+      RequireMemory(A.Memory.Add('row-'+Int64ToUtf8(I),I)=I,'Wire seed scan');
+      RequireMemory(B.Memory.Add('row-'+Int64ToUtf8(I),I)=I,'Wire seed index');
+    end;
+    RequireMemory(A.Memory.Storage.TrackChangesAndFlush,'Seed scan');
+    RequireMemory(B.Memory.Storage.TrackChangesAndFlush,'Seed index');
+    for Stage := 0 to 2 do
+    begin
+      Prepare(A,Stage); Prepare(B,Stage);
+      Check(B.Memory.Storage.TrackChangesDirtyIndexState(P,Scan),'Wire index enabled');
+      Check(Scan=(Stage=1),'Wire path selection');
+      A.Orm.Reject := True; B.Orm.Reject := True;
+      Check(not A.Memory.Storage.TrackChangesAndFlush,'Scan reject before SQL');
+      Check(not B.Memory.Storage.TrackChangesAndFlush,'Index reject before SQL');
+      RequireMemory(A.Memory.Storage.TrackChangesUnresolved(DA,GA),'Scan snapshot');
+      RequireMemory(B.Memory.Storage.TrackChangesUnresolved(DB,GB),'Index snapshot');
+      Check((DA<>'') and (DA=DB),'Exact serialized batch bytes and order');
+      Check(A.Memory.Storage.TrackChangesResolve(GA,False),'Scan replay authorized');
+      Check(B.Memory.Storage.TrackChangesResolve(GB,False),'Index replay authorized');
+      A.Orm.Reject := False; B.Orm.Reject := False;
+      Check(A.Memory.Storage.TrackChangesAndFlush,'Scan replay');
+      Check(B.Memory.Storage.TrackChangesAndFlush,'Index replay');
+      Check(A.SqlCount=B.SqlCount,'Same cardinality');
+      Check(B.SqlCount('ID=220 AND Amount=9002')=1,'Repeated update');
+      Check(B.SqlCount('ID=5 AND LabelText=''replacement'' AND Amount=8001')=1,'ID reuse');
+      Check(B.SqlCount('ID=2')=0,'Deleted row');
+      Check(B.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=0) and not Scan,'Epoch reset');
+      WriteLn('C5_WIRE_MATCH epoch=',Stage,' bytes=',Length(DA));
+    end;
+    Check(A.SqlCount=255,'Final scan count');
+    Check(B.SqlCount=255,'Final indexed count');
+    Check(B.SqlCount('ID BETWEEN 20 AND 99 AND Amount=ID+10000')=80,'Dense exact values');
+    Check(B.SqlCount('ID IN (257,300)')=0,'Delete-only values');
+  finally R.Free; B.Free; A.Free end;
+end;
+
+procedure TC5CrossoverTests.DensityBoundary;
+var F: TRetryFixture; R: TOrmLabMemoryItem; I, P: Integer; Scan: Boolean;
+  procedure Change(ID: Integer);
+  begin
+    RequireMemory(F.Memory.Server.Orm.Retrieve(ID,R),'Boundary retrieve');
+    R.Amount := 10000+ID;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Boundary update');
+  end;
+begin
+  F := TRetryFixture.Create; R := nil;
+  try
+    R := TOrmLabMemoryItem.Create;
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    for I := 1 to 2000 do
+      RequireMemory(F.Memory.Add('row-'+Int64ToUtf8(I),I)=I,'Boundary seed');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Boundary seed flush');
+    for I := 1 to 100 do Change(I);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=100) and not Scan,'5 percent inclusive indexed');
+    Change(101);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=100) and Scan,'Next registration selects scan');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Boundary flush');
+    Check(F.SqlCount('ID BETWEEN 1 AND 101 AND Amount=ID+10000')=101,'Boundary exact SQL');
+    Check(F.SqlCount=2000,'Boundary cardinality');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=0) and not Scan,'Boundary reset');
+    Change(102);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=1) and not Scan,'Sparse resumes');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Boundary sparse flush');
+    Check(F.SqlCount('ID=102 AND Amount=10102')=1,'Boundary sparse value');
+  finally R.Free; F.Free end;
+end;
+
+procedure TC5CrossoverSuite.Reproduction;
+begin AddCase(TC5CrossoverTests) end;
+
 procedure TC5IndexSuite.Reproduction;
 begin AddCase(TC5IndexTests) end;
 {$endif}
@@ -2743,6 +2866,11 @@ begin AddCase(TC5IndexTests) end;
 var BenchRows, BenchOrder, RealSeed: Integer;
 begin
   {$ifdef LAB_RESTMEMORY_C5}
+  if (ParamCount=1) and (ParamStr(1)='c5-crossover') then
+  begin
+    RunNativeSuite(TC5CrossoverSuite, 'Lab 53E - C5 crossover boundary');
+    Exit;
+  end;
   if (ParamCount=1) and (ParamStr(1)='c5-index') then
   begin
     RunNativeSuite(TC5IndexSuite, 'Lab 53E - C5 opt-in dirty index');
