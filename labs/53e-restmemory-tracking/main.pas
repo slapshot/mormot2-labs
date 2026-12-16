@@ -273,6 +273,28 @@ type
   published
     procedure Reproduction;
   end;
+{$ifdef LAB_RESTMEMORY_C5}
+type
+  TC5IndexTests = class(TSynTestCase)
+  published
+    procedure StableIDsAndDenseFallback;
+    procedure ConfigurationAndLegacyMasks;
+    procedure CaptureFailureKeepsPending;
+  end;
+  TC5IndexSuite = class(TSynTests)
+  published
+    procedure Reproduction;
+  end;
+{$endif}
+
+procedure MaybeEnableDirtyIndex(Storage: TRestStorageInMemory);
+begin
+  {$ifdef LAB_RESTMEMORY_C5}
+  if GetEnvironmentVariable('RESTMEMORY_DIRTY_INDEX')='1' then
+    Storage.TrackChangesUseDirtyIndex(True);
+  {$endif}
+end;
+
 constructor TTrackingFixture.Create;
 var V: RawUtf8;
 begin
@@ -292,6 +314,7 @@ begin
   FMemory := TMemoryFixture.Create;
   // Upstream documents this offset idiom. Field is outside ORM RTTI.
   FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);
+  MaybeEnableDirtyIndex(FMemory.Storage);
 end;
 destructor TTrackingFixture.Destroy;
 begin
@@ -621,6 +644,7 @@ begin
   WriteLn('SQLITE_SOURCE_ID ', V);
   Flush(Output);
   FMemory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, FTarget.Orm);
+  MaybeEnableDirtyIndex(FMemory.Storage);
 end;
 destructor TRetryFixture.Destroy;
 begin
@@ -1494,6 +1518,7 @@ begin
     WriteLn('SQLITE_SOURCE_ID ', V);
     Flush(Output);
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    MaybeEnableDirtyIndex(M.Storage);
     ID := M.Add('delete-logger', 1);
     RequireMemory(M.Storage.TrackChangesAndFlush, 'Seed flush');
     Orm.DB.Execute('SELECT count(*) FROM LabMemoryItem', N);
@@ -2163,6 +2188,7 @@ begin
     CalibrateProfileClock;
     {$endif}
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    MaybeEnableDirtyIndex(M.Storage);
     R := TOrmLabMemoryItem.Create;
     K := N div 100;
     MiddleID := (N div 2)+1;
@@ -2311,6 +2337,7 @@ begin
     Engine.DB.Execute('SELECT sqlite_source_id()', V);
     WriteLn('SQLITE_SOURCE_ID ', V);
     M.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields, Target.Orm);
+    MaybeEnableDirtyIndex(M.Storage);
     R := TOrmLabMemoryItem.Create;
     for I := 1 to N do
       RequireMemory(M.Add('row-'+Int64ToUtf8(I), I)=I, 'Seed ID');
@@ -2424,8 +2451,167 @@ begin
   end;
 end;
 
+{$ifdef LAB_RESTMEMORY_C5}
+procedure TC5IndexTests.StableIDsAndDenseFallback;
+var F: TRetryFixture; R: TOrmLabMemoryItem; I, P, Calls: Integer;
+    Scan: Boolean; A: TID;
+  procedure Change(ID: TID; Amount: Int64);
+  begin
+    RequireMemory(F.Memory.Server.Orm.Retrieve(ID,R), 'Retrieve dirty ID');
+    R.Amount := Amount;
+    RequireMemory(F.Memory.Server.Orm.Update(R), 'Update dirty ID');
+  end;
+  procedure State(ExpectedPending: Integer; ExpectedScan: Boolean);
+  begin
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan), 'Opt-in enabled');
+    Check(P=ExpectedPending, 'Pending ID count');
+    Check(Scan=ExpectedScan, 'Fallback state');
+  end;
+begin
+  F := TRetryFixture.Create;
+  R := nil;
+  try
+    R := TOrmLabMemoryItem.Create;
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    State(0,False);
+    for I := 1 to 1024 do
+      RequireMemory(F.Memory.Add('row-'+Int64ToUtf8(I),I)=I,'Seed ID');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,
+      'Dense seed uses scan fallback');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush, 'Seed flush');
+    State(0,False);
+    Change(1000,7001);
+    Change(1000,7002);
+    Change(1000,7003);
+    Change(5,8000);
+    State(2,False);
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,5),'Delete dirty ID');
+    RequireMemory(F.Memory.Server.Orm.Delete(TOrmLabMemoryItem,2),'Delete earlier slot');
+    // Reuse an ID in a new resident object at the tail: stale ID is harmless.
+    R.IDValue := 5;
+    R.LabelText := 'replacement';
+    R.Amount := 8001;
+    RequireMemory(F.Memory.Server.Orm.Add(R,True,True,True)=5,'Reinsert ID');
+    A := F.Memory.Add('appended',9001);
+    State(4,False);
+    Calls := F.Orm.BatchCalls;
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Indexed mixed flush');
+    Check(F.Orm.BatchCalls=Calls+1,'One batch');
+    Check(Length(F.Orm.LastResults)=5,'Two deletes, two adds, one update');
+    if Length(F.Orm.LastResults)=5 then
+      Check((F.Orm.LastResults[0]=200) and (F.Orm.LastResults[1]=200) and
+        (F.Orm.LastResults[2]=5) and (F.Orm.LastResults[3]=A) and
+        (F.Orm.LastResults[4]=200),'Original slot ordering');
+    Check(F.SqlCount=1024,'Exact cardinality');
+    Check(F.SqlCount('ID=2')=0,'Earlier slot removed');
+    Check(F.SqlCount('ID=5 AND LabelText=''replacement'' AND Amount=8001')=1,'Reused ID');
+    Check(F.SqlCount('ID=1000 AND Amount=7003')=1,'Repeated update union');
+    Check(F.SqlCount('ID='+Int64ToUtf8(A)+' AND LabelText=''appended'' AND Amount=9001')=1,'New row');
+    State(0,False);
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Indexed idle');
+    Check(F.Orm.BatchCalls=Calls+1,'No residual send');
+    for I := 10 to 210 do Change(I,Int64(I)+10000);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,'Dense epoch falls back');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Dense fallback flush');
+    Check(F.SqlCount('ID BETWEEN 10 AND 210 AND Amount=ID+10000')=201,'Dense values');
+    State(0,False);
+    Change(999,99999);
+    State(1,False);
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Sparse epoch resumes');
+    Check(F.SqlCount('ID=999 AND Amount=99999')=1,'Sparse value');
+    State(0,False);
+    Check(not F.Orm.DB.TransactionActive,'No open transaction');
+  finally
+    R.Free;
+    F.Free;
+  end;
+end;
+
+procedure TC5IndexTests.ConfigurationAndLegacyMasks;
+var F: TRetryFixture; R: TOrmLabMemoryItem; ID: TID; P: Integer; Scan: Boolean;
+    B: TFieldBits; Index: PtrInt; Resident: TOrmLabMemoryItem;
+begin
+  F := TRetryFixture.Create;
+  R := nil;
+  try
+    R := TOrmLabMemoryItem.Create;
+    F.Memory.Storage.TrackChangesUseDirtyIndex(False);
+    ID := F.Memory.Add('legacy',1);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Seed');
+    F.Memory.Storage.StorageLock(True);
+    try
+      Index := F.Memory.Storage.IDToIndex(ID);
+      RequireMemory(Index>=0,'Resident');
+      Resident := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
+      Resident.Amount := 2;
+      FillChar(B,SizeOf(B),0);
+      PByte(@B)^ := 2;
+      Resident.TrackedFields := B; // deliberately raw, permitted only in scan mode
+    finally
+      F.Memory.Storage.StorageUnlock;
+    end;
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,
+      'Enable on existing rows requires scan');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Existing raw dirty mask captured');
+    Check(F.SqlCount('Amount=2')=1,'Legacy value');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and not Scan and (P=0),'New sparse epoch');
+    F.Memory.Storage.TrackChanges(nil,nil);
+    Check(not F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan),'Reconfiguration disables opt-in');
+    F.Memory.Storage.TrackChanges(@TOrmLabMemoryItem(nil).TrackedFields,F.Target.Orm);
+    Check(not F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan),'Legacy default retained');
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    F.Memory.Storage.DropValues(False);
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,'Drop invalidates index');
+    R.IDValue := ID;
+    R.LabelText := 'legacy';
+    R.Amount := 3;
+    // DropValues does not enqueue destination deletes; test only index reset,
+    // disable tracking before destruction instead of sending a duplicate insert.
+    F.Memory.Storage.TrackChanges(nil,nil);
+    Check(not F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan),'Reset disables index');
+  finally R.Free; F.Free end;
+end;
+
+procedure TC5IndexTests.CaptureFailureKeepsPending;
+var F: TRetryFixture; P: Integer; Scan: Boolean; ID: TID; R: TOrmLabMemoryItem;
+begin
+  F := TRetryFixture.Create;
+  R := nil;
+  try
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    ID := F.Memory.Add('retry',10);
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Seed');
+    R := TOrmLabMemoryItem.Create;
+    RequireMemory(F.Memory.Server.Orm.Retrieve(ID,R),'Retrieve');
+    R.Amount := 11;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Update');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=1) and not Scan,'Sparse pending');
+    F.Orm.RejectCapture := True;
+    try
+      Check(not F.Memory.Storage.TrackChangesAndFlush,'Capture rejected');
+    finally F.Orm.RejectCapture := False end;
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=1) and not Scan,'Pending preserved');
+    Check(F.SqlCount('Amount=10')=1,'No effect on failed capture');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Retry pending capture');
+    Check(F.SqlCount('Amount=11')=1,'Exact effect');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and (P=0) and not Scan,'Cleared after publication');
+  finally R.Free; F.Free end;
+end;
+
+procedure TC5IndexSuite.Reproduction;
+begin AddCase(TC5IndexTests) end;
+{$endif}
+
 var BenchRows, BenchOrder, RealSeed: Integer;
 begin
+  {$ifdef LAB_RESTMEMORY_C5}
+  if (ParamCount=1) and (ParamStr(1)='c5-index') then
+  begin
+    RunNativeSuite(TC5IndexSuite, 'Lab 53E - C5 opt-in dirty index');
+    Exit;
+  end;
+  {$endif}
   if (ParamCount=4) and (ParamStr(1)='realistic-bench') then
   begin
     ExitCode := 2;
