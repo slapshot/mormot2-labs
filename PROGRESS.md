@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-01 first candidate exploratory PASS
+
+[Verified results](docs/evidence/2026-12-16-restmemory-c5-01-results.md): 1,822 assertions, 16 clean heaps, 84 benchmark processes, independent five-TSV replay PASS. At 100k and 0.1% dirty, indexed flush paired medians -88.22% random, -93.76% clustered, -89.09% alternating vs C4-02B. Fixed combined -68.67%, mixed total -47.37%; fixed mutation +61.32% remains a cost. Next: same candidate/runner at 1M, then complete differential correctness audit and pre-registered qualification. Opt-in only, no final qualification or merge.
+
 ## 16 December — C5-01 stable-ID dirty index implemented
 
 [Candidate and gate](docs/evidence/2026-12-16-restmemory-c5-01-candidate.md). Fork `f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7`; Lab `4012476f50f53d9c4a67425a41066dbfcba9f93c`; runner `a6f4bbd4514790932e497c0e12e82fc254068c78`. Explicit opt-in; sparse sorted stable-ID capture, dense fallback, C1 snapshot/replay retained. Three builds, four existing native suites, new lifecycle tests and direct baseline/disabled/indexed timing at 10k/100k. Bash/Python and synthetic replay PASS; Pascal compilation and real campaign NOT RUN. No baseline changes or merges.
