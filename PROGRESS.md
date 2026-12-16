@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-01 stable-ID dirty index implemented
+
+[Candidate and gate](docs/evidence/2026-12-16-restmemory-c5-01-candidate.md). Fork `f4ac8ab3e8a9bcd8f1b436a5e68e44486d8974e7`; Lab `4012476f50f53d9c4a67425a41066dbfcba9f93c`; runner `a6f4bbd4514790932e497c0e12e82fc254068c78`. Explicit opt-in; sparse sorted stable-ID capture, dense fallback, C1 snapshot/replay retained. Three builds, four existing native suites, new lifecycle tests and direct baseline/disabled/indexed timing at 10k/100k. Bash/Python and synthetic replay PASS; Pascal compilation and real campaign NOT RUN. No baseline changes or merges.
+
 ## 16 December — C4-04B 1M PASS; transition to C5
 
 [Million-row evidence and decision](docs/evidence/2026-12-16-restmemory-c4-04b-1m-results.md): 21 processes, 1,281 assertions, 14 clean heaps; 216 observations, 432 paired contrasts; checksum and four-file independent replay PASS. Stop baseline-only campaigns. Fold C4-04C/C4-05 objectives into direct C5 candidate qualification. A2 remains NOT_QUALIFIED; no claim of dirty-index improvement yet.
