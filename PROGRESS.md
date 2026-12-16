@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04B 1M PASS; transition to C5
+
+[Million-row evidence and decision](docs/evidence/2026-12-16-restmemory-c4-04b-1m-results.md): 21 processes, 1,281 assertions, 14 clean heaps; 216 observations, 432 paired contrasts; checksum and four-file independent replay PASS. Stop baseline-only campaigns. Fold C4-04C/C4-05 objectives into direct C5 candidate qualification. A2 remains NOT_QUALIFIED; no claim of dirty-index improvement yet.
+
 ## 16 December — C4-04B 10k/100k matrix PASS
 
 [Verified results](docs/evidence/2026-12-16-restmemory-c4-04b-results.md): 39 native probes, 1,281 assertions, 14 clean heaps, 78 processes, 864 measured observations and 1,728 paired contrasts. Archive checksum and independent replay verified. Prefix reuse benefits sparse clustered workloads; random/alternating sparse flush remains slower than Official. Next: existing runner with `RESTMEMORY_LARGE=1` (six measured blocks, exploratory). Baselines unchanged.
