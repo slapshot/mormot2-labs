@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C4-04A.2 data PASS / profiling NOT_QUALIFIED
+
+[Results and next diagnostic](docs/evidence/2026-12-16-restmemory-c4-04a2-results.md). Archive SHA-256 verified, 39 native probes / 1,281 assertions / 13 clean HeapTrc reports; 156 benchmark processes, 576 measured phase samples and paired deltas. Replay reproduced all five result files byte-for-byte. 4 workload/cardinality groups within ±5% budget, 3 inconclusive, 17 outside. Baseline preserved. A2-R1 proposed to isolate code generation, instrumentation and environmental confounding before requalification; not implemented. No algorithm changes.
+
 ## 16 December — C4-04A.1-R1 PASS / C4-04A.2 candidate
 
 R1 archive independently verified: 1,281 assertions, 39 native probes, 13 clean HeapTrc reports, 18 benchmark processes. [Evidence and A2 protocol](docs/evidence/2026-12-16-restmemory-c4-04a2-plan.md). A2 runner `8c15b50866032476cb954e876f441540ca23f149` and analyzer `24242e5abd2de606c5bcddc6d44cefaffab43eef` published and locally syntax/replay checked; actual campaign NOT RUN. Terminal-only ANSI colors, raw evidence unchanged. 24 matched pairs per cardinality, strict per-workload ±5% diagnostic budget; successful collection is not equivalent to qualification.
