@@ -1,0 +1,17 @@
+# C5-01 — first dirty-index candidate: engineering contract
+
+Status: design entry, implementation pending. 16 December 2026.
+Framework branch research/restmemory-c5-01 starts at C4-02B 4057ba7ec219c60e0e183d0115647e35c4698cb1. Labs branch starts after the verified C4-04B 1M result. No more baseline-only performance campaigns.
+
+## Candidate
+Start with an indexed sparse path based on a vector/set of dirty stable IDs, using existing TFieldBits as authoritative per-record state and existing mORMot ID hash lookup, not raw array slots or a new external library. First clean-to-dirty transition should register work once. Exact container, lifecycle and activation contract must be justified by implementation audit. Resolve IDs to current resident slots and preserve existing Delete/Add/Update and within-pass ordering (sorting may cost O(K log K)). Do not claim strict O(K) before measuring. Dense fallback may be appropriate, but threshold is an experimental parameter, not a chosen constant justified by theory alone.
+
+Source audit already identifies central InternalTrackChangeUpdated, AddOne, DeleteOne, TrackChanges, public TrackChangeUpdated overloads, DropValues and IDToIndex. DeleteOne removes through fValues.FindHashedAndDelete; slot indices cannot be assumed stable. Complete audit must cover loading/replacement, direct resident/field-mask writes, custom subclasses, callbacks/reentrancy and ID reuse. If current API cannot guarantee complete index membership, preserve default scan behavior and use a clearly documented experimental opt-in or conservative fallback, never silently miss a dirty record. Do not retain freed object references. No new public contract accepted upstream by implication.
+
+## Non-negotiable invariants
+No change to C1 recovery guarantees: complete owned snapshot before clearing bits, failure retains pending work, explicit resolution/replay, no silent duplicate or lost operation. New mutations while send is outside lock remain pending. Allocation failure, deletion/reinsertion with same ID, reconfiguration, loaded data and direct update paths must be covered. Preserve ordering, field union, all-fields Add classification, ownership and existing lock contract. Compare sparse indexed output with scan oracle, including ordered operations and final SQLite state.
+
+## Single integrated gate
+Combine C4-04C and C4-05 with C5 rather than adding baseline-only stages. First candidate vs C4-02B, Official secondary reference (different recovery semantics). Existing native and independent SQL tests, targeted new regressions and HeapTrc, then matched clean builds at 10k/100k/1M. Include idle, fixed K across varying N, sparse random/clustered/alternating, dense, mixed Add/Update/Delete, repeated updates of same ID. Measure mutation and flush separately and combined, memory peak and tail latency only with sufficient samples. No claim of production readiness from a smoke test. Engineering targets (not results): material sparse/idle flush reduction, no correctness regression, no material dense/end-to-end or memory regression; pre-register quantitative budget before final campaign. Keep simple alternatives (counter, bitmap, transient list) for measured comparison if first candidate fails or suggests improvement.
+
+Documentation: concise research narrative; link detailed evidence instead of reproducing all logs/tables. No tags, merges, upstream submission or Heartbeat integration. Next work is candidate implementation and tests, not another diagnostic baseline stage.
