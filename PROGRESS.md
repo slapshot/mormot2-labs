@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-01 1M exploratory PASS
+
+[Million-row results](docs/evidence/2026-12-16-restmemory-c5-01-1m-results.md): 1,822 assertions, 16 clean heaps, 42 benchmark processes; five TSVs independently replayed identically. Fixed-K flush -98.19%, mixed total -57.90%, sparse clustered 0.1% flush -96.55%. Random 10% flush +28.87%, same binary disabled/indexed +29.64%: material crossover regression. Preserve C5-01 as exploratory reference; next candidate should address crossover and remaining correctness audit. No final qualification, tag or merge.
+
 ## 16 December — C5-01 first candidate exploratory PASS
 
 [Verified results](docs/evidence/2026-12-16-restmemory-c5-01-results.md): 1,822 assertions, 16 clean heaps, 84 benchmark processes, independent five-TSV replay PASS. At 100k and 0.1% dirty, indexed flush paired medians -88.22% random, -93.76% clustered, -89.09% alternating vs C4-02B. Fixed combined -68.67%, mixed total -47.37%; fixed mutation +61.32% remains a cost. Next: same candidate/runner at 1M, then complete differential correctness audit and pre-registered qualification. Opt-in only, no final qualification or merge.
