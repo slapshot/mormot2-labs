@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 16 December — C5-02 bounded crossover exploratory PASS
+
+[Verified results](docs/evidence/2026-12-16-restmemory-c5-02-results.md): 2,462 assertions, 70 native probes, 17 clean HeapTrc reports, 84 timing processes, 2,232 matched contrasts, replay of five TSVs identical. All 38 scalar checks of the predeclared exploratory screen passed. At 1M random 10% flush -1.05% vs C4-02B and -21.02% vs C5-01; fixed-K flush -98.01%, mixed total -54.74%. Nine exact snapshot comparisons passed. Conservative cap sacrifices intermediate-density gains. Next: C5-03 correctness hardening, fault injection, compatibility audit and final pre-registered qualification; no further threshold sweeps required. Not upstream/production qualified; no merge or tag.
+
 ## 16 December — C5-02 bounded crossover candidate
 
 [Candidate and predeclared screen](docs/evidence/2026-12-16-restmemory-c5-02-candidate.md). Framework `abcc2ff89d44ec73b667c38a8cb06ad65ee0e552`, Lab `7a3439a74d8641a33bc0e151b490bdb64d6bc912`, runner `f58c0ffab25d46be5ad638e3a663885921bef6f3`. Only cutoff policy changed (5% / 16,384 registration cap); exact wire differential and boundary tests added; same-block baseline/legacy/bounded comparisons at 100k and optional 1M. Bash/Python and full synthetic replay PASS. Real FPC compilation and measurements NOT RUN. C5-01 preserved, no merge.
