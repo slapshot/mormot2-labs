@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 17 dicembre — C5-05 diagnostica 1M consolidata
+
+[Evidenze verificate e distinzione baseline upstream](docs/evidence/2026-12-17-restmemory-c5-05-diagnostic-1m-results.md): 30 processi, 9.458 asserzioni, sei heap puliti, 35 confronti ricalcolati. Flush disabled +3,751% rispetto a C4-02B, -11,937% rispetto a R1 (5/5 più veloci); indexed -98,039% rispetto a C4-02B. C4-02B non è upstream. Conservare C5-05 come candidato diagnostico, nessuna ulteriore modifica al sorgente o campagna integrale. Restano aperti confronto diretto upstream a workload identico e analisi assembly.
+
 ## 16 dicembre — C5-04 completa, prestazioni NOT_QUALIFIED
 
 [Decisione ed evidenze](docs/evidence/2026-12-16-restmemory-c5-04-results.md): campagna completa di 1.230 processi, correttezza nuovamente PASS, 241/408 criteri prestazionali PASS, 167 NOT_QUALIFIED (exit 3). Flush fisso indexed a 1M −98,10%, mixed total −55,57%; flush fisso disabled +15,90%. Conservare evidenze e revisioni; nessuna ripetizione integrale per cercare un PASS, nessun merge/proposta upstream-ready/integrazione Heartbeat. Rivedere dati e sorgenti prima di decidere se giustificare un nuovo candidato.
