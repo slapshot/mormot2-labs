@@ -50,3 +50,5 @@ Tre fixture indipendenti, 28 processi, 27 gate HeapTrc e un watchdog esterno. MT
 Campagna negativa completata: [report](../evidence/lab54/negative-complete-campaign/qualification.md). 28 osservazioni, 27 HeapTrc, 180/180 fallimenti concorrenti rilevati ma senza attribuzione al metodo; due eccezioni non gestite nei worker con exit 0. Aggregazione dal chiamante corretta. Runner respinge zero/unmatched e fallimenti previsti. Prossimi 54D/54E, contratti/mutazione e parità Python. Archivi sempre in build/evidence/, non nella home.
 
 Downstream e qualificazione patch MT: [strategia e revisioni](mormot2-downstream-native-testing.md). [MT06](../../labs/54h6-native-task-context/README.it.md) + H1/H4/H5/F, 30 esecuzioni per profilo, 29 HeapTrc, watchdog; script verificato con fixture simulate, compilazione Pascal pendente. Nessuna adozione produttiva.
+
+A/B patch MT completato: [report](../evidence/lab54/mtpatch-ab/qualification.md). 120 osservazioni, 116 HeapTrc, 20 compilazioni; contatore esatto, attribuzione, eccezioni e riuso verificati. Proseguire con regressione positiva breve e conversione componenti, senza ampliare la ricerca.
