@@ -16,7 +16,7 @@ idle100_us	candidate-indexed	r1-indexed	15	15	0.0	-6.667	7.143	1
 idle100_us	candidate-indexed	base	15	30077	-99.95	-99.956	-99.935	5
 fixed_mutation_us	r1-disabled	base	85	91	-4.348	-8.696	4.598	4
 fixed_mutation_us	candidate-disabled	base	86	91	-6.522	-10.87	2.299	3
-fixed_mutation_us	candidate-disabled	r1-disabled	86	85	0.0	-16.818	3.529	2
+fixed_mutation_us	candidate-disabled	r1-disabled	86	85	0.0	-6.818	3.529	2
 fixed_mutation_us	candidate-indexed	r1-indexed	139	139	-2.721	-39.189	3.704	3
 fixed_mutation_us	candidate-indexed	base	139	91	52.747	51.724	55.435	0
 fixed_flush_us	r1-disabled	base	1382	1204	13.574	-7.175	69.353	1
