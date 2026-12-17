@@ -43,7 +43,7 @@ RUN=$2
 OFFICIAL=80bfb37efa3dadca3d91ba789af220b55e46dc87
 FIXED=fdf0c21f94e2884546ef1481f0bc0bdd671a1fb8
 FINAL=4b97ca8626a827270eab4a316d26e83ee6677240
-LAB=14eda330d8610626d2dcfc3410fb9227c76b373a
+LAB=8b27b785c05d191f60803c64c5f59b5198ba77c3
 UNIT=src/orm/mormot.orm.storage.pas
 CPU=2
 ROWS=100000
@@ -118,7 +118,7 @@ checkout_lab() {
   local tree="$W/labs-$1"
   labgit worktree add --detach "$tree" "$LAB"
   [[ $(git -C "$tree" rev-parse HEAD) == "$LAB" ]] || stop 'Lab revision'
-  [[ $(git hash-object "$tree/labs/$NAME/main.pas") == 7fa40f560e9c9fcd8e9ccbabbb6f9aaad58f8458 ]] || stop 'Lab source'
+  [[ $(git hash-object "$tree/labs/$NAME/main.pas") == a5d958436f379d6601106aebe42f66965f22ed09 ]] || stop 'Lab source'
   [[ $(git hash-object "$tree/labs/$NAME/c5-hardening.inc") == 0f019d3109a248c6066b38c1cae86588f1176ee7 ]] || stop 'Hardening cases'
   [[ $(git hash-object "$tree/scripts/build-labs.sh") == 8b1c5672983e8b222934fffd8fed49752d27db83 ]] || stop 'Lab builder'
   git -C "$tree" diff --exit-code HEAD
