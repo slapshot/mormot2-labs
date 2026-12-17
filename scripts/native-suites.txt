@@ -48,6 +48,7 @@
 54a-native-test-fixtures|none
 54b-native-filesystem|none
 54b2-bounded-file-read|none
+54c-native-external-process|none
 extensibility-contracts|none
 mvc-control-room|none
 mvc-viewmodels|none

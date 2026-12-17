@@ -28,3 +28,5 @@ Riferimento applicativo iniziale: check_wire.py, check_enrollment.py, check_prod
 [Indice evidenze e raccolta](../evidence/lab54/README.md). 54A e 54B PASS riportato dall'operatore (31 assertion); riproduzione con pin e log integrali da registrare.
 
 54B2: [lettura su descrittori](../../labs/54b2-bounded-file-read/README.it.md), candidato 22 assertion. Nessun codice prodotto importato. Prossimo: 54C TExternalProcess.
+
+54B2 PASS riportato dall'operatore: 22 assertion, totale campagna 53. [54C TExternalProcess](../../labs/54c-native-external-process/README.it.md) candidato, 34 assertion.
