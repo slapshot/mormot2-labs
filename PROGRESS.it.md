@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 17 dicembre — UPDI-01 ramo di progettazione, non implementato
+
+[Contratto](docs/evidence/2026-12-17-restmemory-updi-01-contract.md): esperimento indipendente Stable-ID Dirty Index dalla correzione ufficiale `fdf0c21f94e2884546ef1481f0bc0bdd671a1fb8`, preservando semantica best-effort e comportamento predefinito. C5-05 congelato. Gate iniziale: massimo 20 processi fixed-mixed a 100k, limite runtime 900 secondi, nessun 1M o matrice realistic senza revisione separata. [Bozza forum](docs/evidence/2026-12-17-restmemory-forum-followup-draft.md) non pubblicata. DESIGN / NON IMPLEMENTATO / NON ESEGUITO.
+
 ## 17 dicembre — C5-05 diagnostica 1M consolidata
 
 [Evidenze verificate e distinzione baseline upstream](docs/evidence/2026-12-17-restmemory-c5-05-diagnostic-1m-results.md): 30 processi, 9.458 asserzioni, sei heap puliti, 35 confronti ricalcolati. Flush disabled +3,751% rispetto a C4-02B, -11,937% rispetto a R1 (5/5 più veloci); indexed -98,039% rispetto a C4-02B. C4-02B non è upstream. Conservare C5-05 come candidato diagnostico, nessuna ulteriore modifica al sorgente o campagna integrale. Restano aperti confronto diretto upstream a workload identico e analisi assembly.
