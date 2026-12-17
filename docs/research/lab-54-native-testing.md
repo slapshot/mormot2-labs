@@ -36,3 +36,7 @@ Replace Python tests with Object Pascal/mORMot2 when native tests preserve the o
 [54A operator evidence](../evidence/2026-12-17-lab54a.md) · [Capability and correctness review](lab-54-capability-review.md). 54B candidate first; bounded read deferred to 54B2. Before every implementation inspect framework, contributor extensions and official regression tests.
 
 [Lab 54 evidence index and collection workflow](../evidence/lab54/README.md). 54A and 54B operator-reported PASS (31 assertions), full provenance rerun pending.
+
+## Concurrency campaign (MT01 / MT02 / MT03 / I1)
+
+Promote 54H/I ahead of bulk Python conversion. [H1](../../labs/54h1-native-concurrent-assertions/README.md): direct shared assertions vs caller aggregation; [H2](../../labs/54h2-native-thread-modes/README.md): Run/RunWait with and without --multithread; [H3](../../labs/54h3-native-task-scaling/README.md): CPU task-pool scaling, debug correctness and isolated O2 benchmark. I1 compares 1/2/4/8 process batches over eight prebuilt suites, three rounds, isolated working directories and per-process HeapTrc. [Campaign script](../../scripts/lab54-mt-campaign.sh) runs them with color, provenance, wall timings, private raw logs and an analysis archive. Official pinned checkout only, no EP01 dependency. H1 is characterization, not proof of correctness. All new code NOT_RUN. Failure attribution/worker exceptions and broader suite coverage still open. Keep Python oracles until equivalence is demonstrated. 54D/54E remain next migration capabilities.

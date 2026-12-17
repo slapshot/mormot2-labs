@@ -34,3 +34,7 @@ Riferimento applicativo iniziale: check_wire.py, check_enrollment.py, check_prod
 54C PASS riportato dall'operatore, 34 assertion, totale 87. [54C2 callback e EP-01](../../labs/54c2-process-callbacks/README.it.md) candidato, 13 assertion; PASS del probe distinto dall'esito dell'ipotesi.
 
 54C2: [evidenza EP-01](../evidence/lab54/54c2-process-callbacks/qualification.md), 13 assertion PASS (totale 100 / 19 metodi). Output troncato con exit 0 osservato una volta. Pin reale e ripetibilità da verificare prima di 54C3; contratto callback aperto.
+
+## Campagna concorrenza anticipata
+
+54H/I precedono la conversione massiva Python. [H1](../../labs/54h1-native-concurrent-assertions/README.it.md), [H2](../../labs/54h2-native-thread-modes/README.it.md), [H3](../../labs/54h3-native-task-scaling/README.it.md); I1 confronta 1/2/4/8 processi su otto suite precompilate per tre round con directory e HeapTrc separati. [Script](../../scripts/lab54-mt-campaign.sh) con colori, tempi, provenienza e archivio analisi. Baseline ufficiale congelata, senza patch EP01. CANDIDATE / NOT_RUN; fallimenti dei worker e attribuzione ancora da qualificare. 54D/54E restano da realizzare; nessun test Python eliminato.

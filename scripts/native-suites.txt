@@ -53,6 +53,9 @@
 54c3-process-stream-isolation|none
 54c4-process-pipe-drain|none
 54c5-process-wait-lifecycle|none
+54h1-native-concurrent-assertions|none
+54h2-native-thread-modes|none
+54h3-native-task-scaling|none
 extensibility-contracts|none
 mvc-control-room|none
 mvc-viewmodels|none

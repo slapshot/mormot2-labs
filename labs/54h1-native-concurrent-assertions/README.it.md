@@ -1,0 +1,3 @@
+# Lab 54H1 — Conteggio assertion concorrenti (MT01)
+
+CANDIDATE / NOT_RUN. Baseline ufficiale congelata, nessuna dipendenza EP01. Un worker, aggregazione dal chiamante con 8 worker, poi 2/4/8 worker su istanza condivisa per tre prove. 100000 iterazioni per worker, contatori indipendenti e oracolo aritmetico dopo join. 11 record, 4.300.000 Check diretti previsti. Il gate di caratterizzazione accetta conteggio esatto o perdita positiva nei test concorrenti; il controllo singolo deve essere esatto. LAB_MT01_STRICT=1 impone esattezza. Tempo rilascio/join diagnostico. Attribuzione fallimenti ed eccezioni separate.

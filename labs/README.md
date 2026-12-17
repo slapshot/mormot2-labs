@@ -73,6 +73,9 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [54c4-process-pipe-drain](54c4-process-pipe-drain/README.md) | Native suite (A/B verified) |
 | [54c5-process-wait-lifecycle](54c5-process-wait-lifecycle/README.md) | Native suite (A/B verified) |
 | [54c6-process-healthy-benchmark](54c6-process-healthy-benchmark/README.md) | Benchmark (A/B observed) |
+| [54h1-native-concurrent-assertions](54h1-native-concurrent-assertions/README.md) | Native suite (candidate) |
+| [54h2-native-thread-modes](54h2-native-thread-modes/README.md) | Native suite (candidate) |
+| [54h3-native-task-scaling](54h3-native-task-scaling/README.md) | Native suite (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
 | [mvc-control-room](mvc-control-room/README.md) | Native suite |
 | [mvc-native-http](mvc-native-http/README.md) | External integration |
