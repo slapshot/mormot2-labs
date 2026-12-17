@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 17 dicembre — Chiusura ricerca UPDI-02
+
+[Risultati verificati](docs/evidence/2026-12-17-restmemory-updi-02-results.md): 253 asserzioni native, dieci heap puliti, 211852761 asserzioni ufficiali, 20 processi benchmark; indexed mutazione +50,060%, totale fisso -63,701% rispetto a upstream corretto. Obiettivo mutazioni non raggiunto. Solo diagnostica; ricerca congelata, nessun altro test o merge.
+
 ## 17 dicembre — UPDI-01-R1 confronto diretto upstream completato
 
 [Evidenze verificate](docs/evidence/2026-12-17-restmemory-updi-01-r1-results.md): exit 0, 253 asserzioni native, dieci heap puliti, 21 gruppi ufficiali / 211.840.112 asserzioni (default disabled), 20 processi fixed-mixed. Indexed: flush fisso −72,582%, totale fisso −59,576%, mixed −41,491% rispetto a upstream corretto fdf0c; disabled flush fisso +5,848%. Solo diagnostica, candidato congelato, nessun merge. Evidenze locali in build/evidence per archiviazione privata manuale. Runner 3b9fcad ripristina colori ANSI sul terminale senza alterare log grezzi.
