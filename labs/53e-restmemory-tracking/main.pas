@@ -87,7 +87,7 @@ type
     EnteredSend, ReleaseSend: TEvent;
     BarrierTimedOut: Boolean;
     RejectCapture, RaiseCapture: Boolean;
-    {$ifdef LAB_RESTMEMORY_C503}
+    {$if defined(LAB_RESTMEMORY_C503) or defined(RESTMEMORY_UPDI_FAULTS)}
     OnCaptureUpdate: TNotifyEvent; // synchronous, borrowed only during a flush
     {$endif}
     CaptureRejectCalls: Integer;
@@ -280,7 +280,24 @@ type
   end;
 {$ifdef LAB_RESTMEMORY_C5}
 type
+  {$ifndef LAB_RESTMEMORY_C1}
+  TUpdiFlushWorker = class(TThread)
+  private
+    FStorage: TRestStorageInMemory;
+  protected
+    procedure Execute; override;
+  public
+    FlushOk, Raised: Boolean;
+    constructor Create(AStorage: TRestStorageInMemory);
+  end;
+  {$endif}
   TC5IndexTests = class(TSynTestCase)
+  {$ifdef RESTMEMORY_UPDI_FAULTS}
+  private
+    FReenterStorage: TRestStorageInMemory;
+    FReenterRejected: Boolean;
+    procedure ReenterWrite(Sender: TObject);
+  {$endif}
   published
     procedure StableIDsAndDenseFallback;
     procedure ConfigurationAndLegacyMasks;
@@ -289,6 +306,11 @@ type
     {$else}
     procedure BestEffortFailure;
     procedure DirectNotification;
+    procedure ConcurrentEpoch;
+    {$ifdef RESTMEMORY_UPDI_FAULTS}
+    procedure AllocationFallback;
+    procedure CaptureReentry;
+    {$endif}
     {$endif}
     procedure WireEquivalence;
   end;
@@ -577,7 +599,7 @@ begin
   if ReenterCapture and (ReenterStorage <> nil) and (Action = oeUpdate) then
     ProbeReentry;
   {$endif}
-  {$ifdef LAB_RESTMEMORY_C503}
+  {$if defined(LAB_RESTMEMORY_C503) or defined(RESTMEMORY_UPDI_FAULTS)}
   if (Action = oeUpdate) and Assigned(OnCaptureUpdate) then
     OnCaptureUpdate(Self);
   {$endif}
@@ -2855,6 +2877,144 @@ begin
 end;
 
 {$else}
+constructor TUpdiFlushWorker.Create(AStorage: TRestStorageInMemory);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  FStorage := AStorage;
+end;
+
+procedure TUpdiFlushWorker.Execute;
+begin
+  try
+    FlushOk := FStorage.TrackChangesAndFlush;
+  except
+    on E: Exception do Raised := True;
+  end;
+end;
+
+procedure TC5IndexTests.ConcurrentEpoch;
+var F: TRetryFixture; Worker: TUpdiFlushWorker;
+    Entered, Release: TEvent; R: TOrmLabMemoryItem; P: Integer; Scan: Boolean;
+begin
+  F := TRetryFixture.Create;
+  Worker := nil; Entered := nil; Release := nil; R := nil;
+  try
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    RequireMemory(F.Memory.Add('first',1)=1,'Seed first');
+    RequireMemory(F.Memory.Add('second',2)=2,'Seed second');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Seed flush');
+    R := TOrmLabMemoryItem.Create;
+    RequireMemory(F.Memory.Server.Orm.Retrieve(1,R),'Retrieve first');
+    R.Amount := 11;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'First update');
+    Entered := TEvent.Create(nil,True,False,'');
+    Release := TEvent.Create(nil,True,False,'');
+    F.Orm.EnteredSend := Entered;
+    F.Orm.ReleaseSend := Release;
+    Worker := TUpdiFlushWorker.Create(F.Memory.Storage);
+    Worker.Start;
+    RequireMemory(Entered.WaitFor(5000)=SyncObjs.wrSignaled,'Send barrier');
+    RequireMemory(F.Memory.Server.Orm.Retrieve(2,R),'Retrieve second');
+    R.Amount := 22;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Next-epoch update');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Concurrent flush is a no-op');
+    Release.SetEvent;
+    Worker.WaitFor;
+    Check(Worker.FlushOk and not Worker.Raised and not F.Orm.BarrierTimedOut,
+      'First send complete');
+    F.Orm.EnteredSend := nil;
+    F.Orm.ReleaseSend := nil;
+    Check(F.SqlCount('ID=1 AND Amount=11')=1,'First effect');
+    Check(F.SqlCount('ID=2 AND Amount=2')=1,'Second not captured prematurely');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and
+      (P=1) and not Scan,'Next epoch retained');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Second flush');
+    Check(F.SqlCount('ID=2 AND Amount=22')=1,'Second effect');
+  finally
+    if Release <> nil then Release.SetEvent;
+    if Worker <> nil then begin Worker.WaitFor; Worker.Free end;
+    F.Orm.EnteredSend := nil;
+    F.Orm.ReleaseSend := nil;
+    R.Free; Release.Free; Entered.Free; F.Free;
+  end;
+end;
+
+{$ifdef RESTMEMORY_UPDI_FAULTS}
+procedure TC5IndexTests.AllocationFallback;
+var F: TRetryFixture; R: TOrmLabMemoryItem; P: Integer; Scan: Boolean;
+begin
+  F := TRetryFixture.Create;
+  R := nil;
+  try
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    RequireMemory(F.Memory.Add('fault',1)=1,'Seed');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Seed flush');
+    R := TOrmLabMemoryItem.Create;
+    RequireMemory(F.Memory.Server.Orm.Retrieve(1,R),'Retrieve');
+    F.Memory.Storage.TrackChangesInjectDirtyIndexFault(1);
+    R.Amount := 2;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Registration OOM');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,
+      'Registration fallback');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Registration fallback flush');
+    Check(F.SqlCount('Amount=2')=1,'First exact value');
+    R.Amount := 3;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Second update');
+    F.Memory.Storage.TrackChangesInjectDirtyIndexFault(2);
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Resolution fallback flush');
+    Check(F.SqlCount('Amount=3')=1,'Second exact value');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and
+      (P=0) and not Scan,'Sparse epoch resumes');
+  finally R.Free; F.Free end;
+end;
+
+procedure TC5IndexTests.ReenterWrite(Sender: TObject);
+begin
+  try
+    FReenterStorage.EngineDelete(FReenterStorage.StoredClassProps.TableIndex,1);
+  except
+    on E: Exception do FReenterRejected := True;
+  end;
+end;
+
+procedure TC5IndexTests.CaptureReentry;
+var F: TRetryFixture; R: TOrmLabMemoryItem; P: Integer; Scan, Raised: Boolean;
+begin
+  F := TRetryFixture.Create;
+  R := nil;
+  try
+    F.Memory.Storage.TrackChangesUseDirtyIndex(True);
+    RequireMemory(F.Memory.Add('reentry',1)=1,'Seed');
+    RequireMemory(F.Memory.Storage.TrackChangesAndFlush,'Seed flush');
+    R := TOrmLabMemoryItem.Create;
+    RequireMemory(F.Memory.Server.Orm.Retrieve(1,R),'Retrieve');
+    R.Amount := 2;
+    RequireMemory(F.Memory.Server.Orm.Update(R),'Update');
+    FReenterStorage := F.Memory.Storage;
+    FReenterRejected := False;
+    Raised := False;
+    F.Orm.OnCaptureUpdate := ReenterWrite;
+    try
+      try
+        F.Memory.Storage.TrackChangesAndFlush;
+      except
+        on E: Exception do Raised := True;
+      end;
+    finally
+      F.Orm.OnCaptureUpdate := nil;
+      FReenterStorage := nil;
+    end;
+    Check(FReenterRejected and Raised,'Reentrant write rejected, capture aborted');
+    Check(F.SqlCount('ID=1 AND Amount=1')=1,'Nothing transmitted');
+    Check(F.Memory.Storage.TrackChangesDirtyIndexState(P,Scan) and Scan,
+      'Conservative next capture');
+    Check(F.Memory.Storage.TrackChangesAndFlush,'Remaining dirty row flush');
+    Check(F.SqlCount('ID=1 AND Amount=2')=1,'Remaining dirty value');
+  finally R.Free; F.Free end;
+end;
+{$endif}
+
 procedure TC5IndexTests.BestEffortFailure;
 var F: TRetryFixture; R: TOrmLabMemoryItem; ID: TID; Calls, P: Integer;
     Scan: Boolean;
