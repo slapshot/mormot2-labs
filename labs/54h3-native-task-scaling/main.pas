@@ -13,12 +13,13 @@ const
 type
   TJobResult = record
     Sum: Int64;
+    ThreadId: QWord;
     Done, Fault: Boolean;
   end;
 
   TScalingTests = class(TSynTestCase)
   private
-    FStarted, FUnexpected: Integer;
+    FStarted, FUnexpected, FActive, FPeak: Integer;
     FResults: array[1..JOBS] of TJobResult;
     procedure Worker(Sender: TObject);
     procedure Measure(Workers, Round: Integer);
@@ -33,7 +34,7 @@ type
 
 procedure TScalingTests.Worker(Sender: TObject);
 var
-  Slot, I: Integer;
+  Slot, I, Active, Peak: Integer;
   S: Int64;
 begin
   Slot := InterlockedIncrement(FStarted);
@@ -42,27 +43,40 @@ begin
     InterlockedIncrement(FUnexpected);
     Exit;
   end;
-  S := 0;
+  Active := InterlockedIncrement(FActive);
   try
-    for I := 0 to STEPS - 1 do
-      S := S + (I mod MODULUS);
-    FResults[Slot].Sum := S;
-    FResults[Slot].Done := True;
-  except
-    FResults[Slot].Fault := True;
+    repeat
+      Peak := InterlockedCompareExchange(FPeak, 0, 0);
+      if Active <= Peak then
+        Break;
+    until InterlockedCompareExchange(FPeak, Active, Peak) = Peak;
+    S := 0;
+    try
+      FResults[Slot].ThreadId := QWord(mormot.core.os.GetCurrentThreadId);
+      for I := 0 to STEPS - 1 do
+        S := S + (I mod MODULUS);
+      FResults[Slot].Sum := S;
+      FResults[Slot].Done := True;
+    except
+      FResults[Slot].Fault := True;
+    end;
+  finally
+    InterlockedDecrement(FActive);
   end;
 end;
 
 procedure TScalingTests.Measure(Workers, Round: Integer);
 var
   Pool: TSynThreadTasks;
-  I, Submitted: Integer;
-  Joined: Boolean;
+  I, J, Submitted, Distinct, Limit: Integer;
+  Joined, Seen: Boolean;
   Timer: TPrecisionTimer;
   Micros, Expected, Remainder: Int64;
 begin
   FStarted := 0;
   FUnexpected := 0;
+  FActive := 0;
+  FPeak := 0;
   FillChar(FResults, SizeOf(FResults), 0);
   Pool := nil;
   if Workers > 0 then
@@ -95,14 +109,29 @@ begin
   CheckEqual(FStarted, JOBS, 'exact job count');
   CheckEqual(FUnexpected, 0, 'no extra slots');
   Check(Micros > 0, 'positive elapsed time');
+  Limit := Workers;
+  if Limit = 0 then
+    Limit := 1;
+  Distinct := 0;
   for I := 1 to JOBS do
   begin
-    Check(FResults[I].Done and not FResults[I].Fault, 'job completion');
+    Check(FResults[I].Done and not FResults[I].Fault and
+      (FResults[I].ThreadId <> 0), 'job completion and thread identity');
     Check(FResults[I].Sum = Expected, 'closed-form arithmetic oracle');
+    Seen := False;
+    for J := 1 to I - 1 do
+      if FResults[J].ThreadId = FResults[I].ThreadId then
+        Seen := True;
+    if not Seen then
+      Inc(Distinct);
   end;
+  CheckEqual(FActive, 0, 'all workers left execution');
+  Check((FPeak >= 1) and (FPeak <= Limit), 'peak active jobs within limit');
+  Check((Distinct >= FPeak) and (Distinct <= Limit), 'distinct thread count');
   WriteLn('MT03_RESULT round=', Round, ' workers=', Workers,
     ' jobs=', JOBS, ' steps_per_job=', STEPS,
-    ' elapsed_us=', Micros, ' expected_sum_per_job=', Expected);
+    ' elapsed_us=', Micros, ' expected_sum_per_job=', Expected,
+    ' distinct_threads=', Distinct, ' peak_active=', FPeak);
 end;
 
 procedure TScalingTests.TaskPoolScaling;

@@ -25,7 +25,22 @@ exec 9>"$E/.lab54.lock"
 flock -n 9 || { echo "Lab54 collector already active" >&2; exit 1; }
 OUT="$(mktemp -d "$E/lab54/$(date -u +%Y%m%dT%H%M%SZ)-mt01-XXXXXXXX")"
 printf 'INCOMPLETE\n' > "$OUT/status.txt"
-trap 'rc=$?; if (( rc != 0 )); then printf "FAIL exit=%s\n" "$rc" > "$OUT/status.txt"; fi; echo "EVIDENCE_DIR=$OUT"' EXIT
+on_exit() {
+  local rc=$? archive
+  trap - EXIT
+  if (( rc != 0 )); then
+    set +e
+    printf 'FAIL exit=%s\n' "$rc" > "$OUT/status.txt"
+    archive="$HOME/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-failure.tar.xz"
+    if tar -C "$OUT" -cJf "$archive" . && xz -t "$archive"; then
+      (cd "$HOME"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+      printf 'FAILURE_ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$archive" "$archive"
+    fi
+  fi
+  echo "EVIDENCE_DIR=$OUT"
+  exit "$rc"
+}
+trap on_exit EXIT
 heading() { printf '\033[1;36m%s\033[0m\n' "$*"; }
 ok() { printf '\033[1;32m%s\033[0m\n' "$*"; }
 printf 'labs_sha=%s\nmormot_sha=%s\nfpc=%s\ntarget=x86_64-linux\nlogical_cpus=%s\n' "$(git -C "$ROOT" rev-parse HEAD)" "$LAB_MORMOT_SHA" "$("$FPC" -iV)" "$(nproc)" > "$OUT/metadata.txt"
@@ -107,11 +122,11 @@ for mode in off on; do
   show_probe "H2 $mode" "$OUT/probes/h2-$mode"
 done
 
-run_case "$H3" debug "$OUT/probes/h3-debug" 666
+run_case "$H3" debug "$OUT/probes/h3-debug" 720
 [[ "$(grep -c '^MT03_RESULT ' "$OUT/probes/h3-debug/test.log")" == 18 ]]
 show_probe "H3 DEBUG correctness" "$OUT/probes/h3-debug"
 # No other campaign workload runs during the optimized CPU measurement.
-run_case "$H3" benchmark "$OUT/probes/h3-benchmark" 666
+run_case "$H3" benchmark "$OUT/probes/h3-benchmark" 720
 [[ "$(grep -c '^MT03_RESULT ' "$OUT/probes/h3-benchmark/test.log")" == 18 ]]
 show_probe "H3 O2 benchmark" "$OUT/probes/h3-benchmark"
 

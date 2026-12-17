@@ -55,7 +55,13 @@ begin
   Timer.Start;
   Run(Worker, Self, Mode, Threaded, False, Forced);
   if Background then
-    RunWait(False, 30, False);
+    try
+      RunWait(False, 30, False);
+    finally
+      // Preserve state ownership after a failed bounded wait as well.
+      // Outer process watchdog bounds a stuck worker.
+      fBackgroundRun.RunWait(0, False);
+    end;
   Micros := Timer.StopInMicroSec;
   Check((Requested = '') or
     (((Requested = 'on') or (Requested = 'off')) and
