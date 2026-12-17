@@ -1,5 +1,9 @@
 # Stato corrente — RESTMEMORY-UPSTREAM-01C
 
+## 17 dicembre — UPDI-01-R1 confronto diretto upstream completato
+
+[Evidenze verificate](docs/evidence/2026-12-17-restmemory-updi-01-r1-results.md): exit 0, 253 asserzioni native, dieci heap puliti, 21 gruppi ufficiali / 211.840.112 asserzioni (default disabled), 20 processi fixed-mixed. Indexed: flush fisso −72,582%, totale fisso −59,576%, mixed −41,491% rispetto a upstream corretto fdf0c; disabled flush fisso +5,848%. Solo diagnostica, candidato congelato, nessun merge. Evidenze locali in build/evidence per archiviazione privata manuale. Runner 3b9fcad ripristina colori ANSI sul terminale senza alterare log grezzi.
+
 ## 17 dicembre — UPDI-01 ramo di progettazione, non implementato
 
 [Contratto](docs/evidence/2026-12-17-restmemory-updi-01-contract.md): esperimento indipendente Stable-ID Dirty Index dalla correzione ufficiale `fdf0c21f94e2884546ef1481f0bc0bdd671a1fb8`, preservando semantica best-effort e comportamento predefinito. C5-05 congelato. Gate iniziale: massimo 20 processi fixed-mixed a 100k, limite runtime 900 secondi, nessun 1M o matrice realistic senza revisione separata. [Bozza forum](docs/evidence/2026-12-17-restmemory-forum-followup-draft.md) non pubblicata. DESIGN / NON IMPLEMENTATO / NON ESEGUITO.
