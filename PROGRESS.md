@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 17 December — UPDI-01-R1 direct upstream diagnostic complete
+
+[Verified evidence](docs/evidence/2026-12-17-restmemory-updi-01-r1-results.md): exit 0, 253 native assertions, ten clean heaps, 21 official groups / 211,840,112 assertions (default disabled), 20 fixed-mixed processes. Indexed fixed flush −72.582%, fixed total −59.576%, mixed total −41.491% versus corrected upstream fdf0c; disabled fixed flush +5.848%. Diagnostic only, candidate frozen, no merge. Local evidence remains in build/evidence for manual private archiving. Runner 3b9fcad restores ANSI terminal output without altering raw logs.
+
 ## 17 December — UPDI-01 design branch, no implementation yet
 
 [Contract](docs/evidence/2026-12-17-restmemory-updi-01-contract.md): independent Stable-ID Dirty Index experiment from official fix `fdf0c21f94e2884546ef1481f0bc0bdd671a1fb8`, preserving best-effort persistence and default behavior. C5-05 frozen. Initial gate: at most 20 fixed-mixed processes at 100k, runtime hard cap 900 seconds, no 1M or realistic matrix without separate review. [Forum follow-up draft](docs/evidence/2026-12-17-restmemory-forum-followup-draft.md) not posted. DESIGN / NOT IMPLEMENTED / NOT RUN.
