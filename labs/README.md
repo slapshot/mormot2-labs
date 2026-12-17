@@ -71,6 +71,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [54c2-process-callbacks](54c2-process-callbacks/README.md) | Native suite (candidate) |
 | [54c3-process-stream-isolation](54c3-process-stream-isolation/README.md) | Native suite (A/B verified) |
 | [54c4-process-pipe-drain](54c4-process-pipe-drain/README.md) | Native suite (A/B verified) |
+| [54c5-process-wait-lifecycle](54c5-process-wait-lifecycle/README.md) | Native suite (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
 | [mvc-control-room](mvc-control-room/README.md) | Native suite |
 | [mvc-native-http](mvc-native-http/README.md) | External integration |
