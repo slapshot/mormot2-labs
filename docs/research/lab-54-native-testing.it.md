@@ -26,3 +26,5 @@ Riferimento applicativo iniziale: check_wire.py, check_enrollment.py, check_prod
 [Evidenza 54A](../evidence/2026-12-17-lab54a.md) · [Ricognizione capacità e correttezza](lab-54-capability-review.md). 54B candidato; lettura limitata in 54B2. Verificare sempre upstream, estensioni, test ufficiali e limiti delle API.
 
 [Indice evidenze e raccolta](../evidence/lab54/README.md). 54A e 54B PASS riportato dall'operatore (31 assertion); riproduzione con pin e log integrali da registrare.
+
+54B2: [lettura su descrittori](../../labs/54b2-bounded-file-read/README.it.md), candidato 22 assertion. Nessun codice prodotto importato. Prossimo: 54C TExternalProcess.

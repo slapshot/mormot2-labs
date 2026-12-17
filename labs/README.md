@@ -66,6 +66,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [44-mvc-app-headless](44-mvc-app-headless/README.md) | Native suite (candidate) |
 | [54a-native-test-fixtures](54a-native-test-fixtures/README.md) | Native suite (candidate) |
 | [54b-native-filesystem](54b-native-filesystem/README.md) | Native suite (candidate) |
+| [54b2-bounded-file-read](54b2-bounded-file-read/README.md) | Native suite (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
 | [mvc-control-room](mvc-control-room/README.md) | Native suite |
 | [mvc-native-http](mvc-native-http/README.md) | External integration |
