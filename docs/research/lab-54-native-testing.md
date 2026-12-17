@@ -34,3 +34,5 @@ Replace Python tests with Object Pascal/mORMot2 when native tests preserve the o
 [Italiano](lab-54-native-testing.it.md)
 
 [54A operator evidence](../evidence/2026-12-17-lab54a.md) · [Capability and correctness review](lab-54-capability-review.md). 54B candidate first; bounded read deferred to 54B2. Before every implementation inspect framework, contributor extensions and official regression tests.
+
+[Lab 54 evidence index and collection workflow](../evidence/lab54/README.md). 54A and 54B operator-reported PASS (31 assertions), full provenance rerun pending.

@@ -50,6 +50,9 @@ for lab in "${LABS[@]}"; do
   esac
   mkdir -p "$out/runs"
   run="$(mktemp -d "$out/runs/run-XXXXXXXX")"
+  if [[ -n "${LAB_EVIDENCE_RUN_FILE:-}" ]]; then
+    printf '%s\n' "$run" > "$LAB_EVIDENCE_RUN_FILE"
+  fi
   # Keep all generated databases, logs and test metadata under ignored build/.
   if (( color )); then
     # script uses $SHELL; force Bash for its %q quoting, including spaces in paths.
