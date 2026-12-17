@@ -29,7 +29,7 @@ if [[ $# == 0 ]]; then
   cp -- "$0" "$RUN/runner.sh"
   rc=0
   timeout --signal=TERM --kill-after=5s 880s bash "$0" --worker "$RUN" 2>&1 |
-    tee "$RUN/console.log" || rc=$?
+    tee "$RUN/console.log" | colorize || rc=$?
   printf '%s\n' "$rc" > "$RUN/gate-exit.txt"
   if (( rc != 0 )); then echo 'INCOMPLETE_OR_FAILED' > "$RUN/updi.verdict"; fi
   tar -cJf "$RUN.tar.xz" -C "$EVID" "$(basename "$RUN")"
@@ -39,6 +39,8 @@ if [[ $# == 0 ]]; then
 fi
 [[ $# == 2 && $1 == --worker ]] || exit 2
 RUN=$2
+# Worker output is captured as plain text; the parent colors the terminal.
+COLOR=0
 [[ -d "$RUN" && -f "$RUN/runner.sh" ]] || exit 2
 OFFICIAL=80bfb37efa3dadca3d91ba789af220b55e46dc87
 FIXED=fdf0c21f94e2884546ef1481f0bc0bdd671a1fb8
