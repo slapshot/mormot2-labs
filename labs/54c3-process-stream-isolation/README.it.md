@@ -1,6 +1,6 @@
 # Lab 54C3 — EP01-A3 isolamento callback stdout/stderr
 
-Esecuzione A/B riportata dall'operatore; metadati del collector da acquisire. [English](README.md).
+TEST_VERIFIED nello scope A/B osservato; metadati del collector confermati. [English](README.md).
 
 Stesso sorgente contro upstream ufficiale bf51968f e candidato cd41c08c; patch congelata. Il figlio sintetico scrive FIRST sullo stream selezionato, attende ACK, scrive SECOND sullo stesso stream e OTHER sull'altro, poi marker indipendente DONE ed exit 0. L'observer può sollevare un'eccezione solo dopo ACK. Nessuna assertion nei callback, nessuno Sleep arbitrario, lettura dello stato dopo join tramite distruzione del processo.
 

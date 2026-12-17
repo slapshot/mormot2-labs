@@ -1,6 +1,6 @@
 # Lab 54C3 — EP01-A3 cross-stream callback isolation
 
-A/B operator execution observed; collector provenance pending. [Italiano](README.it.md).
+TEST_VERIFIED in the recorded A/B scope; collector provenance confirmed. [Italiano](README.it.md).
 
 The same source is compiled against the official baseline bf51968f4862d197727495dcf264783830fbb0d8 and the experimental candidate cd41c08c4739c78323f93633b87a573a036bd2fc. The patch is frozen. This is a separate suite, preserving the pinned 54C2 evidence.
 
