@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 17 December — UPDI-02 research closeout
+
+[Verified results](docs/evidence/2026-12-17-restmemory-updi-02-results.md): 253 native assertions, ten clean heaps, 211852761 official assertions, 20 benchmark processes; indexed mutation +50.060%, fixed total -63.701% vs corrected upstream. Mutation target not met. Diagnostic only; freeze research, no further runs or merge.
+
 ## 17 December — UPDI-01-R1 direct upstream diagnostic complete
 
 [Verified evidence](docs/evidence/2026-12-17-restmemory-updi-01-r1-results.md): exit 0, 253 native assertions, ten clean heaps, 21 official groups / 211,840,112 assertions (default disabled), 20 fixed-mixed processes. Indexed fixed flush −72.582%, fixed total −59.576%, mixed total −41.491% versus corrected upstream fdf0c; disabled fixed flush +5.848%. Diagnostic only, candidate frozen, no merge. Local evidence remains in build/evidence for manual private archiving. Runner 3b9fcad restores ANSI terminal output without altering raw logs.
