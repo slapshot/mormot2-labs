@@ -78,6 +78,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [54h3-native-task-scaling](54h3-native-task-scaling/README.md) | Native suite (candidate) |
 | [54h4-native-concurrent-failures](54h4-native-concurrent-failures/README.md) | Expected-negative campaign (candidate) |
 | [54h5-native-worker-errors](54h5-native-worker-errors/README.md) | Expected-negative campaign (candidate) |
+| [54h6-native-task-context](54h6-native-task-context/README.md) | Expected-negative campaign (candidate) |
 | [54f-native-negative-runner](54f-native-negative-runner/README.md) | Expected-negative campaign (candidate) |
 | [extensibility-contracts](extensibility-contracts/README.md) | Native suite |
 | [mvc-control-room](mvc-control-room/README.md) | Native suite |
