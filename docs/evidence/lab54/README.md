@@ -11,6 +11,8 @@ Public, reviewed aggregate reports only. Raw logs and archives stay under ignore
 
 | 54C | [Qualification](54c-native-external-process/qualification.md) | 6 methods, 34 assertions |
 
+| 54C2 | [Characterization](54c2-process-callbacks/qualification.md) | 2 methods, 13 assertions; EP-01 reproduced once |
+
 ## Collection
 
 From repository root, with MORMOT_DIR set:

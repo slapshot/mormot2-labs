@@ -14,3 +14,7 @@ TExternalProcess is upstream in core.os L6670–6840, also present at Agent pin 
 - Historical fixes in Daily 2026-12-05 (3733320, 2c679f2) require pin inclusion check; no assumption of current defect.
 
 Testing runner: concurrent counters, ignored automatic pool wait result and method attribution remain hypotheses pending isolated probes after functional migration. Classify API limitation, usage error, static suspect, reproduced defect, historical fix separately. No upstream submission without owner approval.
+
+## EP-01 observation (2026-12-17)
+
+[54C2 evidence](../evidence/lab54/54c2-process-callbacks/qualification.md): operator-reported ZERO_WITH_TRUNCATED_OUTPUT, wait=0, exit=0, captured=5/11, marker=1, injected=1, wait_error empty; 13 assertions and HeapTrc PASS. REPRODUCED_ONCE; actual compiled SHA, repeatability and callback contract pending. No confirmed upstream bug or patch.
