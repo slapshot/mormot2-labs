@@ -1,5 +1,9 @@
 # Active campaign — RESTMEMORY-UPSTREAM-01C
 
+## 17 December — C5-05 1M diagnostic consolidated
+
+[Verified evidence and upstream baseline clarification](docs/evidence/2026-12-17-restmemory-c5-05-diagnostic-1m-results.md): 30 processes, 9,458 passing assertions, six clean heaps, 35 independently reproduced comparison rows. Disabled fixed flush +3.751% versus C4-02B, -11.937% versus R1 (5/5 faster); indexed -98.039% versus C4-02B. C4-02B is not upstream. Retain C5-05 as diagnostic candidate, no further source changes or full campaign. Direct common-workload upstream comparison and assembly inspection remain open.
+
 ## 16 December — C5-04 complete, performance NOT_QUALIFIED
 
 [Full decision and evidence](docs/evidence/2026-12-16-restmemory-c5-04-results.md): complete 1,230-process campaign, correctness PASS again, 241/408 performance criteria PASS, 167 NOT_QUALIFIED (exit 3). Indexed fixed flush at 1M −98.10%, mixed total −55.57%; disabled fixed flush +15.90%. Preserve evidence and candidate pins; no full repeat merely to seek PASS, no merge/upstream-ready proposal/Heartbeat integration. Review archived data and source before deciding whether a new candidate is justified.
