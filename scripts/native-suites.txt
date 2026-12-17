@@ -50,6 +50,7 @@
 54b2-bounded-file-read|none
 54c-native-external-process|none
 54c2-process-callbacks|none
+54c3-process-stream-isolation|none
 extensibility-contracts|none
 mvc-control-room|none
 mvc-viewmodels|none
