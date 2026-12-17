@@ -9,6 +9,8 @@ Public, reviewed aggregate reports only. Raw logs and archives stay under ignore
 
 | 54B2 | [Qualification](54b2-bounded-file-read/qualification.md) | 4 methods, 22 assertions |
 
+| 54C | [Qualification](54c-native-external-process/qualification.md) | 6 methods, 34 assertions |
+
 ## Collection
 
 From repository root, with MORMOT_DIR set:
