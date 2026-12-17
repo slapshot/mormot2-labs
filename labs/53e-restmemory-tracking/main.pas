@@ -3055,6 +3055,8 @@ begin
 end;
 
 procedure TC5IndexTests.DirectNotification;
+const
+  AmountFields: array[0..0] of PUtf8Char = ('Amount');
 var F: TRetryFixture; R: TOrmLabMemoryItem; ID: TID; Index: PtrInt;
     P: Integer; Scan: Boolean;
 begin
@@ -3069,7 +3071,7 @@ begin
       RequireMemory(Index>=0,'Resident');
       R := TOrmLabMemoryItem(F.Memory.Storage.Items[Index]);
       R.Amount := 25;
-      F.Memory.Storage.TrackChangeUpdated(R,['Amount']);
+      F.Memory.Storage.TrackChangeUpdated(R,AmountFields);
     finally
       F.Memory.Storage.StorageUnlock;
     end;
