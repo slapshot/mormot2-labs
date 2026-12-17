@@ -1,6 +1,6 @@
 # Lab 54C3 — EP01-A3 isolamento callback stdout/stderr
 
-CANDIDATE / NOT_RUN. [English](README.md).
+Esecuzione A/B riportata dall'operatore; metadati del collector da acquisire. [English](README.md).
 
 Stesso sorgente contro upstream ufficiale bf51968f e candidato cd41c08c; patch congelata. Il figlio sintetico scrive FIRST sullo stream selezionato, attende ACK, scrive SECOND sullo stesso stream e OTHER sull'altro, poi marker indipendente DONE ed exit 0. L'observer può sollevare un'eccezione solo dopo ACK. Nessuna assertion nei callback, nessuno Sleep arbitrario, lettura dello stato dopo join tramite distruzione del processo.
 
@@ -20,3 +20,5 @@ LAB_EP01_EXPECT=candidate bash scripts/lab54-evidence.sh run 54c3-process-stream
 ```
 
 Limiti: output piccolo, un errore per processo; volume/drain, callback bloccanti e lifecycle non ancora qualificati (EP01-A4). Nessuna modifica ai prodotti o submission upstream.
+
+[Evidenza A3](../../docs/evidence/lab54/54c3-process-stream-isolation/qualification.md): 40/40 per variante, HeapTrc PASS, stream opposto preservato dal candidato. Segue [54C4](../54c4-process-pipe-drain/README.it.md).

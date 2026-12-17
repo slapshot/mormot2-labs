@@ -1,6 +1,6 @@
 # Lab 54C3 — EP01-A3 cross-stream callback isolation
 
-CANDIDATE / NOT_RUN. [Italiano](README.it.md).
+A/B operator execution observed; collector provenance pending. [Italiano](README.it.md).
 
 The same source is compiled against the official baseline bf51968f4862d197727495dcf264783830fbb0d8 and the experimental candidate cd41c08c4739c78323f93633b87a573a036bd2fc. The patch is frozen. This is a separate suite, preserving the pinned 54C2 evidence.
 
@@ -31,3 +31,5 @@ LAB_EP01_EXPECT=candidate bash scripts/lab54-evidence.sh run 54c3-process-stream
 ```
 
 Limits: small bounded output only, one fault per process, no blocked callbacks, no large-volume drain proof or platform-general conclusion. Volume and lifecycle are EP01-A4. No product dependency or upstream submission.
+
+[Observed A3 evidence](../../docs/evidence/lab54/54c3-process-stream-isolation/qualification.md): both profiles 40/40 and HeapTrc PASS; opposite stream delivered completely only in the candidate. Next: [54C4](../54c4-process-pipe-drain/README.md).
