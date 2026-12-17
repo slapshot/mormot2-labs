@@ -25,7 +25,7 @@ fixed_flush_us	candidate-disabled	r1-disabled	1165	1382	-15.686	-31.81	25.113	4
 fixed_flush_us	candidate-indexed	r1-indexed	258	277	-6.859	-24.277	-1.544	5
 fixed_flush_us	candidate-indexed	base	258	1204	-78.093	-83.17	-73.701	5
 fixed_total_us	r1-disabled	base	1467	1292	12.112	-7.015	63.883	1
-fixed_total_us	candidate-disabled	base	1247	1292	5.882	-23.262	38.566	3
+fixed_total_us	candidate-disabled	base	1247	1292	5.882	-23.262	38.566	2
 fixed_total_us	candidate-disabled	r1-disabled	1247	1467	-14.648	-30.213	23.596	4
 fixed_total_us	candidate-indexed	r1-indexed	397	417	-5.425	-30.106	-1.005	5
 fixed_total_us	candidate-indexed	base	397	1292	-68.788	-75.323	-63.107	5
