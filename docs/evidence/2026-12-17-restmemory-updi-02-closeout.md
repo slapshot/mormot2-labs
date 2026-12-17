@@ -1,0 +1,11 @@
+# UPDI-02 — bounded final mutation-path experiment
+
+Status: candidate implemented; NOT COMPILED / NOT RUN. Freeze UPDI-01 as a successful diagnostic, not a fully qualified contribution. No further exploratory campaign authorized by this protocol.
+
+Framework parent 4b97ca8626a827270eab4a316d26e83ee6677240, candidate 19f24d596f5e9facca78e68beee236c8e4720c1f, candidate storage blob 6ed479c023b1e6ea6e6737c6afcabb8da723f8de. One source unit, +20/-2 lines. Lab unchanged at 8b27b785c05d191f60803c64c5f59b5198ba77c3. Runner 3a5288b0363b640dd43516d26b169b4ee74dc97b (blob 7f8b3b80311fba09565d49d2f042f3689be382fe).
+
+Source inspection: UPDI-01 enters try/except and toggles fallback state for every registration, even when AddInt64 does not grow the array. UPDI-02 moves allocation and fault injection to the slow path; preallocated capacity uses an ordinary append. Mark capture-write check inline where supported. This is a plausible overhead source, not a profiled attribution. Preserve threshold, stable-ID registration, fault injection, dirty masks, fallback, wire ordering, epoch behavior and maintainer's result validation. No broad refactor or recovery changes.
+
+Re-use ten focused native debug probes, HeapTrc, one candidate default-disabled official headless suite. Only after pass, compare corrected upstream, UPDI-01 indexed, UPDI-02 disabled, UPDI-02 indexed, at 100k rows and K=100. Four measured cyclic pairs plus one warmup, 20 benchmark processes, overall 880s plus 5s kill grace, no 1M run. Check oracle, SQLite ID, index states and peak RSS; retain all samples. ANSI only terminal, raw logs under build/evidence, private archive manual. 
+
+Engineering decision targets, not statistical acceptance or promises: indexed mutation overhead ideally <=15% versus corrected upstream; material reduction versus UPDI-01, retain sparse total and mixed savings and no meaningful disabled regression or added RSS. Report paired medians and ranges. If benefit is insufficient or correctness fails, freeze and discuss a research-only forum summary; do not start an optimization treadmill. Even a favorable diagnostic is not proof of general workload performance or upstream readiness. No merge or forum publication.
