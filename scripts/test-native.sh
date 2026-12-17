@@ -65,14 +65,7 @@ for lab in "${LABS[@]}"; do
       script --quiet --return --flush --command "exec $cmd" /dev/null </dev/null
     ) 2>&1 | tee "$run/test.ansi.log" || rc=$?
     # Keep raw terminal output, plus a clean log for stable machine checks.
-    sed -E 
-  grep -Fq 'All tests passed successfully.' "$run/test.log"
-  grep -Eq 'Total assertions failed for all test suits:[[:space:]]+0 / [1-9][0-9, .]*' "$run/test.log"
-  grep -Eq '(^|[[:space:]])0[[:space:]]+unfreed memory blocks' "$run/heaptrc.log"
-  echo "PASS: $lab (native suite + HeapTrc)"
-done
-echo "PASS: ${#LABS[@]} native lab suites"
-s/\033\\[[0-9;]*m//g;s/\r+$//' "$run/test.ansi.log" > "$run/test.log"
+    sed -E $'s/\033\\[[0-9;]*m//g;s/\r+$//' "$run/test.ansi.log" > "$run/test.log"
     if (( rc != 0 )); then exit "$rc"; fi
   else
     (cd "$run"; HEAPTRC="log=$run/heaptrc.log" timeout 180 "$out/$lab" "${args[@]}") 2>&1 | tee "$run/test.log"
