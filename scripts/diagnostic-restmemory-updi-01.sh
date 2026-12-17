@@ -17,7 +17,7 @@ colorize() {
   }'
 }
 ROOT="${RESTMEMORY_ROOT:-$HOME/MyProjects/Dev-Projects}"
-EVID="${RESTMEMORY_EVIDENCE_DIR:-$ROOT/labs/mormot2-labs/build/evidence/restmemory}"
+EVID="${RESTMEMORY_EVIDENCE_DIR:-$ROOT/labs/mormot2-labs/build/evidence}"
 STATIC="${RESTMEMORY_STATIC_DIR:-$ROOT/pascal/mORMot2-upstream/static/x86_64-linux}"
 umask 077
 # A single process-group deadline covers all cloning, builds and tests.
