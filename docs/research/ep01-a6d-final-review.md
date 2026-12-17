@@ -1,0 +1,16 @@
+# EP01-A6D — Final review for upstream discussion
+
+17 December 2026. Decision: READY_FOR_DISCUSSION, not production-qualified, not a merge recommendation. Preserve the frozen experimental commit cd41c08c4739c78323f93633b87a573a036bd2fc (one file, +31/-4). The research originated in native testing infrastructure, but TExternalProcess is a general-purpose public framework class. Avoid broadening the patch or requiring a redesign before asking the maintainer about the intended callback contract.
+
+## Findings and scope
+
+- Official healthy-path controls and filtered upstream regression pass; the issue is restricted to injected exceptions from background output callbacks. The original source explicitly sets fOutputEof in worker finally even on a callback exception. In the observed small-output case this permits exit success with truncated delivery; in the large-output case the peer remains blocked until timeout and cleanup. The candidate continues draining and reports the failure at completed WaitFor while preserving ExitCode. No security claim.
+- Two appended flag ordinals fit the existing 32-bit atomic mask. Start sets fThreaded before creating the worker. Start is one-shot. The original synchronous RunRedirect behavior is intentionally preserved by re-raising on the non-threaded path; normal official regression passes, but the exceptional synchronous path has not been separately qualified.
+- The candidate changes WaitFor's exceptional public contract, suppresses further callbacks for the failed stream and discards undelivered bytes. It does not preserve original exception type/message. With two failures stdout takes reporting priority irrespective of chronology; this was verified. For the testing use case explicit failure is sufficient; do not generalize this policy as the definitive API. Maintainer may prefer documenting non-throwing callbacks or another reporting policy.
+- Blocking callbacks, unrelated pump/worker failures, child protocols dependent on callback actions, general descendant/descriptor lifecycle and Windows/Delphi remain outside the demonstrated guarantees. Timeouts remain timeouts; the candidate is not a universal liveness solution.
+- A2–A6B: 4040 executed assertions and 78 HeapTrc gates on Linux/FPC across both variants, not distinct requirements. A6C: 240 healthy-path samples, median changes -0.58% and +0.49%, no systematic slowdown observed; no statistical equivalence or isolated callback overhead claim.
+- Rechecked official master da4ed8fd5dbaba432d142d2cad0891758f5e1f3e: relevant Execute, DoOutput and WaitFor bodies still exhibit the same source behavior as the pinned baseline. Runtime evidence remains at the pinned baseline, not this newer master.
+
+## Proposed next action
+
+Ask on the Synopse forum whether callbacks are expected to be non-throwing and whether the maintainer considers continued pipe draining and explicit failure reporting desirable. Provide reproducible lab links, pinned revisions and measured results, and present the patch as an experiment rather than a demanded implementation. No additional feature work, no product pin change and no PR until maintainer feedback/user approval. Any eventual merge candidate must follow the agreed API contract and be requalified on the relevant platforms.
