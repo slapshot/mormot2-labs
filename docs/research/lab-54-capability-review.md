@@ -1,0 +1,16 @@
+# Framework capability and correctness review
+
+Status: CODE_VERIFIED observations at bf51968f4862d197727495dcf264783830fbb0d8; hypotheses NOT_RUN. Before implementing, inspect upstream, official examples, contributor extensions, forum, MCP Daily and RTL. Review license, maintenance, error semantics and actual pin. No new framework or automatic product pin changes.
+
+Filesystem: StringFromFile returns empty on missing/error/empty (core.os L8522–8543), opens sequential read before size check (posix L2268–2275); FileExists accepts FIFO as non-directory (posix L1959–1966). These are API semantics, not established bugs. Do not use ordinary blocking open on untrusted special files. FileFromString is not exclusive or private by contract. Probe filesystem in 54B.
+
+TExternalProcess is upstream in core.os L6670–6840, also present at Agent pin 18b2c462. Contributor predecessor: https://github.com/flydev-fr/mormot2-extensions/tree/main/mormot-os ; discussion https://www.synopse.info/forum/viewtopic.php?id=7304. Do not add an extension dependency if official class suffices. Official tests: https://github.com/synopse/mORMot2/blob/bf51968f4862d197727495dcf264783830fbb0d8/test/test.core.base.pas#L4331-L4675.
+
+54C review targets:
+- Callback exception: thread Execute finally sets fOutputEof and fThreadDone; WaitFor returns child exit code, not an explicit callback failure (core.os L14014–14030, L14347–14365). Hypothesis: lost/truncated output with exit 0; reproduce with synthetic child and independent expected bytes.
+- Destroy waits for fThreadDone without deadline (L14068–14081). A blocking callback may prevent cleanup; document caller contract and isolate negative probe with external watchdog. No self-Free in callback.
+- DoOutput appends retained output/error with no explicit size budget (L14159–14183). For large output use bounded capture or streaming; resource policy, not necessarily defect.
+- WaitFor can return -1 while output remains pending; termination is separate. Start state is one-shot. Qualify explicit argument vector, separate stderr, exit, timeout, drain and child cleanup.
+- Historical fixes in Daily 2026-12-05 (3733320, 2c679f2) require pin inclusion check; no assumption of current defect.
+
+Testing runner: concurrent counters, ignored automatic pool wait result and method attribution remain hypotheses pending isolated probes after functional migration. Classify API limitation, usage error, static suspect, reproduced defect, historical fix separately. No upstream submission without owner approval.

@@ -65,6 +65,7 @@ Vedi la [qualifica riferita alla revisione](../docs/evidence/2026-12-06-standalo
 | [43-priority-queue](43-priority-queue/README.it.md) | Suite nativa |
 | [44-mvc-app-headless](44-mvc-app-headless/README.it.md) | Suite nativa (candidato) |
 | [54a-native-test-fixtures](54a-native-test-fixtures/README.it.md) | Suite nativa (candidato) |
+| [54b-native-filesystem](54b-native-filesystem/README.it.md) | Suite nativa (candidato) |
 | [extensibility-contracts](extensibility-contracts/README.it.md) | Suite nativa |
 | [mvc-control-room](mvc-control-room/README.it.md) | Suite nativa |
 | [mvc-native-http](mvc-native-http/README.it.md) | Integrazione esterna |

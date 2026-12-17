@@ -32,3 +32,5 @@ Replace Python tests with Object Pascal/mORMot2 when native tests preserve the o
 [mormot.core.test.pas at bf51968f](https://github.com/synopse/mORMot2/blob/bf51968f4862d197727495dcf264783830fbb0d8/src/core/mormot.core.test.pas): lifecycle L793–831 and L1611–1714; Check/CheckNot L858–879; CheckRaised L1054–1081; runner result L1739–1766. The existing lab.native.runner checks Run, positive assertions and both failure counts. Use the existing build and native test scripts; check exact method/ assertion counts in addition to the generic gate. Preserve local raw evidence; no upstream issue/PR or product changes. Historical comparison pin 18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff. Potential concurrent counting, timeout and attribution issues remain hypotheses until reproduced; do not infer framework defects from static inspection alone.
 
 [Italiano](lab-54-native-testing.it.md)
+
+[54A operator evidence](../evidence/2026-12-17-lab54a.md) · [Capability and correctness review](lab-54-capability-review.md). 54B candidate first; bounded read deferred to 54B2. Before every implementation inspect framework, contributor extensions and official regression tests.

@@ -22,3 +22,5 @@ Obiettivo: sostituire progressivamente le verifiche Python con suite Object Pasc
 Riferimento applicativo iniziale: check_wire.py, check_enrollment.py, check_product_enrollment.py dell'Agent remoto. Conservare tutte le verifiche Python finché le native non sono qualificate. La working tree locale può differire. Il Lab 54A non sostituisce ancora alcun test applicativo.
 
 [English: acceptance criteria, source references and application mapping](lab-54-native-testing.md).
+
+[Evidenza 54A](../evidence/2026-12-17-lab54a.md) · [Ricognizione capacità e correttezza](lab-54-capability-review.md). 54B candidato; lettura limitata in 54B2. Verificare sempre upstream, estensioni, test ufficiali e limiti delle API.
