@@ -18,3 +18,5 @@ Testing runner: concurrent counters, ignored automatic pool wait result and meth
 ## EP-01 observation (2026-12-17)
 
 [54C2 evidence](../evidence/lab54/54c2-process-callbacks/qualification.md): operator-reported ZERO_WITH_TRUNCATED_OUTPUT, wait=0, exit=0, captured=5/11, marker=1, injected=1, wait_error empty; 13 assertions and HeapTrc PASS. REPRODUCED_ONCE; actual compiled SHA, repeatability and callback contract pending. No confirmed upstream bug or patch.
+
+EP01-A2: [controlled A/B evidence](../evidence/lab54/54c2-process-callbacks/qualification.md#ep01-a2--controlled-upstreamfork-comparison-2026-12-17). TEST_VERIFIED for the observed scenario at official bf51968f and fork cd41c08c, same clean Labs e7bfa775; 13/13 assertions and HeapTrc zero each. Official returns zero with partial callback delivery, candidate raises EExternalProcessCallback and preserves child exit zero. Contract and general regression remain open; historical statements above describe the earlier stage. No product pin change.
