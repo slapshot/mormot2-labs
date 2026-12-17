@@ -31,9 +31,9 @@ on_exit() {
   if (( rc != 0 )); then
     set +e
     printf 'FAIL exit=%s\n' "$rc" > "$OUT/status.txt"
-    archive="$HOME/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-failure.tar.xz"
+    archive="$E/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-failure.tar.xz"
     if tar -C "$OUT" -cJf "$archive" . && xz -t "$archive"; then
-      (cd "$HOME"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
+      (cd "$E"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256")
       printf 'FAILURE_ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$archive" "$archive"
     fi
   fi
@@ -170,8 +170,8 @@ done
 [[ "$(find "$OUT/parallel" -name status.txt -type f | wc -l)" == 96 ]]
 printf 'MT_CAMPAIGN_RESULT probes=5 parallel_runs=96 debug_heaptrc_gates=100 optimized_runs=1\n' | tee "$OUT/summary.txt"
 printf 'PASS\n' > "$OUT/status.txt"
-ARCHIVE="$HOME/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-analysis.tar.xz"
+ARCHIVE="$E/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-analysis.tar.xz"
 tar -C "$OUT" --exclude='*/build.log' --exclude='*/test.ansi.log' -cJf "$ARCHIVE" .
 xz -t "$ARCHIVE"
-(cd "$HOME"; sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
+(cd "$E"; sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
 printf 'ANALYSIS_ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$ARCHIVE" "$ARCHIVE"

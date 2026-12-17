@@ -48,3 +48,5 @@ Complete MT campaign: [qualification report](../evidence/lab54/mt-complete-campa
 ## Expected-negative H4/H5/F campaign
 
 Three independent fixtures, 28 processes, 27 HeapTrc gates and one external watchdog. MT04 audits 180 intentional failures over 45000 Check calls; MT05 distinguishes worker exception reporting and attribution; 54F qualifies the existing runner and lifecycle. [Script](../../scripts/lab54-negative-campaign.sh), blob bb456a956cf135736fa319eed8e42c43bccaa36b, bash -n and 28 mocked runs verified (not Pascal tests). CANDIDATE / NOT_RUN for FPC. No framework or positive-runner change; no Python removal.
+
+Negative campaign complete: [qualification report](../evidence/lab54/negative-complete-campaign/qualification.md). 28 observations, 27 HeapTrc gates, 180/180 injected concurrent failures detected, all without method attribution; two unhandled worker exception scenarios ended with exit 0. Caller aggregation reported and attributed failures correctly. Runner rejected zero/unmatched and all intended failures. Next 54D/54E and contracts/mutation, then Python parity. All new archives directly under build/evidence/; no HOME output.

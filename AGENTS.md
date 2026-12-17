@@ -24,3 +24,5 @@ Before adopting a named pattern, check primary sources, supersession/deprecation
 ## Build orchestration and closure
 
 Use scripts/benchmark-build.py for independent console builds; four jobs is the conservative measured-host recommendation, not a universal optimum. Keep generated logs private and do not overlap other build/test processes. Runtime benchmarks remain isolated/sequential; regress final parallel binaries independently. Record wall time, worker count, provenance and limitations; do not equate build speedup with runtime speedup. Close increments with evidence, bilingual documentation, explicit open issues and branch consolidation. Preserve historical toolchain references in dated evidence. No new worktree or component unless justified.
+
+All generated test/benchmark archives (.tar.xz and .sha256) must be written directly under repository-local build/evidence/, never HOME. Keep raw run directories under build/evidence/lab54/. Print archive and checksum paths. Before publishing Bash changes, run bash -n on the complete script and verify the published blob matches the locally checked bytes.

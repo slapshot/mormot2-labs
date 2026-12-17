@@ -26,8 +26,8 @@ finish() {
   local rc=$? label=analysis archive
   trap - EXIT
   if (( rc != 0 )); then label=failure; printf 'FAIL exit=%s\n' "$rc" > "$OUT/status.txt"; fi
-  archive="$HOME/LAB54-NEG-$(basename "$OUT")-$label.tar.xz"
-  if ! tar -C "$OUT" -cJf "$archive" . || ! xz -t "$archive" || ! (cd "$HOME"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256"); then
+  archive="$E/LAB54-NEG-$(basename "$OUT")-$label.tar.xz"
+  if ! tar -C "$OUT" -cJf "$archive" . || ! xz -t "$archive" || ! (cd "$E"; sha256sum "$(basename "$archive")" > "$(basename "$archive").sha256"); then
     echo 'Evidence archive failed; see local directory' >&2; rc=1
   else
     printf 'ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$archive" "$archive"

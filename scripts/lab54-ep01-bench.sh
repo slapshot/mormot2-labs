@@ -75,9 +75,9 @@ for mode in official candidate; do (cd "$OUT/$mode"; sha256sum -c binary.sha256)
 [[ "$(wc -l < "$OUT/samples.tsv")" == 241 ]]
 printf 'PASS\n' > "$OUT/status.txt"
 printf 'EP01_A6C_RESULT samples=240 rounds=10 validation=PASS\n' | tee "$OUT/summary.txt"
-ARCHIVE="$HOME/EP01-A6C-$(date -u +%Y%m%dT%H%M%SZ)-analysis.tar.xz"
+ARCHIVE="$E/EP01-A6C-$(date -u +%Y%m%dT%H%M%SZ)-analysis.tar.xz"
 # Archive all evidence, except executable copies and verbose build logs.
 tar -C "$OUT" --exclude='./official/benchmark' --exclude='./candidate/benchmark' --exclude='*/build.log' -cJf "$ARCHIVE" .
 xz -t "$ARCHIVE"
-(cd "$HOME"; sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
+(cd "$E"; sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
 printf 'ANALYSIS_ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$ARCHIVE" "$ARCHIVE"
