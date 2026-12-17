@@ -118,7 +118,64 @@ show_probe H1 "$OUT/probes/h1"
 for mode in off on; do
   if [[ "$mode" == on ]]; then args=(--multithread); else args=(); fi
   LAB_MT02_EXPECT="$mode" run_case "$H2" debug "$OUT/probes/h2-$mode" 15 "${args[@]}"
-  [[ "$(grep -c '^MT02_RESULT ' "$OUT/probes/h2-$mode/test.log")" == 3 ]]
+  # Run() progress can share a line with the diagnostic marker.
+  # Validate the exact set of modes, not the physical line prefix.
+  observed_modes="$(grep -oE 'MT02_RESULT mode=[^[:space:]]+' "$OUT/probes/h2-$mode/test.log" | LC_ALL=C sort)"
+  expected_modes=
+  show_probe "H2 $mode" "$OUT/probes/h2-$mode"
+done
+
+run_case "$H3" debug "$OUT/probes/h3-debug" 720
+[[ "$(grep -c '^MT03_RESULT ' "$OUT/probes/h3-debug/test.log")" == 18 ]]
+show_probe "H3 DEBUG correctness" "$OUT/probes/h3-debug"
+# No other campaign workload runs during the optimized CPU measurement.
+run_case "$H3" benchmark "$OUT/probes/h3-benchmark" 720
+[[ "$(grep -c '^MT03_RESULT ' "$OUT/probes/h3-benchmark/test.log")" == 18 ]]
+show_probe "H3 O2 benchmark" "$OUT/probes/h3-benchmark"
+
+# I1: same 8 prebuilt suites, 1/2/4/8 process batches, 3 rounds.
+# Fixed batches, not a work-conserving scheduler; no nested --multithread.
+printf 'round\tjobs\tsuites\twall_ms\n' > "$OUT/parallel.tsv"
+for round in 1 2 3; do
+  if (( round % 2 )); then order=(1 2 4 8); else order=(8 4 2 1); fi
+  for jobs in "${order[@]}"; do
+    dest="$OUT/parallel/r$round-j$jobs"
+    mkdir "$dest"
+    heading "===== I1 round=$round jobs=$jobs ====="
+    start="$(date +%s%N)"
+    for ((base=0; base<8; base+=jobs)); do
+      pids=()
+      for ((i=base; i<base+jobs; i++)); do
+        run_case "${SUITES[i]}" debug "$dest/${SUITES[i]}" "${COUNTS[i]}" &
+        pids+=("$!")
+      done
+      bad=0
+      for pid in "${pids[@]}"; do wait "$pid" || bad=1; done
+      (( bad == 0 )) || { echo "I1 failed: $dest" >&2; exit 1; }
+    done
+    end="$(date +%s%N)"
+    wall=$(((end-start)/1000000))
+    printf '%s\t%s\t8\t%s\n' "$round" "$jobs" "$wall" >> "$OUT/parallel.tsv"
+    for lab in "${SUITES[@]}"; do
+      ok "PASS $lab wall_ms=$(cat "$dest/$lab/elapsed_ms.txt")"
+    done
+    ok "I1 wall_ms=$wall"
+  done
+done
+[[ "$(wc -l < "$OUT/parallel.tsv")" == 13 ]]
+[[ "$(find "$OUT/parallel" -name status.txt -type f | wc -l)" == 96 ]]
+printf 'MT_CAMPAIGN_RESULT probes=5 parallel_runs=96 debug_heaptrc_gates=100 optimized_runs=1\n' | tee "$OUT/summary.txt"
+printf 'PASS\n' > "$OUT/status.txt"
+ARCHIVE="$HOME/LAB54-MT-$(date -u +%Y%m%dT%H%M%SZ)-analysis.tar.xz"
+tar -C "$OUT" --exclude='*/build.log' --exclude='*/test.ansi.log' -cJf "$ARCHIVE" .
+xz -t "$ARCHIVE"
+(cd "$HOME"; sha256sum "$(basename "$ARCHIVE")" > "$(basename "$ARCHIVE").sha256")
+printf 'ANALYSIS_ARCHIVE=%s\nCHECKSUM=%s.sha256\n' "$ARCHIVE" "$ARCHIVE"
+MT02_RESULT mode=default\nMT02_RESULT mode=forced\nMT02_RESULT mode=inline'
+  [[ "$observed_modes" == "$expected_modes" ]] || {
+    printf 'Unexpected MT02 diagnostic modes (%s):\n%s\n' "$mode" "$observed_modes" >&2
+    exit 1
+  }
   show_probe "H2 $mode" "$OUT/probes/h2-$mode"
 done
 
