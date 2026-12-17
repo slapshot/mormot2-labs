@@ -1,0 +1,34 @@
+# Lab 54 — Native testing and Python replacement
+
+2026-12-17. Status: CANDIDATE / NOT_RUN. Supersedes the provisional Lab 53 testing roadmap; 53a–53e belong to RESTMemory. Lab 54 was checked against the visible Labs branches. Base: ddef66a3fd82689953d3a9d405397b83c95f2f59. No Codex; direct source review and GitHub edits, local operator build and execution.
+
+## Objective
+
+Replace Python tests with Object Pascal/mORMot2 when native tests preserve the original observable contract, independence of expected results and external coverage. Keep the existing Python tests until equivalence is demonstrated. Do not equate implementation language with oracle independence. Reuse the native runner. Study and qualify concurrency and performance after the native-first migration capabilities are understood.
+
+| Lab | Acceptance |
+|---|---|
+| 54A native test fixtures | Three published methods, 11 expected assertions, isolated fixtures, explicit expected values, exact exception class, zero failures and HeapTrc zero. |
+| 54B filesystem | POSIX temporary fixtures; file bytes, permissions, symlink, hardlink, FIFO, directory and bounded reads; no production files. |
+| 54C CLI/process | Invoke an independent executable, capture separate stdout/stderr and status; deadline and child cleanup; explicit expected behavior. |
+| 54D wire | Loopback scripted HTTP peer, raw fixture bytes, status, headers, replay and error semantics; no shared production oracle. |
+| 54E persistence | Real SQLite, independent expected rows and rollback checks; retain independent external oracle as needed. |
+| 54F negative runner | Expected failures, exceptions, zero execution, timeout, exit status, teardown. |
+| 54G contracts and mutation | Traceability, independently specified outcomes, synthetic incorrect implementations. |
+| 54H concurrent assertions | Independent counts, worker errors and joins; deferred. |
+| 54I parallel test execution | Isolation and measured performance; deferred. |
+| 54J playbook | Revision-specific recommendations and remaining Python responsibilities. |
+
+## Application mapping (initial remote Agent dev inspection)
+
+- tests/check_wire.py: ConfigurationTests (validation, credentials, permissions and filesystem), WireTests (CLI and HTTP responses), ProcessTests (signals and lifecycle).
+- tests/check_enrollment.py: enrollment/pending state and ACK loss; defer until filesystem, CLI and HTTP capabilities are qualified.
+- tests/check_product_enrollment.py: real product integration, browser fixture and SQLite oracle; retain pending independent equivalence.
+- tests/agent-core.lpr already uses TSynTestsLogged and RunAsConsole. Existing native tests are not replaced.
+- Local Agent may contain newer uncommitted changes. This is not a verified current local inventory.
+
+## Source and gate
+
+[mormot.core.test.pas at bf51968f](https://github.com/synopse/mORMot2/blob/bf51968f4862d197727495dcf264783830fbb0d8/src/core/mormot.core.test.pas): lifecycle L793–831 and L1611–1714; Check/CheckNot L858–879; CheckRaised L1054–1081; runner result L1739–1766. The existing lab.native.runner checks Run, positive assertions and both failure counts. Use the existing build and native test scripts; check exact method/ assertion counts in addition to the generic gate. Preserve local raw evidence; no upstream issue/PR or product changes. Historical comparison pin 18b2c4628cd520324a22d1b39a57f7cdd1c9d0ff. Potential concurrent counting, timeout and attribution issues remain hypotheses until reproduced; do not infer framework defects from static inspection alone.
+
+[Italiano](lab-54-native-testing.it.md)

@@ -1,0 +1,24 @@
+# Lab 54 — Testing nativo e sostituzione di Python
+
+17 dicembre 2026. CANDIDATE / NOT_RUN. Sostituisce la numerazione provvisoria 53, già occupata da RESTMemory. Il numero 54 non risulta occupato nei branch remoti consultati. Baseline: ddef66a3fd82689953d3a9d405397b83c95f2f59.
+
+Obiettivo: sostituire progressivamente le verifiche Python con suite Object Pascal/mORMot2, senza perdere copertura black-box, indipendenza degli oracoli o garanzie di isolamento. Non eliminare le suite precedenti prima di dimostrare equivalenza. Nessun Codex: modifica diretta GitHub e qualificazione locale. Nessun nuovo framework di testing.
+
+| Lab | Argomento |
+|---|---|
+| 54A | Assertion, fixture e contratti minimi (3 metodi, 11 assertion attese) |
+| 54B | File system, permessi, link, FIFO e file temporanei |
+| 54C | Processi, CLI, stdout/stderr, exit code e deadline |
+| 54D | Wire HTTP, JSON, REST, peer indipendente |
+| 54E | SQLite, persistenza e oracoli |
+| 54F | Eccezioni, timeout e false PASS |
+| 54G | Contratti, invarianti e mutation testing |
+| 54H | Correttezza concorrente delle assertion |
+| 54I | Parallelismo, isolamento e prestazioni |
+| 54J | Playbook applicativo |
+
+54H e 54I seguono la conoscenza e qualificazione delle API per la migrazione. I finding statici precedenti non sono bug confermati. Nessuna modifica upstream senza evidenze e approvazione.
+
+Riferimento applicativo iniziale: check_wire.py, check_enrollment.py, check_product_enrollment.py dell'Agent remoto. Conservare tutte le verifiche Python finché le native non sono qualificate. La working tree locale può differire. Il Lab 54A non sostituisce ancora alcun test applicativo.
+
+[English: acceptance criteria, source references and application mapping](lab-54-native-testing.md).
