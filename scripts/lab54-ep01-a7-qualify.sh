@@ -64,7 +64,20 @@ for spec in '54c2-process-callbacks|10|1' \
     for name in test.log test.ansi.log heaptrc.log; do
       [[ ! -f "$src/$name" ]] || cp -- "$src/$name" "$RUN/$name"
     done
-    grep -Eq '^NATIVE_RESULT assertions=[0-9]+ failed=0 cases_failed=0$' "$RUN/test.log"
+    grep -Eq '^NATIVE_RESULT assertions=[0-9]+ failed=0 cases_failed=0
+    grep -Eq '^[[:space:]]*0[[:space:]]+unfreed memory blocks[[:space:]]*:[[:space:]]*0[[:space:]]*$' "$RUN/heaptrc.log"
+    [[ "$(grep -c '^EP01_A7_RESULT ' "$RUN/test.log")" == "$markers" ]]
+    assertions="$(sed -nE 's/^NATIVE_RESULT assertions=([0-9]+) failed=0 cases_failed=0$/\1/p' "$RUN/test.log")"
+    [[ "$assertions" =~ ^[0-9]+$ ]]
+    printf '%s\t%s\t%s\t%s\n' "$lab" "$i" "$assertions" "$hash" >> "$OUT/results.tsv"
+    total=$((total + assertions))
+    runs=$((runs + 1))
+  done
+done
+[[ "$runs" == 33 ]]
+printf 'PASS\n' > "$OUT/status.txt"
+printf 'EP01_A7_RESULT runs=%s assertions=%s failed=0 heaptrc_pass=%s\n' "$runs" "$total" "$runs" | tee "$OUT/summary.txt"
+ "$RUN/test.log"
     grep -Eq '^[[:space:]]*0[[:space:]]+unfreed memory blocks[[:space:]]*:[[:space:]]*0[[:space:]]*$' "$RUN/heaptrc.log"
     [[ "$(grep -c '^EP01_A7_RESULT ' "$RUN/test.log")" == "$markers" ]]
     assertions="$(sed -nE 's/^NATIVE_RESULT assertions=([0-9]+) failed=0 cases_failed=0$/\1/p' "$RUN/test.log")"
