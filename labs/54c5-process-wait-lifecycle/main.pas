@@ -242,12 +242,8 @@ begin
     CheckEqual(R.FirstData, RawByteString('FIRST'), 'failed stream prefix');
     Check(R.OtherFault = (Scenario = scBothFaults),
       'independent opposite callback fault');
-    if Scenario = scBothFaults then
-      CheckEqual(R.OtherData, RawByteString('OTHER'),
-        'second callback invoked once before its failure')
-    else
-      CheckEqual(R.OtherData, RawByteString('OTHER'),
-        'healthy opposite callback delivered');
+    CheckEqual(R.OtherData, RawByteString('OTHER'),
+      'opposite callback delivered its first chunk');
     CheckEqual(R.Finished.Code, 7, 'completed wait reports child status');
     CheckEqual(R.Repeated.Code, 7, 'repeated wait retains child status');
     Check((R.Finished.ErrorClass = '') and (R.Repeated.ErrorClass = ''),
