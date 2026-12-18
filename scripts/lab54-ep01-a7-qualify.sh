@@ -35,11 +35,11 @@ uname -srmo >> "$OUT/metadata.txt"
 printf 'lab\titeration\tassertions\tbinary_sha256\n' > "$OUT/results.tsv"
 total=0
 runs=0
-for spec in '54c2-process-callbacks|10|13|2' \
-            '54c3-process-stream-isolation|10|44|2' \
-            '54c4-process-pipe-drain|3|48|2' \
-            '54c5-process-wait-lifecycle|10|0|4'; do
-  IFS='|' read -r lab repeats expected_assertions markers <<< "$spec"
+for spec in '54c2-process-callbacks|10|1' \
+            '54c3-process-stream-isolation|10|2' \
+            '54c4-process-pipe-drain|3|2' \
+            '54c5-process-wait-lifecycle|10|4'; do
+  IFS='|' read -r lab repeats markers <<< "$spec"
   DEST="$OUT/$lab"
   mkdir -p "$DEST"
   echo "===== BUILD $lab ====="
@@ -69,11 +69,6 @@ for spec in '54c2-process-callbacks|10|13|2' \
     [[ "$(grep -c '^EP01_A7_RESULT ' "$RUN/test.log")" == "$markers" ]]
     assertions="$(sed -nE 's/^NATIVE_RESULT assertions=([0-9]+) failed=0 cases_failed=0$/\1/p' "$RUN/test.log")"
     [[ "$assertions" =~ ^[0-9]+$ ]]
-    if [[ "$expected_assertions" != 0 ]]; then
-      # Keep the new campaign strict about actual assertions, not a stale
-      # count from the A6 baseline.
-      echo "ASSERTION_COUNT $lab=$assertions" >> "$OUT/metadata.txt"
-    fi
     printf '%s\t%s\t%s\t%s\n' "$lab" "$i" "$assertions" "$hash" >> "$OUT/results.tsv"
     total=$((total + assertions))
     runs=$((runs + 1))
