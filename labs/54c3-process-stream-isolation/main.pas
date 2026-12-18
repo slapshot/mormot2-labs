@@ -29,6 +29,7 @@ type
     TriggerData, OtherData, BufferedOut, BufferedErr: RawByteString;
     WaitError, WaitMessage: string;
     WaitCode, ChildExit, PostFaultCalls: Integer;
+    CallbackOutputFailed, CallbackErrorFailed: Boolean;
     AckSent, Injected, MarkerDone: Boolean;
   end;
 
@@ -151,6 +152,8 @@ begin
         end;
       end;
       Result.ChildExit := P.ExitCode;
+      Result.CallbackOutputFailed := epcfOutput in P.CallbackFailures;
+      Result.CallbackErrorFailed := epcfError in P.CallbackFailures;
       Result.BufferedOut := P.ReadAvailable;
       Result.BufferedErr := P.ReadErrorAvailable;
     finally
@@ -196,6 +199,8 @@ begin
   R := Observe(Trigger, False);
   VerifyCommon(R, False);
   CheckEqual(Length(R.WaitError), 0, 'no wait exception');
+  Check(not R.CallbackOutputFailed, 'stdout callback healthy');
+  Check(not R.CallbackErrorFailed, 'stderr callback healthy');
   CheckEqual(R.WaitCode, 0, 'wait status');
   CheckEqual(R.TriggerData, RawByteString('FIRSTSECOND'), 'trigger stream complete');
   CheckEqual(R.OtherData, RawByteString('OTHER'), 'opposite stream complete');
@@ -204,39 +209,20 @@ end;
 procedure TIsolationTests.VerifyFault(Trigger: TStreamKind);
 var
   R: TObservation;
-  Official, Candidate: Boolean;
-  Outcome: string;
 begin
   R := Observe(Trigger, True);
   VerifyCommon(R, True);
-  CheckEqual(R.TriggerData, RawByteString('FIRST'), 'failing stream prefix');
-  // Literal contract oracles, not a feature check on the framework under test.
-  // Default mode characterizes the two known profiles; explicit A/B mode
-  // requires the corresponding profile, including the exception class.
-  Official := (R.WaitError = '') and (R.WaitCode = 0) and
-    (R.OtherData = '');
-  Candidate := (R.WaitError = 'EExternalProcessCallback') and
-    (R.WaitCode = -1) and (R.OtherData = 'OTHER') and
-    (Pos(STREAM_NAME[Trigger], R.WaitMessage) > 0);
-  Outcome := 'UNEXPECTED';
-  if Official then
-    Outcome := 'SILENT_BOTH_STREAMS_INCOMPLETE'
-  else if Candidate then
-    Outcome := 'REPORTED_OTHER_STREAM_COMPLETE';
-  WriteLn('EP01_A3_RESULT mode=', ExpectMode,
-    ' stream=', STREAM_NAME[Trigger], ' outcome=', Outcome,
-    ' wait=', R.WaitCode, ' exit=', R.ChildExit,
-    ' failed_stream_bytes=', Length(R.TriggerData),
-    ' other_stream_bytes=', Length(R.OtherData),
-    ' post_fault_calls=', R.PostFaultCalls,
-    ' marker=', Ord(R.MarkerDone), ' injected=', Ord(R.Injected),
-    ' wait_error=', R.WaitError);
-  if ExpectMode = 'official' then
-    Check(Official, 'official characterization contract')
-  else if ExpectMode = 'candidate' then
-    Check(Candidate, 'candidate cross-stream contract')
-  else
-    Check(Official or Candidate, 'recognized characterization');
+  CheckEqual(R.WaitError, '', 'WaitFor must not raise');
+  CheckEqual(R.WaitCode, 0, 'WaitFor preserves child status');
+  CheckEqual(R.TriggerData, RawByteString('FIRST'), 'failed callback suppressed');
+  CheckEqual(R.OtherData, RawByteString('OTHER'), 'healthy peer callback received');
+  Check(R.CallbackOutputFailed = (Trigger = skOut), 'stdout failure flag');
+  Check(R.CallbackErrorFailed = (Trigger = skErr), 'stderr failure flag');
+  WriteLn('EP01_A7_RESULT scenario=stream_isolation',
+    ' stream=', STREAM_NAME[Trigger], ' wait=', R.WaitCode,
+    ' exit=', R.ChildExit, ' other_bytes=', Length(R.OtherData),
+    ' output_failed=', Ord(R.CallbackOutputFailed),
+    ' error_failed=', Ord(R.CallbackErrorFailed));
 end;
 
 procedure TIsolationTests.StdoutControl;
