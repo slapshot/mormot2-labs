@@ -29,6 +29,7 @@ type
     TriggerData, OtherData, BufferedOut, BufferedErr: RawByteString;
     WaitError, WaitMessage, CleanupError: string;
     WaitCode, ChildExit, PostFaultCalls, CleanupCode: Integer;
+    CallbackOutputFailed, CallbackErrorFailed: Boolean;
     AckSent, Injected, MarkerDone, RunningBeforeCleanup,
       RunningAfterCleanup: Boolean;
   end;
@@ -154,6 +155,8 @@ begin
         end;
       end;
       Result.ChildExit := P.ExitCode;
+      Result.CallbackOutputFailed := epcfOutput in P.CallbackFailures;
+      Result.CallbackErrorFailed := epcfError in P.CallbackFailures;
       Result.RunningBeforeCleanup := P.Running;
       // A timeout is not termination. Clean up the owned synthetic child
       // before inspecting the final observer state.
@@ -212,6 +215,8 @@ begin
   R := Observe(Trigger, False);
   VerifyCommon(R, False);
   CheckEqual(Length(R.WaitError), 0, 'no wait exception');
+  Check(not R.CallbackOutputFailed, 'stdout callback healthy');
+  Check(not R.CallbackErrorFailed, 'stderr callback healthy');
   CheckEqual(R.WaitCode, 0, 'wait status');
   CheckEqual(R.ChildExit, 0, 'child status');
   Check(R.MarkerDone, 'peer completed both writes');
@@ -225,47 +230,26 @@ end;
 procedure TIsolationTests.VerifyFault(Trigger: TStreamKind);
 var
   R: TObservation;
-  Official, Candidate: Boolean;
-  Outcome: string;
 begin
   R := Observe(Trigger, True);
   VerifyCommon(R, True);
-  CheckEqual(R.TriggerData, RawByteString('FIRST'), 'failing stream prefix');
-  // Literal contract oracles, not a feature check on the framework under test.
-  // Default mode characterizes the two known profiles; explicit A/B mode
-  // requires the corresponding profile, including the exception class.
-  Official := (R.WaitError = '') and (R.WaitCode = -1) and
-    R.RunningBeforeCleanup and not R.MarkerDone and
-    (R.OtherData = '') and (R.ChildExit = -1) and
-    (R.CleanupCode < -1) and (R.CleanupError = '');
-  Candidate := (R.WaitError = 'EExternalProcessCallback') and
-    (R.WaitCode = -1) and (R.ChildExit = 0) and R.MarkerDone and
-    not R.RunningBeforeCleanup and
-    (R.OtherData = RawByteString(StringOfChar(#0, PAYLOAD_SIZE))) and
-    (Pos(STREAM_NAME[Trigger], R.WaitMessage) > 0);
-  Outcome := 'UNEXPECTED';
-  if Official then
-    Outcome := 'TIMEOUT_CHILD_CLEANED'
-  else if Candidate then
-    Outcome := 'REPORTED_FULL_OPPOSITE_DRAIN';
-  WriteLn('EP01_A4_RESULT mode=', ExpectMode,
-    ' stream=', STREAM_NAME[Trigger], ' outcome=', Outcome,
-    ' wait=', R.WaitCode, ' exit=', R.ChildExit,
-    ' failed_stream_bytes=', Length(R.TriggerData),
-    ' other_stream_bytes=', Length(R.OtherData),
-    ' post_fault_calls=', R.PostFaultCalls,
-    ' marker=', Ord(R.MarkerDone), ' injected=', Ord(R.Injected),
-    ' running_before_cleanup=', Ord(R.RunningBeforeCleanup),
-    ' running_after_cleanup=', Ord(R.RunningAfterCleanup),
-    ' cleanup_code=', R.CleanupCode,
-    ' cleanup_error=', R.CleanupError,
-    ' wait_error=', R.WaitError);
-  if ExpectMode = 'official' then
-    Check(Official, 'official characterization contract')
-  else if ExpectMode = 'candidate' then
-    Check(Candidate, 'candidate cross-stream contract')
-  else
-    Check(Official or Candidate, 'recognized characterization');
+  CheckEqual(R.WaitError, '', 'WaitFor must not raise');
+  CheckEqual(R.WaitCode, 0, 'child completed without timeout');
+  CheckEqual(R.ChildExit, 0, 'child exit code preserved');
+  Check(R.MarkerDone, 'independent child-side completion marker');
+  Check(not R.RunningBeforeCleanup, 'no forced cleanup needed');
+  CheckEqual(R.TriggerData, RawByteString('FIRST'),
+    'failed callback received no post-fault data');
+  Check(R.OtherData = RawByteString(StringOfChar(#0, PAYLOAD_SIZE)),
+    'healthy opposite stream drained full 2 MiB');
+  Check(R.CallbackOutputFailed = (Trigger = skOut), 'stdout failure flag');
+  Check(R.CallbackErrorFailed = (Trigger = skErr), 'stderr failure flag');
+  WriteLn('EP01_A7_RESULT scenario=pipe_drain',
+    ' stream=', STREAM_NAME[Trigger], ' wait=', R.WaitCode,
+    ' exit=', R.ChildExit, ' other_bytes=', Length(R.OtherData),
+    ' marker=', Ord(R.MarkerDone),
+    ' output_failed=', Ord(R.CallbackOutputFailed),
+    ' error_failed=', Ord(R.CallbackErrorFailed));
 end;
 
 procedure TIsolationTests.StdoutControl;
