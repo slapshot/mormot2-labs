@@ -25,6 +25,7 @@ type
     Captured, Buffered: RawByteString;
     WaitError: string;
     WaitCode, ChildExit: Integer;
+    CallbackOutputFailed, CallbackErrorFailed: Boolean;
     AckSent, Injected, MarkerDone: Boolean;
   end;
 
@@ -108,6 +109,8 @@ begin
           Result.WaitError := E.ClassName;
       end;
       Result.ChildExit := P.ExitCode;
+      Result.CallbackOutputFailed := epcfOutput in P.CallbackFailures;
+      Result.CallbackErrorFailed := epcfError in P.CallbackFailures;
       Result.Buffered := P.ReadAvailable;
     finally
       // Join first: the callback may still own its fields. Do not free the
@@ -141,6 +144,8 @@ var
 begin
   R := ExecuteHandshake(False);
   CheckEqual(Length(R.WaitError), 0, 'no wait exception');
+  Check(not R.CallbackOutputFailed, 'stdout callback healthy');
+  Check(not R.CallbackErrorFailed, 'stderr callback healthy');
   CheckEqual(R.WaitCode, 0, 'wait status');
   CheckEqual(R.ChildExit, 0, 'child status');
   Check(R.AckSent, 'ACK sent by callback');
@@ -153,31 +158,26 @@ end;
 procedure TCallbackTests.CallbackExceptionProbe;
 var
   R: TProbeResult;
-  Outcome: string;
 begin
   R := ExecuteHandshake(True);
   Check(R.AckSent, 'ACK sent before fault');
   Check(R.Injected, 'fault actually injected');
   Check(R.MarkerDone, 'child completed second write');
-  Check(Copy(R.Captured, 1, 5) = 'FIRST', 'first output received');
-  if R.WaitError <> '' then
-    Outcome := 'REPORTED_EXCEPTION'
-  else if R.WaitCode <> 0 then
-    Outcome := 'NONZERO_OR_TIMEOUT'
-  else if (R.ChildExit = 0) and (R.Captured = 'FIRST') then
-    Outcome := 'ZERO_WITH_TRUNCATED_OUTPUT'
-  else if (R.ChildExit = 0) and (R.Captured = 'FIRSTSECOND') then
-    Outcome := 'FULL_OUTPUT'
-  else
-    Outcome := 'UNEXPECTED';
-  // This is a characterization probe, not an assertion that truncated output
-  // is correct. Its PASS validates the stimulus and a recognized observation.
-  Check(Outcome <> 'UNEXPECTED', 'classifiable result');
-  WriteLn('EP01_RESULT outcome=', Outcome,
+  CheckEqual(R.WaitError, '', 'WaitFor must not raise');
+  CheckEqual(R.WaitCode, 0, 'original child result preserved');
+  CheckEqual(R.ChildExit, 0, 'original ExitCode preserved');
+  Check(R.CallbackOutputFailed, 'stdout callback failure reported');
+  Check(not R.CallbackErrorFailed, 'stderr callback healthy');
+  CheckEqual(R.Captured, RawByteString('FIRST'),
+    'failed callback must not receive more output');
+  CheckEqual(Length(R.Buffered), 0, 'callback replaces buffered output');
+  WriteLn('EP01_A7_RESULT scenario=stdout_failure',
     ' wait=', R.WaitCode, ' exit=', R.ChildExit,
     ' captured_bytes=', Length(R.Captured),
-    ' expected_bytes=11 marker=', Ord(R.MarkerDone),
-    ' injected=', Ord(R.Injected), ' wait_error=', R.WaitError);
+    ' marker=', Ord(R.MarkerDone),
+    ' injected=', Ord(R.Injected),
+    ' output_failed=', Ord(R.CallbackOutputFailed),
+    ' error_failed=', Ord(R.CallbackErrorFailed));
 end;
 
 procedure TCallbackSuite.ProcessCallbackContracts;
