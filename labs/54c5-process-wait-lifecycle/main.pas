@@ -215,11 +215,11 @@ begin
   Check(not R.RunningAtEnd, 'child completed without forced cleanup');
   CheckEqual(R.ChildExit, 7, 'nonzero child exit preserved');
   Check(R.CallbackOutputFailed =
-    ((First = chOut) and (Scenario <> scControl)) or
-    (Scenario = scBothFaults), 'stdout failure status');
+    (((First = chOut) and (Scenario <> scControl)) or
+     (Scenario = scBothFaults)), 'stdout failure status');
   Check(R.CallbackErrorFailed =
-    ((First = chErr) and (Scenario <> scControl)) or
-    (Scenario = scBothFaults), 'stderr failure status');
+    (((First = chErr) and (Scenario <> scControl)) or
+     (Scenario = scBothFaults)), 'stderr failure status');
   Check(R.Reaped, 'child independently verified reaped after Free');
   CheckEqual(Length(R.BufferedOut), 0, 'no duplicate stdout buffer');
   CheckEqual(Length(R.BufferedErr), 0, 'no duplicate stderr buffer');
