@@ -35,6 +35,7 @@ type
     Initial, Finished, Repeated: TWaitObservation;
     Ready, RunningAtTimeout, Released, RunningAtEnd, Reaped: Boolean;
     ChildExit, PostFaultCalls: Integer;
+    CallbackOutputFailed, CallbackErrorFailed: Boolean;
     FirstData, OtherData, BufferedOut, BufferedErr: RawByteString;
     FirstFault, OtherFault: Boolean;
   end;
@@ -168,6 +169,8 @@ begin
         Result.Repeated := ObserveWait(P, 0);
         Result.RunningAtEnd := P.Running;
         Result.ChildExit := P.ExitCode;
+        Result.CallbackOutputFailed := epcfOutput in P.CallbackFailures;
+        Result.CallbackErrorFailed := epcfError in P.CallbackFailures;
         Result.BufferedOut := P.ReadAvailable;
         Result.BufferedErr := P.ReadErrorAvailable;
         // Only on an unexpected incomplete run: bound cleanup of our child.
@@ -201,8 +204,7 @@ end;
 procedure TWaitTests.Verify(First: TChannel; Scenario: TScenario);
 var
   R: TObservation;
-  Official, Candidate: Boolean;
-  ExpectedStream, Outcome: string;
+  Outcome: string;
 begin
   R := Observe(First, Scenario);
   Check(R.Ready, 'first callback observed');
@@ -212,6 +214,12 @@ begin
   Check(R.Released, 'release delivered');
   Check(not R.RunningAtEnd, 'child completed without forced cleanup');
   CheckEqual(R.ChildExit, 7, 'nonzero child exit preserved');
+  Check(R.CallbackOutputFailed =
+    ((First = chOut) and (Scenario <> scControl)) or
+    (Scenario = scBothFaults), 'stdout failure status');
+  Check(R.CallbackErrorFailed =
+    ((First = chErr) and (Scenario <> scControl)) or
+    (Scenario = scBothFaults), 'stderr failure status');
   Check(R.Reaped, 'child independently verified reaped after Free');
   CheckEqual(Length(R.BufferedOut), 0, 'no duplicate stdout buffer');
   CheckEqual(Length(R.BufferedErr), 0, 'no duplicate stderr buffer');
@@ -232,43 +240,31 @@ begin
   else
   begin
     CheckEqual(R.FirstData, RawByteString('FIRST'), 'failed stream prefix');
-    // Both flags set in the frozen candidate: stdout is checked first.
-    // This is characterization of its current policy, not an upstream API
-    // recommendation. The two faults occur serially on one worker.
+    Check(R.OtherFault = (Scenario = scBothFaults),
+      'independent opposite callback fault');
     if Scenario = scBothFaults then
-      ExpectedStream := 'stdout'
+      CheckEqual(R.OtherData, RawByteString('OTHER'),
+        'second callback invoked once before its failure')
     else
-      ExpectedStream := ChannelName[First];
-    Official := (not R.OtherFault) and (R.OtherData = '') and
-      (R.Finished.Code = 7) and (R.Repeated.Code = 7) and
-      (R.Finished.ErrorClass = '') and (R.Repeated.ErrorClass = '');
-    Candidate := (R.OtherFault = (Scenario = scBothFaults)) and
-      (R.OtherData = 'OTHER') and
-      (R.Finished.Code = -1) and (R.Repeated.Code = -1) and
-      (R.Finished.ErrorClass = 'EExternalProcessCallback') and
-      (R.Repeated.ErrorClass = 'EExternalProcessCallback') and
-      (Pos(ExpectedStream, R.Finished.ErrorMessage) > 0) and
-      (R.Finished.ErrorMessage = R.Repeated.ErrorMessage);
-    Outcome := 'UNEXPECTED';
-    if Official then
-      Outcome := 'SILENT_REPEAT_EXIT'
-    else if Candidate then
-      Outcome := 'REPEATED_CALLBACK_EXCEPTION';
-    if ExpectMode = 'official' then
-      Check(Official, 'official characterization')
-    else if ExpectMode = 'candidate' then
-      Check(Candidate, 'candidate repeated-wait contract')
-    else
-      Check(Official or Candidate, 'recognized characterization');
+      CheckEqual(R.OtherData, RawByteString('OTHER'),
+        'healthy opposite callback delivered');
+    CheckEqual(R.Finished.Code, 7, 'completed wait reports child status');
+    CheckEqual(R.Repeated.Code, 7, 'repeated wait retains child status');
+    Check((R.Finished.ErrorClass = '') and (R.Repeated.ErrorClass = ''),
+      'no completed-wait exceptions');
+    Outcome := 'CALLBACK_FAILURE_FLAGS';
   end;
 
-  WriteLn('EP01_A6_RESULT mode=', ExpectMode,
+  WriteLn('EP01_A7_RESULT mode=', ExpectMode,
     ' scenario=', ScenarioName[Scenario], ' first=', ChannelName[First],
     ' outcome=', Outcome,
     ' initial=', R.Initial.Code, ' initial_error=', R.Initial.ErrorClass,
     ' completed=', R.Finished.Code, ' repeated=', R.Repeated.Code,
     ' exit=', R.ChildExit, ' first_fault=', Ord(R.FirstFault),
-    ' other_fault=', Ord(R.OtherFault), ' first_bytes=', Length(R.FirstData),
+    ' other_fault=', Ord(R.OtherFault),
+    ' output_failed=', Ord(R.CallbackOutputFailed),
+    ' error_failed=', Ord(R.CallbackErrorFailed),
+    ' first_bytes=', Length(R.FirstData),
     ' other_bytes=', Length(R.OtherData), ' reaped=', Ord(R.Reaped),
     ' running_at_timeout=', Ord(R.RunningAtTimeout),
     ' running_at_end=', Ord(R.RunningAtEnd),
