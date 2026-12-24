@@ -28,6 +28,7 @@
 26-observer-websocket|none
 27-security|none
 28-linux-lifecycle|none
+28b-syndaemon-lifecycle|none
 29-logging|none
 29b1-diagnostic-context|none
 29b2-log-operations|none

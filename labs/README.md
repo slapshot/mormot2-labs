@@ -42,6 +42,7 @@ See the [revision-specific qualification](../docs/evidence/2026-12-06-standalone
 | [26-observer-websocket](26-observer-websocket/README.md) | Native suite |
 | [27-security](27-security/README.md) | Native suite |
 | [28-linux-lifecycle](28-linux-lifecycle/README.md) | Native suite |
+| [28b-syndaemon-lifecycle](28b-syndaemon-lifecycle/README.md) | Native suite + external integration |
 | [29-logging](29-logging/README.md) | Native suite |
 | [29b1-diagnostic-context](29b1-diagnostic-context/README.md) | Native suite |
 | [29b2-log-operations](29b2-log-operations/README.md) | Native suite |

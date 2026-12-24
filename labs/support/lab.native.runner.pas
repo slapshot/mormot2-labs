@@ -7,11 +7,19 @@ type
 // Direct invocation avoids interpreting a lab's "test" argument as a filename.
 procedure RunNativeSuite(SuiteClass: TNativeSuiteClass; const Name: string);
 implementation
-uses mormot.core.os;
+uses mormot.core.os, mormot.core.log;
 procedure RunNativeSuite(SuiteClass: TNativeSuiteClass; const Name: string);
 var Suite: TSynTests; Good: Boolean;
 begin
   RunFromSynTests := True;
+  // Finding LAB28B-F1 at pin 18b2c462: TSynTests.DoLog(sllFail) calls
+  // TSynLogTestLog.DebuggerNotify without guarding TSynLog.Add=nil when the
+  // class family was never created, so the first failing Check() crashes with
+  // EAccessViolation instead of reporting. Touching the family restores the
+  // clean failure path (verified by isolated repro); passing suites are
+  // unaffected because no TSynLog instance is created until a failure occurs.
+  if TSynLog.Family = nil then
+    WriteLn(StdErr, 'Cannot create the TSynLog family');
   Suite := SuiteClass.Create(Name);
   try
     Good := Suite.Run;
