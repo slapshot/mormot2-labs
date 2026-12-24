@@ -19,7 +19,9 @@ begin
   // clean failure path (verified by isolated repro); passing suites are
   // unaffected because no TSynLog instance is created until a failure occurs.
   if TSynLog.Family = nil then
+  begin
     WriteLn(StdErr, 'Cannot create the TSynLog family');
+  end;
   Suite := SuiteClass.Create(Name);
   try
     Good := Suite.Run;

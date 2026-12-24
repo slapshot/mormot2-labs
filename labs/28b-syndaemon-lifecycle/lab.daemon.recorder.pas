@@ -5,7 +5,8 @@ unit lab.daemon.recorder;
 interface
 
 uses
-  SysUtils, mormot.core.base;
+  SysUtils,
+  mormot.core.base;
 
 type
   TEventRecorder = class
@@ -50,7 +51,9 @@ begin
   EnterCriticalSection(fLock);
   try
     if fCount = Length(fEvents) then
+    begin
       SetLength(fEvents, fCount * 2 + 64);
+    end;
     fEvents[fCount] := aEvent;
     inc(fCount);
   finally
@@ -80,8 +83,12 @@ begin
   EnterCriticalSection(fLock);
   try
     for i := 0 to fCount - 1 do
+    begin
       if Copy(fEvents[i], 1, n) = aPrefix then
+      begin
         inc(result);
+      end;
+    end;
   finally
     LeaveCriticalSection(fLock);
   end;
@@ -95,8 +102,12 @@ begin
   EnterCriticalSection(fLock);
   try
     for i := 0 to fCount - 1 do
+    begin
       if fEvents[i] = aEvent then
+      begin
         exit(i);
+      end;
+    end;
   finally
     LeaveCriticalSection(fLock);
   end;
@@ -112,7 +123,9 @@ begin
     for i := 0 to fCount - 1 do
     begin
       if result <> '' then
+      begin
         result := result + '|';
+      end;
       result := result + fEvents[i];
     end;
   finally

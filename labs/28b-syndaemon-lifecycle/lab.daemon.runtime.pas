@@ -6,7 +6,10 @@ unit lab.daemon.runtime;
 interface
 
 uses
-  SysUtils, mormot.core.base, mormot.core.text, lab.daemon.recorder;
+  SysUtils,
+  mormot.core.base,
+  mormot.core.text,
+  lab.daemon.recorder;
 
 type
   ELabFault = class(Exception);
@@ -68,7 +71,9 @@ begin
   inc(fStartCalls);
   LabEvents.Mark(FormatUtf8('RUNTIME_START slots=% fault=%', [fSlots, aFaultAfter]));
   if fRunning then
+  begin
     raise ELabFault.Create('Runtime already started');
+  end;
   try
     for i := 1 to fSlots do
     begin
@@ -97,7 +102,9 @@ begin
     LabEvents.Mark('RUNTIME_STOPPED');
   end
   else
+  begin
     LabEvents.Mark('RUNTIME_STOP_NOOP');
+  end;
 end;
 
 end.

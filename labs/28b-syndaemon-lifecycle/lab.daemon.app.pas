@@ -7,8 +7,15 @@ unit lab.daemon.app;
 interface
 
 uses
-  Classes, SysUtils, mormot.core.base, mormot.core.text, mormot.core.os,
-  mormot.core.log, mormot.app.daemon, lab.daemon.recorder, lab.daemon.runtime;
+  Classes,
+  SysUtils,
+  mormot.core.base,
+  mormot.core.text,
+  mormot.core.os,
+  mormot.core.log,
+  mormot.app.daemon,
+  lab.daemon.recorder,
+  lab.daemon.runtime;
 
 type
   TLabDaemonLog = class(TSynLog);
@@ -82,7 +89,9 @@ begin
     TLabDaemonLog.DoLog(sllInfo, 'spin worker %', [fIterations], nil);
     inc(fIterations);
     if (fIterations > 50000) and (fIterations mod 200 = 0) then
+    begin
       SleepHiRes(1);
+    end;
   end;
 end;
 
@@ -96,13 +105,14 @@ end;
 
 procedure TLabDaemon.Start;
 var
-  slots: PtrInt;
-  fault: PtrInt;
+  slots, fault: PtrInt;
 begin
   LabEvents.Mark('DAEMON_START');
   slots := 3;
   if fSettings is TLabDaemonSettings then
+  begin
     slots := TLabDaemonSettings(fSettings).RuntimeSlots;
+  end;
   fault := StrToInt64Def(GetEnvironmentVariable('LAB28B_FAULT'), -1);
   if GetEnvironmentVariable('LAB28B_LOGSPIN') = '1' then
   begin
@@ -137,7 +147,9 @@ begin
     FreeAndNil(fRuntime);
   end
   else
+  begin
     LabEvents.Mark('DAEMON_STOP_NOOP');
+  end;
 end;
 
 destructor TLabDaemon.Destroy;
